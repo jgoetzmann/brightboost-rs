@@ -1,0 +1,24 @@
+[package]
+name = "slice-server"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[dependencies]
+axum = { version = "0.8.9", features = ["macros"] }
+tokio = { version = "1.53.2", features = ["full"] }
+sqlx = { version = "0.9.0", features = ["runtime-tokio", "tls-rustls", "postgres", "json", "time"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.151", features = ["raw_value"] }
+jsonwebtoken = { version = "11.1.0", features = ["aws_lc_rs"] }
+aws-lc-rs = "1"
+base64 = "0.23.1"
+bcrypt = "0.17"
+time = { version = "0.3.55", features = ["formatting", "macros"] }
+mimalloc = "3.7.3"
+flate2 = "1"
+[[bin]]
+name = "slice-server"
+path = "src/main.rs"
+[[bin]]
+name = "delay-proxy"
+path = "src/bin/delay-proxy.rs"

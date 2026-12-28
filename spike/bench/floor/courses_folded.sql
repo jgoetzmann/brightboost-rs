@@ -1,0 +1,1 @@
+SELECT c.id, c.name, c."joinCode", c.kind, c."createdAt", (SELECT count(*) FROM "Enrollment" e WHERE e."courseId"=c.id) n FROM "User" u LEFT JOIN "Course" c ON c."teacherId"=u.id WHERE u.id='cmy6m81au00067dr2gbl2t1lv' AND u.role='teacher' AND u."sessionVersion"=0 ORDER BY c."createdAt" DESC;

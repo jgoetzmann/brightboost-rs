@@ -1,0 +1,11 @@
+ready             avg_ms=0.038 tps=26228.646360
+modules           avg_ms=0.047 tps=21362.844001
+status_straight   avg_ms=0.140 tps=7154.158148
+status_folded     avg_ms=0.072 tps=13972.005943
+courses_folded    avg_ms=0.088 tps=11373.771259
+home_widest       avg_ms=0.062 tps=16054.369383
+modules           avg_ms=0.082 tps=109808.820705
+status_folded     avg_ms=0.145 tps=61946.642292
+home_widest       avg_ms=0.124 tps=72433.509112
+latency average = 0.181 ms
+tps = 5519.290151 (without initial connection time)

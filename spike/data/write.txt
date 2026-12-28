@@ -1,0 +1,6 @@
+node c=1 complete-activity RES rps=67 p50=14.561 p99=27.413 err=0 n=200 cpu_ms=13.5500 | 201 completions, 0 wrong ledgers
+straight c=1 complete-activity RES rps=349 p50=2.656 p99=28.136 err=0 n=1048 cpu_ms=1.1164 | 1048 completions, 0 wrong ledgers
+folded c=1 complete-activity RES rps=594 p50=1.583 p99=27.206 err=0 n=1784 cpu_ms=0.4596 | 1785 completions, 0 wrong ledgers
+node c=32 complete-activity RES rps=328 p50=92.686 p99=147.098 err=0 n=988 cpu_ms=7.4190 | 1008 completions, 0 wrong ledgers
+straight c=32 complete-activity RES rps=1883 p50=16.304 p99=24.889 err=0 n=5662 cpu_ms=0.5616 | 5669 completions, 0 wrong ledgers
+folded c=32 complete-activity RES rps=3169 p50=9.705 p99=25.224 err=0 n=9523 cpu_ms=0.2321 | 9537 completions, 0 wrong ledgers

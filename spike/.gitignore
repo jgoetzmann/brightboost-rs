@@ -1,0 +1,8 @@
+target*/
+bench/*.lua.tmp
+bench/tokens.lua
+bench/w-*.lua
+bench/fixtures.mjs
+bench/*.jsonl
+bench/e*.txt
+bench/r*.txt

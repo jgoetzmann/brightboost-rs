@@ -1,0 +1,80 @@
+[
+  {
+    "k": "six-deliveries (as shipped)",
+    "ticks": 27,
+    "ts": 640.5,
+    "ts_setup": 15.5,
+    "native": 3.206,
+    "wasm": 6.75,
+    "wasm_json": 11.6,
+    "ts/native": 200,
+    "loop only": 195,
+    "ts/wasm": 95,
+    "ts/wasm_json": 55
+  },
+  {
+    "k": "bonded-output (as shipped)",
+    "ticks": 6,
+    "ts": 452.6,
+    "ts_setup": 40.2,
+    "native": 8.6,
+    "wasm": 14.99,
+    "wasm_json": 27.15,
+    "ts/native": 53,
+    "loop only": 48,
+    "ts/wasm": 30,
+    "ts/wasm_json": 17
+  },
+  {
+    "k": "growth (as shipped)",
+    "ticks": 4,
+    "ts": 165.1,
+    "ts_setup": 29.7,
+    "native": 2.722,
+    "wasm": 5.67,
+    "wasm_json": 14.36,
+    "ts/native": 61,
+    "loop only": 50,
+    "ts/wasm": 29,
+    "ts/wasm_json": 11
+  },
+  {
+    "k": "one arm, 2,000 ticks",
+    "ticks": 2000,
+    "ts": 14434.1,
+    "ts_setup": 9.1,
+    "native": 75.645,
+    "wasm": 111.12,
+    "wasm_json": 120.41,
+    "ts/native": 191,
+    "loop only": 191,
+    "ts/wasm": 130,
+    "ts/wasm_json": 120
+  },
+  {
+    "k": "five stations, 64 ticks (studio cap)",
+    "ticks": 12,
+    "ts": 647.2,
+    "ts_setup": 50.9,
+    "native": 10.223,
+    "wasm": 17.08,
+    "wasm_json": 38.15,
+    "ts/native": 63,
+    "loop only": 58,
+    "ts/wasm": 38,
+    "ts/wasm_json": 17
+  },
+  {
+    "k": "five stations, 2,000 ticks",
+    "ticks": 12,
+    "ts": 737.5,
+    "ts_setup": 54.5,
+    "native": 10.199,
+    "wasm": 16.98,
+    "wasm_json": 39.21,
+    "ts/native": 72,
+    "loop only": 67,
+    "ts/wasm": 43,
+    "ts/wasm_json": 19
+  }
+]

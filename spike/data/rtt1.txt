@@ -1,0 +1,16 @@
+rtt_us=1000 pgbench SELECT 1 ms=1.552
+rtt_us=1000 node /api/modules RES rps=264 p50=3.626 p99=8.906 err=0 n=265
+rtt_us=1000 node /api/avatar/specialty-status RES rps=162 p50=6.054 p99=8.742 err=0 n=162
+rtt_us=1000 node /api/teacher/courses RES rps=161 p50=6.120 p99=8.090 err=0 n=161
+rtt_us=1000 node /api/pathways/student/home RES rps=118 p50=8.317 p99=16.617 err=0 n=130
+rtt_us=1000 node complete-activity RES rps=26 p50=35.720 p99=81.383 err=0 n=53
+rtt_us=1000 straight /api/modules RES rps=602 p50=1.633 p99=1.895 err=0 n=602
+rtt_us=1000 straight /api/avatar/specialty-status RES rps=311 p50=3.166 p99=3.622 err=0 n=311
+rtt_us=1000 straight /api/teacher/courses RES rps=297 p50=3.320 p99=3.784 err=0 n=327
+rtt_us=1000 straight /api/pathways/student/home RES rps=296 p50=3.330 p99=3.843 err=0 n=296
+rtt_us=1000 straight complete-activity RES rps=36 p50=25.856 p99=80.967 err=0 n=72
+rtt_us=1000 folded /api/modules RES rps=577 p50=1.696 p99=2.051 err=0 n=578
+rtt_us=1000 folded /api/avatar/specialty-status RES rps=559 p50=1.747 p99=2.098 err=0 n=615
+rtt_us=1000 folded /api/teacher/courses RES rps=561 p50=1.740 p99=2.135 err=0 n=617
+rtt_us=1000 folded /api/pathways/student/home RES rps=569 p50=1.700 p99=2.308 err=0 n=570
+rtt_us=1000 folded complete-activity RES rps=88 p50=10.811 p99=45.702 err=0 n=177
