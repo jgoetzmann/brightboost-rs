@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH teacher AS (\n             INSERT INTO \"User\" (id, name, email, password, role, \"createdAt\", \"updatedAt\")\n             VALUES ($1, $2, $3, $4, 'teacher', $5, $5) RETURNING id),\n           course AS (\n             INSERT INTO \"Course\" (id, name, \"teacherId\", \"joinCode\", \"gradeBand\", \"createdAt\",\n                                   \"updatedAt\")\n             VALUES ($6, 'E2E Class', $1, $7, 'k2', $5, $5)),\n           student AS (\n             INSERT INTO \"User\" (id, name, email, role, \"loginIcon\", \"createdAt\", \"updatedAt\")\n             SELECT s.id, name, 'student' || n || $11, 'student', icon, $5, $5\n             FROM teacher, -- so that the teacher is stored first\n                  unnest($8::text[], $9::text[], $10::text[]) WITH ORDINALITY AS s(id, name, icon, n)\n             ORDER BY n\n             RETURNING id)\n           INSERT INTO \"Enrollment\" (id, \"studentId\", \"courseId\", \"enrolledAt\")\n           SELECT $12 || lpad(to_hex(row_number() OVER ()), 4, '0'), id, $6, $5 FROM student",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Text",
+        "Text",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8ad563f2de5060799c49398f658d7f2da228e8324eccf607a71fff841a6bcf6d"
+}

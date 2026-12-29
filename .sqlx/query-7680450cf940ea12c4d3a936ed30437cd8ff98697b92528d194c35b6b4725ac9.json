@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"PathwayMilestone\" m\n           USING json_array_elements($1::text::json) AS e(row),\n                 json_each_text($2::text::json) AS p(name, id)\n           WHERE p.name = e.row->>'learner' AND m.\"userId\" = p.id\n             AND m.\"trackSlug\" = e.row->>'track'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7680450cf940ea12c4d3a936ed30437cd8ff98697b92528d194c35b6b4725ac9"
+}

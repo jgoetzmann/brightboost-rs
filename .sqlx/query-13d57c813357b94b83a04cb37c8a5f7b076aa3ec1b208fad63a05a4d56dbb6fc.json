@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH s AS (\n             SELECT e.n, s.*, p.id AS owner\n             FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),\n                  json_to_record(e.row) AS s(student text, level int, xp int, speed int, control int,\n                                             focus int, refresh bool)\n             JOIN json_each_text($2::text::json) AS p(name, id) ON p.name = s.student),\n           refreshed AS (\n             UPDATE \"Avatar\" a\n             SET level = s.level, xp = s.xp, speed = s.speed, control = s.control, focus = s.focus\n             FROM s WHERE a.\"studentId\" = s.owner AND s.refresh)\n           INSERT INTO \"Avatar\" (id, \"studentId\", level, xp, speed, control, focus)\n           SELECT $3 || lpad(to_hex(s.n), 4, '0'), s.owner, s.level, s.xp, s.speed, s.control, s.focus\n           FROM s WHERE NOT EXISTS (SELECT 1 FROM \"Avatar\" a WHERE a.\"studentId\" = s.owner)\n           ORDER BY s.n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "13d57c813357b94b83a04cb37c8a5f7b076aa3ec1b208fad63a05a4d56dbb6fc"
+}

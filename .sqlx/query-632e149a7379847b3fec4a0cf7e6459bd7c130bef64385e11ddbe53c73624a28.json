@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"PathwayGamification\" WHERE \"userId\" = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "632e149a7379847b3fec4a0cf7e6459bd7c130bef64385e11ddbe53c73624a28"
+}

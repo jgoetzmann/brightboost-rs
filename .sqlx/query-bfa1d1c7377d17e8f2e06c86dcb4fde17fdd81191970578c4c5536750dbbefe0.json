@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH enrolled AS (\n             INSERT INTO \"PathwayEnrollment\" (id, \"userId\", \"cohortId\", status, source, \"enrolledAt\",\n                                              \"acceptedAt\", \"revokedAt\", \"trackBoundaries\")\n             VALUES ($1 || '0001', $2, $5, 'active', 'legacy', $6, NULL, NULL, NULL),\n                    ($1 || '0002', $3, $5, 'active', 'join_code', $6, '2026-08-01 12:00', NULL,\n                     jsonb_build_object($7::text, '2026-08-01T12:00:00.000Z')),\n                    ($1 || '0003', $4, $5, 'revoked', 'join_code', $6, '2026-07-01', '2026-07-15',\n                     jsonb_build_object($7::text, '2026-07-01T00:00:00.000Z'))),\n           worked AS (\n             INSERT INTO \"PathwayMilestone\" (id, \"userId\", \"trackSlug\", \"moduleSlug\", status, score,\n                                             \"completedAt\", \"createdAt\", \"updatedAt\",\n                                             \"homeworkSubmitted\", \"homeworkResponse\")\n             VALUES ($1 || '0004', $2, $7, 'cyber-foundations', 'completed', $8, '2026-01-15',\n                     '2026-01-10', '2026-01-15', true, $9))\n           INSERT INTO \"PathwayOnboarding\" (\"userId\", \"avatarChosen\", \"skillsTourViewed\", \"startedAt\",\n                                            \"completedAt\")\n           VALUES ($3, true, true, $6, '2026-08-01 12:05'), ($4, true, true, $6, '2026-07-01 00:05')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Text",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bfa1d1c7377d17e8f2e06c86dcb4fde17fdd81191970578c4c5536750dbbefe0"
+}

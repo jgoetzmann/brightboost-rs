@@ -1,0 +1,682 @@
+{
+  "users": [
+    {
+      "email": "teacher@school.com",
+      "password": "password123",
+      "name": "Ms. Frizzle",
+      "role": "teacher",
+      "refresh": ["password"]
+    },
+    {
+      "id": "student-123",
+      "email": "student@test.com",
+      "findById": true,
+      "password": "password",
+      "name": "Test Student",
+      "role": "student",
+      "level": "Novice",
+      "refresh": ["password"]
+    },
+    {
+      "id": "explorer-set2",
+      "email": "explorer@test.com",
+      "password": "explore123",
+      "name": "Test Explorer",
+      "role": "student",
+      "xp": 650,
+      "streak": 4,
+      "refresh": ["password", "xp", "streak"]
+    },
+    {
+      "id": "jordan-g35",
+      "email": "jordan@test.com",
+      "password": "jordan123",
+      "name": "Jordan",
+      "role": "student",
+      "grade": 4,
+      "loginIcon": "🚀",
+      "refresh": ["password", "grade"]
+    },
+    {
+      "id": "star-nova",
+      "name": "Nova",
+      "role": "student",
+      "loginIcon": "⭐",
+      "level": "Novice",
+      "refresh": ["name", "loginIcon"]
+    },
+    {
+      "id": "star-comet",
+      "name": "Comet",
+      "role": "student",
+      "loginIcon": "🚀",
+      "level": "Novice",
+      "refresh": ["name", "loginIcon"]
+    },
+    {
+      "id": "star-luna",
+      "name": "Luna",
+      "role": "student",
+      "loginIcon": "🌙",
+      "level": "Novice",
+      "refresh": ["name", "loginIcon"]
+    },
+    {
+      "email": "facilitator@test.com",
+      "password": "pathway123",
+      "name": "Coach Davis",
+      "role": "teacher",
+      "userType": "pathways",
+      "refresh": ["password", "userType"]
+    },
+    {
+      "email": "marcus@test.com",
+      "password": "marcus123",
+      "name": "Marcus",
+      "role": "student",
+      "userType": "pathways",
+      "ageBand": "launch",
+      "birthYear": 2009,
+      "refresh": ["password", "userType", "ageBand", "birthYear"]
+    },
+    {
+      "email": "aisha@test.com",
+      "password": "aisha123",
+      "name": "Aisha",
+      "role": "student",
+      "userType": "pathways",
+      "ageBand": "explorer",
+      "birthYear": 2011,
+      "refresh": ["password", "userType", "ageBand", "birthYear"]
+    },
+    {
+      "email": "grad-jasmine@brightboost.local",
+      "password": "graduate",
+      "name": "Jasmine",
+      "role": "student",
+      "userType": "pathways",
+      "ageBand": "launch",
+      "birthYear": 2008,
+      "refresh": []
+    },
+    {
+      "email": "grad-deshawn@brightboost.local",
+      "password": "graduate",
+      "name": "DeShawn",
+      "role": "student",
+      "userType": "pathways",
+      "ageBand": "launch",
+      "birthYear": 2008,
+      "refresh": []
+    },
+    {
+      "email": "grad-reina@brightboost.local",
+      "password": "graduate",
+      "name": "Reina",
+      "role": "student",
+      "userType": "pathways",
+      "ageBand": "launch",
+      "birthYear": 2008,
+      "refresh": []
+    }
+  ],
+  "courses": [
+    {
+      "joinCode": "GRADE35",
+      "name": "Grade 3-5 STEM",
+      "teacher": "teacher@school.com",
+      "gradeBand": "g3_5",
+      "refresh": ["gradeBand"]
+    },
+    {
+      "joinCode": "STARS1",
+      "name": "Ms. Frizzle's Star Class",
+      "teacher": "teacher@school.com",
+      "gradeBand": "k2",
+      "refresh": ["gradeBand", "teacher"]
+    },
+    {
+      "joinCode": "UPPER35",
+      "name": "Grade 3-5 STEM Demo",
+      "teacher": "teacher@school.com",
+      "gradeBand": "g3_5",
+      "refresh": ["gradeBand"],
+      "assignGames": true
+    }
+  ],
+  "enrollments": [
+    { "student": "star-nova", "course": "STARS1" },
+    { "student": "star-comet", "course": "STARS1" },
+    { "student": "star-luna", "course": "STARS1" },
+    { "student": "student@test.com", "course": "STARS1", "only": true },
+    { "student": "explorer@test.com", "course": "STARS1", "only": true },
+    { "student": "jordan@test.com", "course": "GRADE35", "only": true }
+  ],
+  "progress": [
+    {
+      "student": "explorer@test.com",
+      "activity": "bounce-buds",
+      "module": "k2-stem-bounce-buds",
+      "timeSpentS": 180
+    },
+    {
+      "student": "explorer@test.com",
+      "activity": "gotcha-gears",
+      "module": "k2-stem-gotcha-gears",
+      "timeSpentS": 210
+    },
+    {
+      "student": "explorer@test.com",
+      "activity": "rhyme-ride",
+      "module": "k2-stem-rhyme-ride",
+      "timeSpentS": 240
+    },
+    {
+      "student": "explorer@test.com",
+      "activity": "tank-trek",
+      "module": "k2-stem-tank-trek",
+      "timeSpentS": 195
+    },
+    {
+      "student": "explorer@test.com",
+      "activity": "quantum-quest",
+      "module": "k2-stem-quantum-quest",
+      "timeSpentS": 220
+    }
+  ],
+  "avatars": [
+    {
+      "student": "explorer@test.com",
+      "level": 5,
+      "xp": 650,
+      "speed": 4,
+      "control": 3,
+      "focus": 3,
+      "refresh": true
+    },
+    {
+      "student": "jordan@test.com",
+      "level": 1,
+      "xp": 0,
+      "speed": 0,
+      "control": 0,
+      "focus": 0,
+      "refresh": false
+    }
+  ],
+  "personalBests": [
+    {
+      "student": "explorer@test.com",
+      "gameKey": "buddy_garden_sort",
+      "bestScore": 45,
+      "lastScore": 45,
+      "bestStreak": 4,
+      "bestRoundsCompleted": 8,
+      "playCount": 3
+    },
+    {
+      "student": "explorer@test.com",
+      "gameKey": "gotcha_gears_unity",
+      "bestScore": 80,
+      "lastScore": 60,
+      "bestStreak": 3,
+      "bestRoundsCompleted": 7,
+      "playCount": 3
+    },
+    {
+      "student": "explorer@test.com",
+      "gameKey": "boost_path_planner",
+      "bestScore": 35,
+      "lastScore": 35,
+      "bestStreak": 2,
+      "bestRoundsCompleted": 3,
+      "playCount": 3
+    },
+    {
+      "student": "explorer@test.com",
+      "gameKey": "rhymo_rhyme_rocket",
+      "bestScore": 120,
+      "lastScore": 90,
+      "bestStreak": 5,
+      "bestRoundsCompleted": 15,
+      "playCount": 3
+    },
+    {
+      "student": "explorer@test.com",
+      "gameKey": "tank_trek",
+      "bestScore": 16,
+      "lastScore": 14,
+      "bestStreak": 3,
+      "bestRoundsCompleted": 7,
+      "playCount": 3
+    }
+  ],
+  "creations": [
+    {
+      "id": "seed-race-track-star-sprint",
+      "author": "star-nova",
+      "course": "STARS1",
+      "type": "race_track",
+      "status": "SHARED",
+      "encouragements": 2,
+      "content": {
+        "v": 1,
+        "name": "Star Sprint",
+        "grid": { "w": 6, "h": 6 },
+        "pieces": [
+          { "x": 0, "y": 1, "type": "start", "rot": 0 },
+          { "x": 1, "y": 1, "type": "straight", "rot": 0 },
+          { "x": 2, "y": 1, "type": "gentleCurve", "rot": 180 },
+          { "x": 2, "y": 2, "type": "straight", "rot": 90 },
+          { "x": 2, "y": 3, "type": "gentleCurve", "rot": 0 },
+          { "x": 3, "y": 3, "type": "boost", "rot": 0 },
+          { "x": 4, "y": 3, "type": "finish", "rot": 0 }
+        ]
+      }
+    }
+  ],
+  "pathways": {
+    "cohorts": [
+      {
+        "joinCode": "ETO2026",
+        "name": "ETO Spring 2026 — Cyber Cohort",
+        "band": "launch",
+        "sitePartner": "Escape The Odds — South Side",
+        "facilitator": "facilitator@test.com",
+        "trackIds": ["cyber-launch"],
+        "status": "active",
+        "description": "Spring 2026 pilot cohort with Escape The Odds. Six-week Cyber Launch curriculum, in-person sessions twice weekly.",
+        "maxEnrollment": 12,
+        "startDate": "2026-03-02",
+        "endDate": "2026-04-13",
+        "notes": [
+          {
+            "text": "Marcus showing strong interest in DFIR — recommend extending Career Map discussion next session.",
+            "author": "Coach Davis",
+            "ts": "2026-05-08T00:00:00.000Z"
+          },
+          {
+            "text": "Aisha needs more individual time on Network Basics.",
+            "author": "Coach Davis",
+            "ts": "2026-05-10T00:00:00.000Z"
+          },
+          {
+            "text": "Cohort responding well to Phishing Sim scenarios. Plan to extend to social engineering deep-dive in week 4.",
+            "author": "Coach Davis",
+            "ts": "2026-05-12T00:00:00.000Z"
+          }
+        ],
+        "refresh": "details"
+      },
+      {
+        "joinCode": "ETO2025F",
+        "name": "ETO Fall 2025 — Pilot Cohort",
+        "band": "launch",
+        "sitePartner": "Escape The Odds — West Side",
+        "facilitator": "facilitator@test.com",
+        "trackIds": ["cyber-launch"],
+        "status": "ended",
+        "description": "First Bright Boost Pathways pilot. Six-week intensive Cyber Launch program. 3 of 4 enrolled graduated with completed capstones.",
+        "maxEnrollment": 8,
+        "startDate": "2025-10-06",
+        "endDate": "2025-11-17",
+        "notes": [
+          {
+            "text": "Strong inaugural cohort. All 3 graduates produced presentation-ready capstones. Two pursuing ISC2 CC now.",
+            "author": "Coach Davis",
+            "ts": "2025-11-20T00:00:00.000Z"
+          }
+        ],
+        "refresh": "status"
+      },
+      {
+        "joinCode": "ETO2026S",
+        "name": "ETO Summer 2026 — Planning",
+        "band": "mixed",
+        "sitePartner": "Escape The Odds — TBD",
+        "facilitator": "facilitator@test.com",
+        "trackIds": ["cyber-launch"],
+        "status": "draft",
+        "description": "Planning cohort for the summer intensive — site partner and exact dates TBD. Recruiting begins June.",
+        "maxEnrollment": 16,
+        "startDate": "2026-06-15",
+        "endDate": "2026-07-27",
+        "notes": [],
+        "refresh": "status"
+      }
+    ],
+    "enrollments": [
+      {
+        "learner": "marcus@test.com",
+        "cohort": "ETO2026",
+        "source": "join_code",
+        "acceptedAt": "2026-05-04"
+      },
+      {
+        "learner": "aisha@test.com",
+        "cohort": "ETO2026",
+        "source": "join_code",
+        "acceptedAt": "2026-05-04"
+      },
+      {
+        "learner": "grad-jasmine@brightboost.local",
+        "cohort": "ETO2025F",
+        "status": "completed",
+        "source": "join_code",
+        "acceptedAt": "2025-10-06"
+      },
+      {
+        "learner": "grad-deshawn@brightboost.local",
+        "cohort": "ETO2025F",
+        "status": "completed",
+        "source": "join_code",
+        "acceptedAt": "2025-10-06"
+      },
+      {
+        "learner": "grad-reina@brightboost.local",
+        "cohort": "ETO2025F",
+        "status": "completed",
+        "source": "join_code",
+        "acceptedAt": "2025-10-06"
+      }
+    ],
+    "restartedTracks": [
+      { "learner": "marcus@test.com", "track": "cyber-launch" }
+    ],
+    "milestones": [
+      {
+        "learner": "marcus@test.com",
+        "track": "cyber-launch",
+        "module": "cyber-foundations",
+        "status": "completed",
+        "completedDaysAgo": 7,
+        "score": 85,
+        "quizScore": 85,
+        "timeSpentMinutes": 62,
+        "homeworkResponse": "This week I counted 47 times cybersecurity affected my daily life. Most surprising: my game console asked for MFA when I tried to add a new payment method. I always thought MFA was just for banks. Three examples that stood out: (1) school portal asking for 2FA at every login, (2) a 'this site is not secure' warning on a free movie site I tried, (3) my mom getting a phishing text pretending to be Chase."
+      },
+      {
+        "learner": "marcus@test.com",
+        "track": "cyber-launch",
+        "module": "digital-safety-sim",
+        "status": "completed",
+        "completedDaysAgo": 5,
+        "score": 90,
+        "quizScore": 90,
+        "timeSpentMinutes": 58,
+        "homeworkResponse": "My 5 most important accounts: school email, personal email, bank, Instagram, Discord. Audit results — only 2 had unique passwords (school, bank), only 1 had MFA (bank). Recovery emails were stale on 3 of them. Action plan this week: install Bitwarden, generate unique passwords for the other 3 accounts, turn on MFA on email first (because it's the recovery channel for everything else)."
+      },
+      {
+        "learner": "marcus@test.com",
+        "track": "cyber-launch",
+        "module": "network-basics",
+        "status": "completed",
+        "completedDaysAgo": 3,
+        "score": 78,
+        "quizScore": 78,
+        "timeSpentMinutes": 65,
+        "homeworkResponse": "Drew my home network on paper. Router: Netgear Nighthawk (don't know model #). 11 devices connected — 4 phones, 2 laptops, smart TV, gaming console, Ring doorbell, smart bulb x2. Riskiest device: the smart TV — bought it in 2019 and I can't remember it ever updating. One change: move the smart-home stuff to the guest WiFi so if any of them gets popped it can't see the main network."
+      },
+      {
+        "learner": "marcus@test.com",
+        "track": "cyber-launch",
+        "module": "threat-detective",
+        "status": "in_progress",
+        "timeSpentMinutes": 28
+      },
+      {
+        "learner": "grad-jasmine@brightboost.local",
+        "track": "cyber-launch",
+        "module": "cyber-foundations",
+        "status": "completed",
+        "completedAt": "2025-10-13",
+        "score": 88,
+        "quizScore": 88,
+        "timeSpentMinutes": 55,
+        "homeworkResponse": "(Jasmine's cyber-foundations submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-jasmine@brightboost.local",
+        "track": "cyber-launch",
+        "module": "digital-safety-sim",
+        "status": "completed",
+        "completedAt": "2025-10-18",
+        "score": 92,
+        "quizScore": 92,
+        "timeSpentMinutes": 62,
+        "homeworkResponse": "(Jasmine's digital-safety-sim submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-jasmine@brightboost.local",
+        "track": "cyber-launch",
+        "module": "network-basics",
+        "status": "completed",
+        "completedAt": "2025-10-23",
+        "score": 81,
+        "quizScore": 81,
+        "timeSpentMinutes": 69,
+        "homeworkResponse": "(Jasmine's network-basics submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-jasmine@brightboost.local",
+        "track": "cyber-launch",
+        "module": "threat-detective",
+        "status": "completed",
+        "completedAt": "2025-10-28",
+        "score": 79,
+        "quizScore": 79,
+        "timeSpentMinutes": 56,
+        "homeworkResponse": "(Jasmine's threat-detective submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-jasmine@brightboost.local",
+        "track": "cyber-launch",
+        "module": "career-map",
+        "status": "completed",
+        "completedAt": "2025-11-02",
+        "score": 85,
+        "quizScore": 85,
+        "timeSpentMinutes": 63,
+        "homeworkResponse": "(Jasmine's career-map submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-jasmine@brightboost.local",
+        "track": "cyber-launch",
+        "module": "cisco-netacad-link",
+        "status": "completed",
+        "completedAt": "2025-11-07",
+        "score": 100,
+        "quizScore": 100,
+        "timeSpentMinutes": 70,
+        "homeworkResponse": "(Jasmine's cisco-netacad-link submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-jasmine@brightboost.local",
+        "track": "cyber-launch",
+        "module": "capstone-security-plan",
+        "status": "completed",
+        "completedAt": "2025-11-12",
+        "score": 90,
+        "timeSpentMinutes": 57,
+        "homeworkResponse": "(Jasmine's capstone-security-plan submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-deshawn@brightboost.local",
+        "track": "cyber-launch",
+        "module": "cyber-foundations",
+        "status": "completed",
+        "completedAt": "2025-10-13",
+        "score": 82,
+        "quizScore": 82,
+        "timeSpentMinutes": 55,
+        "homeworkResponse": "(DeShawn's cyber-foundations submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-deshawn@brightboost.local",
+        "track": "cyber-launch",
+        "module": "digital-safety-sim",
+        "status": "completed",
+        "completedAt": "2025-10-18",
+        "score": 95,
+        "quizScore": 95,
+        "timeSpentMinutes": 62,
+        "homeworkResponse": "(DeShawn's digital-safety-sim submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-deshawn@brightboost.local",
+        "track": "cyber-launch",
+        "module": "network-basics",
+        "status": "completed",
+        "completedAt": "2025-10-23",
+        "score": 87,
+        "quizScore": 87,
+        "timeSpentMinutes": 69,
+        "homeworkResponse": "(DeShawn's network-basics submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-deshawn@brightboost.local",
+        "track": "cyber-launch",
+        "module": "threat-detective",
+        "status": "completed",
+        "completedAt": "2025-10-28",
+        "score": 84,
+        "quizScore": 84,
+        "timeSpentMinutes": 56,
+        "homeworkResponse": "(DeShawn's threat-detective submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-deshawn@brightboost.local",
+        "track": "cyber-launch",
+        "module": "career-map",
+        "status": "completed",
+        "completedAt": "2025-11-02",
+        "score": 91,
+        "quizScore": 91,
+        "timeSpentMinutes": 63,
+        "homeworkResponse": "(DeShawn's career-map submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-deshawn@brightboost.local",
+        "track": "cyber-launch",
+        "module": "cisco-netacad-link",
+        "status": "completed",
+        "completedAt": "2025-11-07",
+        "score": 100,
+        "quizScore": 100,
+        "timeSpentMinutes": 70,
+        "homeworkResponse": "(DeShawn's cisco-netacad-link submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-deshawn@brightboost.local",
+        "track": "cyber-launch",
+        "module": "capstone-security-plan",
+        "status": "completed",
+        "completedAt": "2025-11-12",
+        "score": 95,
+        "timeSpentMinutes": 57,
+        "homeworkResponse": "(DeShawn's capstone-security-plan submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-reina@brightboost.local",
+        "track": "cyber-launch",
+        "module": "cyber-foundations",
+        "status": "completed",
+        "completedAt": "2025-10-13",
+        "score": 76,
+        "quizScore": 76,
+        "timeSpentMinutes": 55,
+        "homeworkResponse": "(Reina's cyber-foundations submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-reina@brightboost.local",
+        "track": "cyber-launch",
+        "module": "digital-safety-sim",
+        "status": "completed",
+        "completedAt": "2025-10-18",
+        "score": 88,
+        "quizScore": 88,
+        "timeSpentMinutes": 62,
+        "homeworkResponse": "(Reina's digital-safety-sim submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-reina@brightboost.local",
+        "track": "cyber-launch",
+        "module": "network-basics",
+        "status": "completed",
+        "completedAt": "2025-10-23",
+        "score": 92,
+        "quizScore": 92,
+        "timeSpentMinutes": 69,
+        "homeworkResponse": "(Reina's network-basics submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-reina@brightboost.local",
+        "track": "cyber-launch",
+        "module": "threat-detective",
+        "status": "completed",
+        "completedAt": "2025-10-28",
+        "score": 89,
+        "quizScore": 89,
+        "timeSpentMinutes": 56,
+        "homeworkResponse": "(Reina's threat-detective submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-reina@brightboost.local",
+        "track": "cyber-launch",
+        "module": "career-map",
+        "status": "completed",
+        "completedAt": "2025-11-02",
+        "score": 78,
+        "quizScore": 78,
+        "timeSpentMinutes": 63,
+        "homeworkResponse": "(Reina's career-map submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-reina@brightboost.local",
+        "track": "cyber-launch",
+        "module": "cisco-netacad-link",
+        "status": "completed",
+        "completedAt": "2025-11-07",
+        "score": 100,
+        "quizScore": 100,
+        "timeSpentMinutes": 70,
+        "homeworkResponse": "(Reina's cisco-netacad-link submission — pilot cohort archive)"
+      },
+      {
+        "learner": "grad-reina@brightboost.local",
+        "track": "cyber-launch",
+        "module": "capstone-security-plan",
+        "status": "completed",
+        "completedAt": "2025-11-12",
+        "score": 87,
+        "timeSpentMinutes": 57,
+        "homeworkResponse": "(Reina's capstone-security-plan submission — pilot cohort archive)"
+      }
+    ],
+    "onboarded": [
+      {
+        "user": "marcus@test.com",
+        "avatarSlug": "analyst",
+        "missionStatement": "I want to build a real career in cybersecurity and help my community stay safe online.",
+        "dailyGoalLevel": "medium"
+      },
+      {
+        "user": "facilitator@test.com",
+        "avatarSlug": "guardian",
+        "missionStatement": "I want to help my students see themselves in this work and build real pathways forward.",
+        "dailyGoalLevel": "heavy"
+      }
+    ]
+  },
+  "experiments": [
+    {
+      "slug": "game-difficulty-default",
+      "name": "Default Game Difficulty: Easy vs Medium",
+      "hypothesis": "Defaulting to Easy difficulty will increase game completion rate by 20% for K-2 students",
+      "metric": "game_completion_rate",
+      "status": "draft",
+      "trafficSplit": 50,
+      "createdBy": "facilitator@test.com"
+    }
+  ]
+}

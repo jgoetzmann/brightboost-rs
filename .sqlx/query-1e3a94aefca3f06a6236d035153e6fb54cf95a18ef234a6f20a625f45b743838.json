@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"Activity\" a USING unnest($1::text[], $2::text[]) AS gone(lesson, title)\n           WHERE a.\"lessonId\" = gone.lesson AND a.title = gone.title",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1e3a94aefca3f06a6236d035153e6fb54cf95a18ef234a6f20a625f45b743838"
+}

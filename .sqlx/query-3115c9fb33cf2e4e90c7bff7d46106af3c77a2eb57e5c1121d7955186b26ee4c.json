@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH s AS (\n             SELECT e.n, s.\"only\", p.id AS student, c.id AS course\n             FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),\n                  json_to_record(e.row) AS s(student text, course text, \"only\" bool)\n             JOIN json_each_text($2::text::json) AS p(name, id) ON p.name = s.student\n             JOIN json_each_text($3::text::json) AS c(name, id) ON c.name = s.course),\n           left_behind AS (\n             DELETE FROM \"Enrollment\" e USING s\n             WHERE s.\"only\" AND e.\"studentId\" = s.student AND e.\"courseId\" <> s.course)\n           INSERT INTO \"Enrollment\" (id, \"studentId\", \"courseId\", \"enrolledAt\")\n           SELECT $4 || lpad(to_hex(n), 4, '0'), student, course, $5 FROM s ORDER BY n\n           ON CONFLICT (\"studentId\", \"courseId\") DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3115c9fb33cf2e4e90c7bff7d46106af3c77a2eb57e5c1121d7955186b26ee4c"
+}

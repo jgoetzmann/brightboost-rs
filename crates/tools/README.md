@@ -17,6 +17,11 @@
 | `traffic`             | Sends the sessions of a made-up school to both servers ([parity](../parity/README.md))                                            | An answer, a row, a mail or an event differs                        |
 | `coverage`            | Names the branches of the endpoints that no case takes                                                                            | One has no reason in `unreached.json`                               |
 | `ledger [--write]`    | Compares `port/routes.toml` with the live router, or writes it                                                                    | They differ                                                         |
+| `seed`                | Writes the curriculum and the demo accounts ([seed](../../seed/README.md)); `--reset` empties the tables first                    | The database may not be written to                                  |
+| `seed --e2e`          | Writes the accounts of the browser tests and prints their ids; `--reset` removes them first                                       | It is not a local test database, or they are there                  |
+| `backfill`            | Pays for work in Pathways from before there was XP; again, it pays nothing                                                        | A learner could not be paid                                         |
+| `ledger check`        | Compares what each learner has with what their work earned; `--repair` puts it right                                              | Somebody differs, or a game is missing                              |
+| `verify URL`          | Signs in to a running server as each role, reads, finishes an activity, ends the session                                          | A step fails; it says which                                         |
 | `sync`                | Compares the hash of every Node source with the one its routes were recorded from                                                 | A source changed; it names the routes                               |
 
 After an upstream change, port it first. `ledger --write` then accepts the new hashes and keeps `state` and the
@@ -40,6 +45,21 @@ statement counts; `parity --write-statements` measures those again from a whole 
 
 `local` keeps its database until `--reset`. With `--fixtures` it loads the corpus's data and key instead, so that
 `parity --left URL --right URL` can compare servers that are already running.
+
+## The commands that touch real data
+
+`seed`, `backfill` and `ledger check` work on `DATABASE_URL`, and `brightboost-server` has them too, for a deploy. They
+read no `.env` file. Exit code 1 is a refusal or a finding, 2 is "could not run". They name learners by id only.
+
+- **`ledger check`** takes finished activities and Pathways' XP events for the truth. An avatar or a total that has less
+  is wrong, and `--repair` raises it, one learner to a transaction. One that has more is "cannot tell" and stays: a
+  game's rounds, a gift and the rules of an earlier year are written down nowhere. It also fails when a game of the
+  lesson sets is not in the database.
+- **`verify`** needs one test account of each role: `--admin`, `--teacher`, `--student` and `--learner`, or
+  `BB_VERIFY_ADMIN` and so on, as `EMAIL:PASSWORD`. The learner is one of Pathways. The student must be in a class of the
+  teacher and have an activity left. Each run finishes one, and gives the student a new PIN: signing out only makes the
+  browser forget its token, and a new PIN ends a session. A server takes twenty sign-ins from one address in fifteen
+  minutes, and a run needs six.
 
 ## Add a command
 

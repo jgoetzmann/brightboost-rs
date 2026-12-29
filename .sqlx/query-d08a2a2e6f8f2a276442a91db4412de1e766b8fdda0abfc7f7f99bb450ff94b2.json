@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"PathwayDailyGoal\" WHERE \"userId\" = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d08a2a2e6f8f2a276442a91db4412de1e766b8fdda0abfc7f7f99bb450ff94b2"
+}

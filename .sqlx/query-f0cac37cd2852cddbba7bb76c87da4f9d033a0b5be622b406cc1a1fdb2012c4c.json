@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH found AS (\n             SELECT e.n, s.*, old.id AS old, old.content AS had\n             FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),\n                  json_to_record(e.row) AS s(lesson text, by text, refresh text, id text, title text,\n                                             kind text, \"order\" int, content text)\n             LEFT JOIN LATERAL (\n               SELECT a.id, a.content FROM \"Activity\" a\n               WHERE CASE s.by WHEN 'id' THEN a.id = s.id\n                               ELSE a.\"lessonId\" = s.lesson AND CASE s.by\n                                 WHEN 'title' THEN a.title = s.title\n                                 WHEN 'order' THEN a.\"order\" = s.\"order\"\n                                 ELSE a.\"order\" = s.\"order\" AND a.kind::text = s.kind END END\n               ORDER BY a.ctid LIMIT 1) old ON true),\n           changed AS (\n             UPDATE \"Activity\" a\n             SET id = COALESCE(f.id, a.id), \"lessonId\" = f.lesson, title = f.title,\n                 kind = f.kind::\"ActivityKind\", \"order\" = f.\"order\", content = f.content\n             FROM found f\n             WHERE a.id = f.old AND (f.refresh = 'always'\n                                     OR f.refresh = 'empty' AND COALESCE(f.had, '') = ''))\n           INSERT INTO \"Activity\" (id, \"lessonId\", title, kind, \"order\", content)\n           SELECT COALESCE(id, $2 || lpad(to_hex(n), 4, '0')), lesson, title, kind::\"ActivityKind\",\n                  \"order\", content\n           FROM found WHERE old IS NULL ORDER BY n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f0cac37cd2852cddbba7bb76c87da4f9d033a0b5be622b406cc1a1fdb2012c4c"
+}

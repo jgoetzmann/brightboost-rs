@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"Enrollment\" WHERE \"studentId\" = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c23f3cbb7f1636c5c13925a81c41b240844cf875ce69f86e7d5de0052ab34060"
+}

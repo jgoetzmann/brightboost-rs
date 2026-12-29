@@ -16,6 +16,7 @@ pub mod run;
 pub mod school;
 pub mod scratch;
 pub mod server;
+pub mod snapshot;
 pub mod traffic;
 pub mod world;
 

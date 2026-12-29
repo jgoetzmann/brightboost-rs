@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"Ability\" (id, name, archetype, \"reqLevel\", config)\n           SELECT $2 || lpad(to_hex(e.n), 4, '0'), s.name, s.archetype::\"Archetype\", s.\"reqLevel\",\n                  s.config\n           FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),\n                json_to_record(e.row) AS s(name text, archetype text, \"reqLevel\" int, config jsonb)\n           WHERE NOT EXISTS (SELECT 1 FROM \"Ability\")\n           ORDER BY e.n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "daf8e106e92b9df92b49601305c59a679b034a613ec5f12e009ba4b2eb2292e5"
+}

@@ -2,6 +2,8 @@
 //! names one to use; without it they start their own.
 use std::{
     panic::resume_unwind,
+    path::Path,
+    process::Command,
     sync::{
         Arc, Mutex, Weak,
         atomic::{AtomicU32, Ordering},
@@ -107,4 +109,56 @@ pub async fn on_a_database<F: Future<Output = ()> + 'static>(test: impl FnOnce(D
     if let Err(e) = done {
         resume_unwind(e.into_panic());
     }
+}
+
+/// The checkout of the Node server whose script a test runs instead of ours, to record what it does.
+/// A variable of its own, because everybody who compares servers has `BB_NODE_ROOT` set.
+#[must_use]
+pub fn recorded_from() -> Option<String> {
+    std::env::var("BB_RECORD_NODE").ok()
+}
+
+/// Runs a script of that checkout on a database: what it said, on either way out.
+pub fn run_script(
+    root: &str,
+    folder: &str,
+    script: &[&str],
+    database: &Database,
+    settings: &[(&str, &str)],
+) -> Result<String, String> {
+    let url = database.url();
+    let node = crate::ledger::node_binary().expect("Node");
+    let out = Command::new(node)
+        .args(script)
+        .current_dir(Path::new(root).join(folder))
+        .envs([("DATABASE_URL", &url), ("DIRECT_URL", &url)])
+        .env_remove("SEED_RESET")
+        .envs(settings.iter().copied())
+        .output()
+        .expect("it runs");
+    let said = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
+    if out.status.success() {
+        Ok(said)
+    } else {
+        Err(said)
+    }
+}
+
+/// Compares rows with a file, or writes it: from Node with `BB_RECORD_NODE`, from ours, after a wanted
+/// change, with `BB_WRITE_GOLDEN`. Gives back what the file holds.
+pub fn golden(file: &Path, rows: &[String]) -> Vec<String> {
+    if recorded_from().is_some() || std::env::var("BB_WRITE_GOLDEN").is_ok() {
+        std::fs::write(file, rows.join("\n") + "\n").expect("written");
+    }
+    compared(file, rows)
+}
+
+/// [`golden`] that never writes.
+pub fn compared(file: &Path, rows: &[String]) -> Vec<String> {
+    let name = file.display();
+    let recorded = std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let recorded: Vec<String> = recorded.lines().map(str::to_owned).collect();
+    let found = crate::snapshot::differences(&recorded, rows);
+    assert!(found.is_empty(), "{name}:\n{}", found.join("\n"));
+    recorded
 }

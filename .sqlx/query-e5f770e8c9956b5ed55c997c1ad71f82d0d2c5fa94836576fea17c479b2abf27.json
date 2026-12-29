@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"BenchmarkAttempt\" a USING \"BenchmarkAssignment\" b\n           WHERE b.id = a.\"assignmentId\" AND b.\"courseId\" = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e5f770e8c9956b5ed55c997c1ad71f82d0d2c5fa94836576fea17c479b2abf27"
+}

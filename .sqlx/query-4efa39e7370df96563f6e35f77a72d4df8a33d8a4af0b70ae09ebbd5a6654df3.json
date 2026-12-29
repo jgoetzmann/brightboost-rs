@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"PathwayEnrollment\" WHERE \"userId\" = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4efa39e7370df96563f6e35f77a72d4df8a33d8a4af0b70ae09ebbd5a6654df3"
+}

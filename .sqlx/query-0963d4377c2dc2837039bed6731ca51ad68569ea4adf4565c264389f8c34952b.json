@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"userId\", \"trackSlug\", \"moduleSlug\", status = 'completed' AS \"done!\", \"quizScore\",\n                  ARRAY[\"hookCompleted\", \"readingCompleted\", \"lessonCompleted\", \"practiceCompleted\",\n                        \"homeworkSubmitted\", \"quizCompleted\"] AS \"sections!\"\n           FROM \"PathwayMilestone\" WHERE \"userId\" = ANY($1)\n           -- Node asked for no order and got the one of this index.\n           ORDER BY \"userId\", \"trackSlug\", \"moduleSlug\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "userId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "userId"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "trackSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "trackSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "moduleSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "done!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "quizScore",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "quizScore"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "sections!",
+        "type_info": "BoolArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "0963d4377c2dc2837039bed6731ca51ad68569ea4adf4565c264389f8c34952b"
+}

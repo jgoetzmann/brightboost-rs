@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"ClassModuleAssignment\" (id, \"courseId\", \"moduleVariantId\", \"orderIndex\",\n                                                \"assignedAt\")\n           SELECT $3 || lpad(to_hex(g.place), 4, '0'), c.id, g.id, g.place - 1, $4\n           FROM json_array_elements($1::text::json) AS e(row)\n           JOIN \"Course\" c ON c.\"joinCode\" = e.row->>'joinCode'\n           CROSS JOIN (\n             SELECT v.id, row_number() OVER (ORDER BY v.title, v.id) AS place\n             FROM \"ModuleVariant\" v JOIN \"ModuleFamily\" f ON f.id = v.\"familyId\"\n             WHERE f.key = ANY($2) AND v.band = 'g3_5' AND v.version = 'playable-1') g\n           WHERE (e.row->>'assignGames')::bool\n           ORDER BY g.place\n           ON CONFLICT (\"courseId\", \"moduleVariantId\") DO UPDATE\n           SET \"orderIndex\" = EXCLUDED.\"orderIndex\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "20aeb41490912452c1667955b9dac95e15986e43ec928ebbaf75eb88531310d4"
+}

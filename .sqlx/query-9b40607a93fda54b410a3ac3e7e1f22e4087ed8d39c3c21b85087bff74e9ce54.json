@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH module AS (\n             INSERT INTO \"Module\" (id, slug, title, description, level, published)\n             VALUES ($1, $2, 'E2E Quiz Module', 'Deterministic E2E quiz module', 'K-2', true)),\n           unit AS (\n             INSERT INTO \"Unit\" (id, \"moduleId\", title, \"order\", \"teacherId\")\n             VALUES ($3, $1, 'E2E Unit', 1, $4)),\n           lesson AS (\n             INSERT INTO \"Lesson\" (id, \"unitId\", title, \"order\") VALUES ($5, $3, 'E2E Lesson', 1))\n           INSERT INTO \"Activity\" (id, \"lessonId\", \"unitId\", title, kind, \"order\", content)\n           VALUES ($6, $5, $3, $7, 'INFO', 1, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9b40607a93fda54b410a3ac3e7e1f22e4087ed8d39c3c21b85087bff74e9ce54"
+}

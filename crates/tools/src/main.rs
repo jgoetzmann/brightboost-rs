@@ -9,12 +9,15 @@ use brightboost_parity::{
 mod args;
 mod bench;
 mod check;
+mod e2e;
 mod finishes;
+mod jobs;
 mod local;
 mod parity;
 mod postgres;
 mod traffic;
 mod undo;
+mod verify;
 
 use args::Args;
 
@@ -38,6 +41,13 @@ cargo bright undo               hands every route back to Node while learners fi
     --count N   --clients N   --plant, an undo that hands nothing back
 cargo bright coverage           which branches of the endpoints the corpus never takes
 cargo bright ledger [--write]   compare port/routes.toml with the live router, or write it
+cargo bright seed               write the curriculum and the demo accounts to DATABASE_URL
+    --reset, empty its tables first   --e2e, the accounts of the browser tests instead
+cargo bright backfill           pay for work in Pathways from before there was XP
+cargo bright ledger check       whether every learner on DATABASE_URL has what their work earned
+    --repair, put right what is not
+cargo bright verify URL         sign in to a running server as each role, read, finish an activity
+    --admin, --teacher, --student, --learner EMAIL:PASSWORD, test accounts
 cargo bright sync               name the routes whose Node source changed since they were recorded
 
 Everything that needs a database takes --pg URL, or starts a Postgres of its own.
@@ -143,6 +153,14 @@ fn run() -> Result<bool> {
 }
 
 fn main() -> ExitCode {
+    match jobs::run(std::env::args().skip(1)) {
+        Ok(None) => {}
+        Ok(Some(ended)) => return ended,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    }
     match run() {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,

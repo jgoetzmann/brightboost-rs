@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"ModuleVariant\" AS old\n             (id, \"familyId\", band, version, title, subtitle, status, \"moduleSlug\", \"contentConfig\")\n           SELECT $2 || lpad(to_hex(row_number() OVER (ORDER BY e.n, v.n)), 4, '0'), f.id, s.band,\n                  s.version, s.title, s.subtitle, s.status, s.\"moduleSlug\", s.\"contentConfig\"\n           FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n)\n           JOIN \"ModuleFamily\" f ON f.key = e.row->>'key',\n                json_array_elements(e.row->'variants') WITH ORDINALITY AS v(row, n),\n                json_to_record(v.row) AS s(band text, version text, title text, subtitle text,\n                                           status text, \"moduleSlug\" text, \"contentConfig\" jsonb)\n           ORDER BY e.n, v.n\n           ON CONFLICT (\"familyId\", band, version) DO UPDATE\n           SET title = EXCLUDED.title, subtitle = EXCLUDED.subtitle,\n               status = CASE old.band WHEN 'k2' THEN old.status ELSE EXCLUDED.status END,\n               \"moduleSlug\" = COALESCE(EXCLUDED.\"moduleSlug\", old.\"moduleSlug\"),\n               \"contentConfig\" = COALESCE(EXCLUDED.\"contentConfig\", old.\"contentConfig\")",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e0cd75533047b4d2da6b4b6d3284db667e224844b0b053171aeb477f6dfe5841"
+}

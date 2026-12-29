@@ -40,7 +40,7 @@ forks and outside contributors get full checks.
 | `DONATION_SYNC_TOKEN`                                                          | yes         | Shared with the sending workflow, 32 characters or more                                          | 3    |
 | `SHUTDOWN_GRACE_MS`                                                            | no          | Time to finish requests on shutdown, 8000 by default                                             | 2    |
 | `RAILWAY_GIT_COMMIT_SHA`                                                       | no          | Set by Railway, reported by the health check                                                     | 2    |
-| `RUN_SEED`, `SEED_ALLOW_PRODUCTION`, `SEED_RESET`, `RUN_GAMIFICATION_BACKFILL` | no          | Deploy switches, replaced by `cargo bright` commands in Step 4                                   | 3    |
+| `RUN_SEED`, `SEED_ALLOW_PRODUCTION`, `SEED_RESET`, `RUN_GAMIFICATION_BACKFILL` | no          | Deploy switches, for the jobs `brightboost-server release` runs first                            | 3    |
 | `ALLOW_DEV_ROLE_HEADER`                                                        | no          | Development only. Release builds do not contain it                                               | none |
 | `NODE_UPSTREAM`                                                                | no          | **New.** Node's private address during the port; removed in Step 4                               | 2    |
 
@@ -58,9 +58,12 @@ Public by design: anything named `VITE_*` ships to the browser. `VITE_API_BASE`,
 
 ## Tools on your machine
 
-None is needed and none is secret. `BB_NODE`, `BB_NODE_ROOT`, `BB_PG_URL`, `BB_TEMPLATE`, `BB_DB_PREFIX`, `BB_PORTS`
+None is needed, and only the test accounts are secret. `BB_NODE`, `BB_NODE_ROOT`, `BB_PG_URL`, `BB_TEMPLATE`, `BB_DB_PREFIX`, `BB_PORTS`
 and `BB_RUST_BIN` are defaults for `cargo bright` options ([crates/tools](../crates/tools/README.md)).
-With `BB_WRITE_SCHEMA` a test writes `migrations/schema.txt` instead of comparing it.
+`BB_WRITE_GOLDEN` and `BB_WRITE_SCHEMA` let a test write the file it otherwise compares with; `BB_RECORD_NODE`
+names a checkout of the Node server whose seed or backfill writes it.
+`BB_VERIFY_ADMIN`, `BB_VERIFY_TEACHER`, `BB_VERIFY_STUDENT` and `BB_VERIFY_LEARNER` are the test accounts of
+`cargo bright verify`, `EMAIL:PASSWORD`. They are secret when the server is a real one: never write them down here.
 `BB_BASH` and `GIT_BASH` say where bash is on Windows. `BB_TEST_SERIAL`,
 `CI_STEP_PRESENCE_MANIFEST` and `CI_STEP_PRESENCE_WORKFLOW` steer the repository's own tests. `POSTGRES_URL` is an
 older name for the database, still read by `scripts/dbHealth.js` and `prisma/migrate-prod.sh`.

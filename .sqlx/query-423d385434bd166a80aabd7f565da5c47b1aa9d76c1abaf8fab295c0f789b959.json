@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"Module\" SET published = false WHERE slug = $1 AND published",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "423d385434bd166a80aabd7f565da5c47b1aa9d76c1abaf8fab295c0f789b959"
+}

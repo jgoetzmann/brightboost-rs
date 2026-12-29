@@ -1,0 +1,161 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id, done.n AS \"done!\", done.part AS \"part!\", a.id AS \"avatar?\",\n                  CASE WHEN a.stage::text = $3 THEN a.archetype::text END AS archetype,\n                  a.level AS \"level?\", a.xp AS \"xp?\", a.speed AS \"speed?\", a.control AS \"control?\",\n                  a.focus AS \"focus?\",\n                  ARRAY(SELECT \"abilityId\" FROM \"UnlockedAbility\"\n                        WHERE \"avatarId\" = a.id) AS \"abilities!\",\n                  earned.xp AS \"earned!\", g.\"totalXp\" AS \"total?\", g.\"currentLevel\" AS \"stored_level?\"\n           FROM \"User\" u\n           CROSS JOIN LATERAL (\n             SELECT count(*)::int AS n,\n                    (count(*) FILTER (WHERE p.\"activityId\" = ANY($2) OR NOT EXISTS (\n                       SELECT 1 FROM \"Activity\" WHERE id = p.\"activityId\")))::int AS part\n             FROM \"Progress\" p\n             WHERE p.\"studentId\" = u.id AND p.status = 'COMPLETED'\n               AND p.\"activityId\" <> 'great-work') done\n           CROSS JOIN LATERAL (\n             SELECT COALESCE(sum(amount), 0)::bigint AS xp FROM \"PathwayXpEvent\"\n             WHERE \"userId\" = u.id) earned\n           LEFT JOIN \"Avatar\" a ON a.\"studentId\" = u.id\n           LEFT JOIN \"PathwayGamification\" g ON g.\"userId\" = u.id\n           WHERE ($1::text IS NULL OR u.id = $1)\n             AND (a.id IS NOT NULL OR done.n > 0 OR g.\"userId\" IS NOT NULL OR earned.xp <> 0)\n           ORDER BY u.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "done!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "part!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "avatar?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "archetype",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "level?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "xp?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "xp"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "speed?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "speed"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "control?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "control"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "focus?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "focus"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "abilities!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "earned!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "total?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "totalXp"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "stored_level?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "currentLevel"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "90f8eb4f1d516a710905a2b7892f6013e183b4c924d9d99265b9fc1d13d26043"
+}

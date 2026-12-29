@@ -55,6 +55,12 @@ if the handler never asked, the pipeline asks before the answer goes out.
 - Inside a transaction, use only its connection. A second one from the pool can wait for ever.
 - Lock `Progress`, then `Avatar`, then abilities.
 
+## Jobs
+
+`jobs/*` run instead of the server, or before it at a deploy: `seed` ([seed](../../seed/README.md)), `backfill` and
+`ledger check`. A job is one transaction, or one for each group of learners, so that one that fails leaves nothing half
+done. What a finish is worth comes from `services::rewards` and `services::gamification`, never from the job.
+
 ## Migrations
 
 `brightboost-server release` brings the database up to date and then serves. All of it happens in one transaction, or

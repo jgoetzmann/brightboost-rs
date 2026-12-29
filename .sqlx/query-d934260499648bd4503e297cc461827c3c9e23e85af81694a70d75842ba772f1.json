@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"Avatar\" SET level = $2, xp = $3 WHERE \"studentId\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d934260499648bd4503e297cc461827c3c9e23e85af81694a70d75842ba772f1"
+}

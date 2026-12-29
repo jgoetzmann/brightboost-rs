@@ -1,0 +1,287 @@
+[
+  {
+    "key": "quantum_quest",
+    "title": "Quantum Foundations",
+    "iconEmoji": "⚛️",
+    "variants": [
+      {
+        "band": "k2",
+        "version": "1.0",
+        "title": "Quantum Quest",
+        "subtitle": "Explore quantum puzzles in a space math adventure!",
+        "status": "active",
+        "moduleSlug": "k2-stem-quantum-quest"
+      },
+      {
+        "band": "g3_5",
+        "version": "playable-1",
+        "title": "Quantum Quest",
+        "subtitle": "Explore quantum puzzles in a space math adventure!",
+        "status": "active",
+        "moduleSlug": "k2-stem-quantum-quest"
+      },
+      {
+        "band": "g3_5",
+        "version": "1.0",
+        "title": "Quantum Mission: Pattern Lab",
+        "subtitle": "Model quantum patterns and test outcomes!",
+        "status": "draft",
+        "contentConfig": {
+          "theme": "lab",
+          "reading": {
+            "wordCount": 270,
+            "topic": "probability, patterns, observation, and evidence",
+            "vocabulary": [
+              "quantum",
+              "pattern",
+              "probability",
+              "outcome",
+              "evidence"
+            ]
+          },
+          "questions": {
+            "count": 5,
+            "types": ["pattern-identification", "prediction", "evidence-choice"]
+          },
+          "game": {
+            "rounds": 3,
+            "phases": ["observe", "predict", "test"],
+            "mechanics": [
+              "state-toggle",
+              "outcome-tracker",
+              "pattern-matcher",
+              "hint-ladder"
+            ]
+          },
+          "supports": {
+            "hintLadder": true,
+            "glossary": true,
+            "readAloud": true,
+            "recap": true
+          },
+          "ui": { "tone": "mission-control", "progressType": "ring" }
+        }
+      }
+    ]
+  },
+  {
+    "key": "motion",
+    "title": "Forces & Motion",
+    "iconEmoji": "🚀",
+    "variants": [
+      {
+        "band": "k2",
+        "version": "1.0",
+        "title": "Rhyme & Ride",
+        "subtitle": "Ride through worlds and catch rhymes!",
+        "status": "active",
+        "moduleSlug": "k2-stem-rhyme-ride"
+      },
+      {
+        "band": "g3_5",
+        "version": "playable-1",
+        "title": "Rhyme & Ride",
+        "subtitle": "Ride through worlds and catch rhymes!",
+        "status": "active",
+        "moduleSlug": "k2-stem-rhyme-ride"
+      },
+      {
+        "band": "g3_5",
+        "version": "1.0",
+        "title": "Motion Mission: Force Lab",
+        "subtitle": "Predict, test, and master forces!",
+        "status": "draft",
+        "contentConfig": {
+          "theme": "lab",
+          "reading": {
+            "wordCount": 260,
+            "topic": "force, friction, mass, prediction",
+            "vocabulary": [
+              "force",
+              "friction",
+              "mass",
+              "acceleration",
+              "prediction"
+            ]
+          },
+          "questions": {
+            "count": 5,
+            "types": ["prediction", "comparison", "variable-identification"]
+          },
+          "game": {
+            "rounds": 3,
+            "phases": ["predict", "test", "adjust-variables"],
+            "mechanics": ["force-slider", "surface-selector", "target-practice"]
+          },
+          "supports": {
+            "hintLadder": true,
+            "glossary": true,
+            "readAloud": true,
+            "recap": true
+          },
+          "ui": { "tone": "lab", "progressType": "bar" }
+        }
+      }
+    ]
+  },
+  {
+    "key": "sorting",
+    "title": "Sorting & Classification",
+    "iconEmoji": "📊",
+    "variants": [
+      {
+        "band": "k2",
+        "version": "1.0",
+        "title": "Bounce & Buds",
+        "subtitle": "Bounce through the right gate!",
+        "status": "active",
+        "moduleSlug": "k2-stem-bounce-buds"
+      },
+      {
+        "band": "g3_5",
+        "version": "playable-1",
+        "title": "Bounce & Buds",
+        "subtitle": "Bounce through the right gate!",
+        "status": "active",
+        "moduleSlug": "k2-stem-bounce-buds"
+      }
+    ]
+  },
+  {
+    "key": "plant_variables",
+    "title": "Plants & Fair Tests",
+    "iconEmoji": "🌱",
+    "variants": [
+      {
+        "band": "k2",
+        "version": "1.0",
+        "title": "Gotcha Gears",
+        "subtitle": "Catch the right gear!",
+        "status": "active",
+        "moduleSlug": "k2-stem-gotcha-gears"
+      },
+      {
+        "band": "g3_5",
+        "version": "playable-1",
+        "title": "Gotcha Gears",
+        "subtitle": "Catch the right gear!",
+        "status": "active",
+        "moduleSlug": "k2-stem-gotcha-gears"
+      },
+      {
+        "band": "g3_5",
+        "version": "1.0",
+        "title": "Variable Quest: Fair Test Lab",
+        "subtitle": "Design experiments and test your ideas!",
+        "status": "draft",
+        "contentConfig": {
+          "theme": "lab",
+          "reading": {
+            "wordCount": 270,
+            "topic": "fair tests, changing one variable, evidence-based conclusions",
+            "vocabulary": [
+              "variable",
+              "control",
+              "hypothesis",
+              "evidence",
+              "conclusion"
+            ]
+          },
+          "questions": {
+            "count": 5,
+            "types": [
+              "fair-test-check",
+              "variable-identification",
+              "conclusion-choice"
+            ]
+          },
+          "game": {
+            "rounds": 3,
+            "phases": [
+              "setup-experiment",
+              "observe-results",
+              "evaluate-fairness"
+            ],
+            "mechanics": ["variable-lock", "lab-notebook", "sentence-stems"]
+          },
+          "supports": {
+            "hintLadder": true,
+            "glossary": true,
+            "readAloud": true,
+            "recap": true
+          },
+          "ui": { "tone": "lab", "progressType": "bar" }
+        }
+      }
+    ]
+  },
+  {
+    "key": "bridge",
+    "title": "Engineering & Design",
+    "iconEmoji": "🏗️",
+    "variants": [
+      {
+        "band": "k2",
+        "version": "1.0",
+        "title": "Tank Trek",
+        "subtitle": "Guide a robot through mazes!",
+        "status": "active",
+        "moduleSlug": "k2-stem-tank-trek"
+      },
+      {
+        "band": "g3_5",
+        "version": "playable-1",
+        "title": "Tank Trek",
+        "subtitle": "Guide a robot through mazes!",
+        "status": "active",
+        "moduleSlug": "k2-stem-tank-trek"
+      },
+      {
+        "band": "g3_5",
+        "version": "1.0",
+        "title": "Design Under Pressure: Bridge Lab",
+        "subtitle": "Build, test, and redesign structures!",
+        "status": "draft",
+        "contentConfig": {
+          "theme": "blueprint",
+          "reading": {
+            "wordCount": 260,
+            "topic": "stability, triangles, constraints, redesign",
+            "vocabulary": [
+              "stability",
+              "triangle",
+              "constraint",
+              "load",
+              "redesign"
+            ]
+          },
+          "questions": {
+            "count": 5,
+            "types": [
+              "weak-point-identification",
+              "material-choice",
+              "design-comparison"
+            ]
+          },
+          "game": {
+            "rounds": 3,
+            "phases": ["build", "load-test", "redesign"],
+            "mechanics": [
+              "weak-point-highlight",
+              "starter-blueprint",
+              "budget-constraint",
+              "before-after-compare"
+            ]
+          },
+          "supports": {
+            "hintLadder": true,
+            "glossary": true,
+            "readAloud": true,
+            "recap": true
+          },
+          "ui": { "tone": "blueprint", "progressType": "ring" }
+        }
+      }
+    ]
+  }
+]

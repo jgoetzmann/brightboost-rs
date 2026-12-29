@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"ModuleFamily\" (id, key, title, \"iconEmoji\")\n           SELECT $2 || lpad(to_hex(e.n), 4, '0'), s.key, s.title, s.\"iconEmoji\"\n           FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),\n                json_to_record(e.row) AS s(key text, title text, \"iconEmoji\" text)\n           ORDER BY e.n\n           ON CONFLICT (key) DO UPDATE SET title = EXCLUDED.title, \"iconEmoji\" = EXCLUDED.\"iconEmoji\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "30f1977eab48d3b6ec7733b335257b25a567a2e1fcb7c8cef41f8c35499eae8a"
+}
