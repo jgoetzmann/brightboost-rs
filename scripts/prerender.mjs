@@ -65,7 +65,10 @@ try {
     mode: process.argv[2] ?? "production",
     logLevel: "warn",
     resolve: {
-      alias: { "@": path.resolve("src"), "@shared": path.resolve("shared") },
+      alias: {
+        "@": path.resolve("src"),
+        "@shared": path.resolve("src/shared"),
+      },
     },
     esbuild: { jsx: "automatic" },
     build: {

@@ -6,7 +6,7 @@
  * #822 builds guard sandboxes INSIDE the checkout (`.bb-guard-sandbox-*`,
  * `location: "repo"` in scripts/lib/guard-sandbox.mjs) so a sandboxed Vite can
  * resolve the real node_modules. A fresh sandbox therefore drops copies of
- * `src/lambda/tsconfig.json` and `shared/tsconfig.json` into the watched tree,
+ * `src/lambda/tsconfig.json` and `src/shared/tsconfig.json` into the watched tree,
  * and Vite reacts to any appearing tsconfig.json by clearing caches and
  * forcing a full-reload. When that landed while the Storybook browser project
  * was connected, the tester page reloaded and the Vitest browser WebSocket
@@ -63,12 +63,12 @@ describe("vite watcher ignores in-repo guard sandboxes (#823)", () => {
       keeps("/ci/checkout/.bb-guard-sandbox-NWTQW8/src/lambda/tsconfig.json"),
     ).toBe(false);
     expect(
-      keeps("/ci/checkout/.bb-guard-sandbox-nxkkDk/shared/tsconfig.json"),
+      keeps("/ci/checkout/.bb-guard-sandbox-nxkkDk/src/shared/tsconfig.json"),
     ).toBe(false);
 
     // The real files those sandboxes copied must stay watched.
     expect(keeps("/ci/checkout/src/lambda/tsconfig.json")).toBe(true);
-    expect(keeps("/ci/checkout/shared/tsconfig.json")).toBe(true);
+    expect(keeps("/ci/checkout/src/shared/tsconfig.json")).toBe(true);
     expect(keeps("/ci/checkout/src/main.tsx")).toBe(true);
   });
 

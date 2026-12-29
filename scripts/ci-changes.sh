@@ -10,7 +10,7 @@ base="${1:-}"
 docs='^(docs/|[A-Z]+\.md$|deny\.toml$|\.github/workflows/(rust|parity|nightly)\.yml$)'
 rust='^(crates/|port/|migrations/|seed/|Cargo\.(toml|lock)$|clippy\.toml$|rust-toolchain\.toml$|\.cargo/|\.sqlx/)'
 # What the client's tests compare the client with, so a change there runs them.
-client='^(seed/curriculum\.json|crates/server/(data/teacher-prep|tests/golden/workshop)\.json)$'
+client='^(seed/curriculum\.json|crates/server/(data/teacher-prep|tests/golden/workshop)\.json|crates/engine/tests/goldens\.tsv)$'
 
 files=""
 if [[ -n "$base" ]]; then

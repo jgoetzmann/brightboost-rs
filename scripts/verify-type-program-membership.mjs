@@ -129,7 +129,7 @@ function defaultCreateSandbox({ repoRoot, env }) {
   return createGuardSandbox({
     repoRoot,
     prefix: "bb815-type-",
-    copyDirs: ["src", "shared"],
+    copyDirs: ["src"],
     linkDirs: ["node_modules"],
     rootFiles: SANDBOX_ROOT_FILES,
     env,

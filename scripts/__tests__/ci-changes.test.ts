@@ -63,7 +63,7 @@ describe("ci-changes.sh", () => {
   it.each([
     ["src/App.tsx"],
     ["seed/curriculum.json"],
-    ["shared/index.ts"],
+    ["src/shared/index.ts"],
     ["package-lock.json"],
     [".github/workflows/ci-cd.yml"],
     ["src/docs/page.ts"],

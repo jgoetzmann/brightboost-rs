@@ -425,7 +425,7 @@ function defaultCreateSandbox({ repoRoot, env }) {
     repoRoot,
     prefix: ".bb-guard-sandbox-",
     location: "repo",
-    copyDirs: ["src", "shared", ".storybook"],
+    copyDirs: ["src", ".storybook"],
     linkDirs: ["public"],
     rootFiles: SANDBOX_ROOT_FILES,
     env,

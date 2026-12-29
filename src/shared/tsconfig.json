@@ -1,0 +1,14 @@
+{
+  // The rules here also run on the server, in Rust: no DOM, no Node and nothing newer than ES2019,
+  // so that they stay plain arithmetic somebody can port. `npm run typecheck` checks it.
+  "compilerOptions": {
+    "target": "ES2019",
+    "lib": ["ES2019"],
+    "types": [],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true
+  },
+  "exclude": ["**/__tests__/**", "**/*.test.ts"]
+}

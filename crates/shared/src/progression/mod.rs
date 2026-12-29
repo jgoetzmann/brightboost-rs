@@ -1,4 +1,4 @@
-//! One module for each file of `shared/progression`.
+//! One module for each file of `src/shared/progression`.
 pub mod advanced;
 pub mod lagoon;
 pub mod reedlight;

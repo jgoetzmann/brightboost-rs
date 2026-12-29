@@ -3,7 +3,7 @@
 
 # brightboost-engine
 
-The Great Work engine: `shared/greatwork-engine` in Rust, `validation.ts` included. The server runs a submitted
+The Great Work engine: `src/shared/greatwork-engine` in Rust, `validation.ts` included. The server runs a submitted
 machine with it before it saves the machine or credits a student.
 
 ## Contract

@@ -79,10 +79,10 @@ fn plan(root: &Path, changed: &[String]) -> Vec<Vec<String>> {
         step(&["cargo", "bright", "sync"]);
         step(&["cargo", "bright", "ledger"]);
     }
-    if under("shared/") {
+    if under("src/shared/") {
         step(&["node", "crates/engine/oracle/run.mjs"]);
     }
-    if under("src/") || under("shared/") {
+    if under("src/") {
         step(&["npm", "run", "typecheck"]);
         step(&["npm", "run", "lint"]);
     }
@@ -189,7 +189,7 @@ mod tests {
             [scans, "cargo bright sync", "cargo bright ledger"]
         );
         assert_eq!(
-            lines(&["shared/progression/lagoon.ts"]),
+            lines(&["src/shared/progression/lagoon.ts"]),
             [
                 scans,
                 "node crates/engine/oracle/run.mjs",

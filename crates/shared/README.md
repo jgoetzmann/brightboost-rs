@@ -3,7 +3,7 @@
 
 # brightboost-shared
 
-`shared/progression` in Rust, and the JavaScript semantics it and the engine rest on. `no_std`, pure, and without
+`src/shared/progression` in Rust, and the JavaScript semantics it and the engine rest on. `no_std`, pure, and without
 dependencies.
 
 | Module                                       | From                                                               |
@@ -23,6 +23,6 @@ dependencies.
   first, and a lone surrogate survives. Parsing, printing, cloning, comparing and dropping do not recurse.
 - `Value::deep_strict_equal` tells `0` from `-0`, as Node does. JSON text does not.
 
-No XP or reward arithmetic is here, because none is in `shared/`: it lives in the backend.
+No XP or reward arithmetic is here, because none is in `src/shared`: it lives in the server.
 
 `node crates/engine/oracle/run.mjs` compares every function with the TypeScript.

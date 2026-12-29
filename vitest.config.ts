@@ -10,8 +10,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      // Clone-local A2-02 seam (#730 U2) — match vite.config.ts; #671 keeps identical string
-      "@shared": path.resolve(__dirname, "./shared"),
+      "@shared": path.resolve(__dirname, "./src/shared"),
     },
   },
   test: {
@@ -34,8 +33,7 @@ export default defineConfig({
     exclude: [
       "**/node_modules/**",
       // #720 owns the engine in Node + real-browser projects; never double collect.
-      "shared/greatwork-engine/**/*.test.ts",
-      "scripts/__tests__/shared-freshness.test.ts",
+      "src/shared/greatwork-engine/**/*.test.ts",
       "**/dist/**",
       // Build output, and the checkout of the last Node server (cargo bright node).
       "target/**",
