@@ -160,7 +160,7 @@ Each gets a corpus case before its route is ported.
 | Development shim | `mock-token-for-mvp` and `ALLOW_DEV_ROLE_HEADER` are compiled out of release builds                                                         |
 
 **Bugs are ported first, then fixed.** A port that also fixes things cannot be compared. Deliberate changes are
-listed in `port/differences.md` with a test each; they start with #876, #882 and #891.
+listed in `port/differences.md` with a test each. [UPSTREAM.md](UPSTREAM.md) says what became of each upstream issue.
 
 ## Database connection
 

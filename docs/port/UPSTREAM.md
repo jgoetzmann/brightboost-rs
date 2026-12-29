@@ -9,7 +9,7 @@ issue closes only when its fix reaches upstream.
 
 | Settled by the port | Needs a person | Stays upstream | Total |
 | ------------------- | -------------- | -------------- | ----- |
-| 28                  | 4              | 42             | 74    |
+| 27                  | 5              | 42             | 74    |
 
 ## Step 1: foundation and engine
 
@@ -29,7 +29,6 @@ issue closes only when its fix reaches upstream.
 | Item                                                                     |                                                                                      | How the port settles it                                                                 |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | [#882](https://github.com/Bright-Bots-Initiative/brightboost/issues/882) | [Audit DEP-02] Prevent mapped IPv4 clients sharing a rate-limit bucket (conditional) | Fixed: the limiter keys a mapped address by its IPv4 address, see `port/differences.md` |
-| [#891](https://github.com/Bright-Bots-Initiative/brightboost/issues/891) | [Audit DATA-06] Database activity metrics omit unfinished sessions and many replays  | Ported as it is, then fixed: listed in `port/differences.md`                            |
 | [#893](https://github.com/Bright-Bots-Initiative/brightboost/issues/893) | [Audit OPS-01] The health endpoint does not establish database readiness             | `/api/ready` is ported and becomes the deploy check                                     |
 | [#985](https://github.com/Bright-Bots-Initiative/brightboost/issues/985) | fix(security): give IPv4-mapped clients their own rate-limit buckets                 | Same fix, arrives by sync if merged first                                               |
 
@@ -41,7 +40,7 @@ issue closes only when its fix reaches upstream.
 | [#722](https://github.com/Bright-Bots-Initiative/brightboost/issues/722) | feat(The Great Work): R1 — Creation persistence + server-authoritative scoring                                 | Great Work saves are verified on the server by the Rust engine                                                    |
 | [#831](https://github.com/Bright-Bots-Initiative/brightboost/issues/831) | safety(seed): wipe list is FK-incomplete — ~20 non-cascading FKs to User can block it on any lived-in database | The seed is rewritten; its wipe follows foreign keys instead of a list                                            |
 | [#850](https://github.com/Bright-Bots-Initiative/brightboost/issues/850) | test(db): live-Postgres concurrency verification for the completion claim + personal-best transaction          | The gate is 100,000 concurrent completions; the spike ran about 18,000 with no wrong ledger                       |
-| [#876](https://github.com/Bright-Bots-Initiative/brightboost/issues/876) | [Audit PROG-01] Checkpoints can manufacture completion and bypass specialty prerequisites                      | What is left of it goes in `port/differences.md`; the slice refuses gated activities for this reason              |
+| [#876](https://github.com/Bright-Bots-Initiative/brightboost/issues/876) | [Audit PROG-01] Checkpoints can manufacture completion and bypass specialty prerequisites                      | Fixed upstream before `f3d473c`, and ported with its cases. Left: #918, and checks of a result per game           |
 | [#918](https://github.com/Bright-Bots-Initiative/brightboost/issues/918) | chore(db): add the Progress → Activity foreign key after data cleanup (follow-up to #876)                      | Separate migration, after a person decides what happens to orphaned rows                                          |
 
 ## Step 4: cutover
@@ -61,12 +60,13 @@ issue closes only when its fix reaches upstream.
 
 ## Needs a person
 
-| Item                                                                     |                                                                                                                              | What                                                   |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [#858](https://github.com/Bright-Bots-Initiative/brightboost/issues/858) | feat(release): BRAND_R0 foundation — env classifier, noindex, exact-SHA smoke, flag adapter, runbooks                        | Belongs to #860's owner                                |
-| [#859](https://github.com/Bright-Bots-Initiative/brightboost/issues/859) | ops(railway): two Railway projects deploy every push to main — hospitable-art fails on 91e4071, glorious-friendship succeeds | Say which Railway project is production, before Step 2 |
-| [#860](https://github.com/Bright-Bots-Initiative/brightboost/issues/860) | tracking(BRAND_R0): external control-plane actions — staging, approval, isolation, backups, Bright Bots source               | Staging, approvals and backups are account settings    |
-| [#998](https://github.com/Bright-Bots-Initiative/brightboost/issues/998) | chore: add MIT LICENSE file and align package.json                                                                           | Settle MIT or ISC before Step 1 lands                  |
+| Item                                                                     |                                                                                                                              | What                                                                                                            |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [#858](https://github.com/Bright-Bots-Initiative/brightboost/issues/858) | feat(release): BRAND_R0 foundation — env classifier, noindex, exact-SHA smoke, flag adapter, runbooks                        | Belongs to #860's owner                                                                                         |
+| [#859](https://github.com/Bright-Bots-Initiative/brightboost/issues/859) | ops(railway): two Railway projects deploy every push to main — hospitable-art fails on 91e4071, glorious-friendship succeeds | Say which Railway project is production, before Step 2                                                          |
+| [#860](https://github.com/Bright-Bots-Initiative/brightboost/issues/860) | tracking(BRAND_R0): external control-plane actions — staging, approval, isolation, backups, Bright Bots source               | Staging, approvals and backups are account settings                                                             |
+| [#891](https://github.com/Bright-Bots-Initiative/brightboost/issues/891) | [Audit DATA-06] Database activity metrics omit unfinished sessions and many replays                                          | Ported as it is. Say what "active", "started" and "completed" should count; `port/differences.md` has the facts |
+| [#998](https://github.com/Bright-Bots-Initiative/brightboost/issues/998) | chore: add MIT LICENSE file and align package.json                                                                           | Settle MIT or ISC before Step 1 lands                                                                           |
 
 ## Stays upstream
 
