@@ -4,9 +4,10 @@ use std::process::ExitCode;
 
 use brightboost_server::app::App;
 use brightboost_server::config::Config;
+use brightboost_server::db::{self, Db};
 use brightboost_server::js::{STACK, slice_utf16};
+use brightboost_server::serve;
 use brightboost_server::services::slack;
-use brightboost_server::{db, serve};
 
 const SHORT_SHA: usize = 7;
 
@@ -37,8 +38,7 @@ fn main() -> ExitCode {
 async fn run() -> Result<bool, String> {
     let config = Config::from_env()?;
     let port = config.port;
-    let pool =
-        db::pool(&config.database_url, db::WAIT).map_err(|e| format!("DATABASE_URL: {e}"))?;
+    let pool = Db::new(&config.database_url, db::WAIT).map_err(|e| format!("DATABASE_URL: {e}"))?;
     let app = App::new(config, pool)?;
     let listener = serve::bind(port)
         .await

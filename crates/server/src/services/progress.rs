@@ -6,9 +6,9 @@ use brightboost_shared::progression::advanced::{ADVANCED_ACTIVITIES, REEDLIGHT_A
 use brightboost_shared::progression::reedlight::Condition;
 use brightboost_shared::progression::stem_set_ids::STEM_SET_3_IDS;
 use serde::Serialize;
-use sqlx::PgPool;
 
 use super::modules::{Activity, Lesson, Module, Unit};
+use crate::db::Db;
 use crate::http::reply::{Stop, refuse};
 
 /// What a learner has finished, and the specialty they chose.
@@ -18,7 +18,7 @@ pub struct Standing {
     pub specialty: Option<String>,
 }
 
-pub async fn standing(db: &PgPool, student: &str) -> Result<Standing, sqlx::Error> {
+pub async fn standing(db: &Db, student: &str) -> Result<Standing, sqlx::Error> {
     let row = sqlx::query!(
         r#"SELECT ARRAY(SELECT "activityId" FROM "Progress"
                         WHERE "studentId" = $1 AND status = 'COMPLETED') AS "completed!",
@@ -91,7 +91,7 @@ pub fn check_advanced(
 /// The learner's grade band and the conditions they have reported in it, or
 /// `None` for a learner in no class.
 pub async fn reedlight_journal(
-    db: &PgPool,
+    db: &Db,
     student: &str,
 ) -> Result<Option<(String, Vec<&'static str>)>, sqlx::Error> {
     let row = sqlx::query!(
@@ -124,7 +124,7 @@ pub struct ActivityProgress {
 }
 
 pub async fn progress_in(
-    db: &PgPool,
+    db: &Db,
     student: &str,
     slug: &str,
 ) -> Result<HashMap<String, ActivityProgress>, sqlx::Error> {

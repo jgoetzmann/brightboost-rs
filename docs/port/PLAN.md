@@ -161,9 +161,11 @@ listed in `port/differences.md` with a test each; they start with #876, #882 and
 
 ## Database connection
 
-Use a session connection (port 5432), not the transaction pooler. In the pooler's mode sqlx needs two round
-trips per statement and Prisma about six. If only the pooler has enough connections, the port still works at
-about twice the latency.
+Use a session connection (port 5432), not the transaction pooler (port 6543). If only that pooler has enough
+connections, end `DATABASE_URL` with `pgbouncer=true`. Rust then sends each statement in a transaction of its own, which
+is safe on any pooler and takes four trips to the database instead of one; Prisma takes about six. Without the
+parameter both servers need a pooler that keeps track of named statements: on one that does not, both answer some
+requests with 500 ("prepared statement … already exists").
 
 ## CI
 

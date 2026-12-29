@@ -6,10 +6,10 @@ use std::time::Duration;
 
 use aws_lc_rs::digest;
 use serde::Serialize;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 
 use super::passwords;
-use crate::db::{Date, cuid, now_ms, transaction, within};
+use crate::db::{Date, Db, cuid, now_ms, transaction, within};
 use crate::http::reply::{OrFail, Stop, refuse};
 use crate::js::{self, Js};
 use crate::routes::schemas::parsed;
@@ -162,7 +162,7 @@ fn check(used: bool, revoked: bool, expires: Date) -> Result<(), Stop> {
     }
 }
 
-async fn find(db: &PgPool, token: &str) -> Result<Found, Stop> {
+async fn find(db: &Db, token: &str) -> Result<Found, Stop> {
     let found = sqlx::query_as!(
         Found,
         r#"SELECT i.id, i."studentId", i."invitedById", i."courseId", i."enrollmentId",
@@ -190,7 +190,7 @@ async fn find(db: &PgPool, token: &str) -> Result<Found, Stop> {
 
 /// The invitation, if it can still be claimed: unused, unrevoked, unexpired, and
 /// the enrollment, class and teacher that authorized it are as they were.
-pub async fn read_invite(db: &PgPool, token: &str) -> Result<Invite, Stop> {
+pub async fn read_invite(db: &Db, token: &str) -> Result<Invite, Stop> {
     let invite = find(db, token).await?;
     Ok(Invite {
         studentFirstName: js::first_name(&invite.child).to_owned(),
@@ -210,7 +210,7 @@ pub struct Bound {
 /// Binds a sign-in to the invited child: once, only while the relationship that
 /// authorized the invitation lasts, and only if the child has none. Any refusal
 /// leaves the invitation open and the child as they were.
-pub async fn accept(db: &PgPool, body: &Js) -> Result<Bound, Stop> {
+pub async fn accept(db: &Db, body: &Js) -> Result<Bound, Stop> {
     let body = parsed(&ACCEPT, body)?;
     let given = |key| text(&body, key).unwrap_or_default();
     let started = Date::now();
@@ -339,7 +339,7 @@ pub struct Ground {
 
 impl Ground {
     pub async fn find(
-        db: &PgPool,
+        db: &Db,
         teacher: &str,
         course: &str,
         student: &str,
@@ -384,7 +384,7 @@ pub struct Issued {
 /// Invites an adult to set up a sign-in for a child who has none. It ends every
 /// open invitation of the child: one sent to a wrong address must not stay good.
 pub async fn invite(
-    db: &PgPool,
+    db: &Db,
     ground: Ground,
     teacher: &str,
     student: &str,
@@ -436,7 +436,7 @@ pub async fn invite(
 }
 
 /// Takes back an invitation that reached nobody.
-pub async fn discard(db: &PgPool, invite: &Issued) -> Result<(), Stop> {
+pub async fn discard(db: &Db, invite: &Issued) -> Result<(), Stop> {
     sqlx::query!(
         r#"DELETE FROM "HomeAccessInvite" WHERE id = $1 AND "usedAt" IS NULL"#,
         invite.id
@@ -467,7 +467,7 @@ pub struct Holder {
 }
 
 impl Holder {
-    pub async fn find(db: &PgPool, id: &str) -> Result<Option<Self>, sqlx::Error> {
+    pub async fn find(db: &Db, id: &str) -> Result<Option<Self>, sqlx::Error> {
         sqlx::query_as!(
             Self,
             r#"SELECT role, password, "homeAccessEnabled" FROM "User" WHERE id = $1"#,
@@ -497,7 +497,7 @@ impl Change {
     /// no longer knows the password.
     pub async fn apply(
         &self,
-        db: &PgPool,
+        db: &Db,
         id: &str,
         holder: Option<Holder>,
     ) -> Result<Option<(Home, Vec<&'static str>)>, Stop> {

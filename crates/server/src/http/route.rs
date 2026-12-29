@@ -6,13 +6,13 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::http::{HeaderMap, Method};
-use sqlx::PgPool;
 
 use super::body::Upload;
 use super::limit::{Limiter, Limits};
 use super::reply::{Answer, Reply, Stop};
 use crate::app::App;
 use crate::auth::{self, Role, User};
+use crate::db::Db;
 use crate::js::{Js, Obj, decode_uri_component};
 
 /// Path parameters, decoded.
@@ -110,7 +110,7 @@ impl Req {
     /// The pool, for statements that write. A handler marked [`Route::reads`]
     /// that has not asked about the session yet asks here, so that nothing is
     /// ever written for one that has ended.
-    pub async fn writer(&self) -> Result<&PgPool, Stop> {
+    pub async fn writer(&self) -> Result<&Db, Stop> {
         self.beside_session(std::future::ready(())).await?;
         Ok(&self.app.db)
     }

@@ -5,10 +5,9 @@ use std::sync::Arc;
 
 use axum::http::header;
 use serde::Serialize;
-use sqlx::PgPool;
 use tokio::sync::Mutex;
 
-use crate::db::now_ms;
+use crate::db::{Db, now_ms};
 use crate::http::encode::Stored;
 use crate::http::reply::{Answer, Reply};
 use crate::http::route::{Req, Route, get};
@@ -28,7 +27,7 @@ pub fn routes() -> Vec<Route> {
 pub struct Signals(Mutex<Option<(i64, Option<Arc<Stored>>)>>);
 
 impl Signals {
-    async fn get(&self, db: &PgPool) -> Option<Arc<Stored>> {
+    async fn get(&self, db: &Db) -> Option<Arc<Stored>> {
         let mut last = self.0.lock().await;
         if let Some((until, answer)) = last.as_ref()
             && now_ms() < *until
@@ -83,7 +82,7 @@ fn percent(rate: f64, what: &str) -> String {
     format!("{}% {what}", js::number_to_string(js::round(rate * 100.0)))
 }
 
-async fn compute(db: &PgPool) -> Result<Arc<Stored>, sqlx::Error> {
+async fn compute(db: &Db) -> Result<Arc<Stored>, sqlx::Error> {
     let n = sqlx::query!(
         r#"SELECT count(*) FILTER (WHERE role = 'student') AS "students!",
                   count(*) FILTER (WHERE role = 'student' AND started) AS "active_students!",

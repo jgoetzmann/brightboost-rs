@@ -11,7 +11,7 @@ use axum::response::Response;
 use brightboost_server::app::{App, handle};
 use brightboost_server::auth::{Role, SessionAuth, User, issue};
 use brightboost_server::config::{Config, Mode};
-use brightboost_server::db;
+use brightboost_server::db::{self, Db};
 use brightboost_server::http::route::Guard;
 use http_body_util::BodyExt;
 
@@ -28,7 +28,7 @@ fn app() -> Arc<App> {
         dev_role_header: true,
         ..Config::default()
     };
-    let pool = db::pool(&config.database_url, Duration::from_millis(50)).expect("a lazy pool");
+    let pool = Db::new(&config.database_url, Duration::from_millis(50)).expect("a lazy pool");
     App::new(config, pool).expect("an app")
 }
 

@@ -7,10 +7,9 @@
 //! writer of an enrollment does, and the invitation after it.
 
 use serde::Serialize;
-use sqlx::PgPool;
 
 use super::pathways_access::{Relation, with_boundaries};
-use crate::db::{Date, Json, cuid};
+use crate::db::{Date, Db, Json, cuid};
 use crate::js::{self, Js};
 
 /// How often a request reads again because another one was faster. Each round
@@ -82,7 +81,7 @@ pub enum Saved {
 }
 
 impl Change<'_> {
-    pub async fn save(&self, db: &PgPool) -> Result<Saved, sqlx::Error> {
+    pub async fn save(&self, db: &Db) -> Result<Saved, sqlx::Error> {
         let boundaries = with_boundaries(self.kept, self.tracks, self.now);
         let accepts = match self.invites {
             Invites::Accept(id) => Some(id),
@@ -174,7 +173,7 @@ impl Change<'_> {
 
 /// Closes what waits for the learner in a cohort they already share with.
 pub async fn close_invites(
-    db: &PgPool,
+    db: &Db,
     user: &str,
     cohort: &str,
     now: Date,

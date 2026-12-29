@@ -2,14 +2,14 @@
 //! starts its own.
 
 use brightboost_parity::postgres::ensure;
-use brightboost_server::db::{WAIT, pool, transaction};
+use brightboost_server::db::{Db, WAIT, transaction};
 use brightboost_server::http::reply::{Stop, refuse};
-use sqlx::{Connection as _, PgConnection, PgPool};
+use sqlx::{Connection as _, PgConnection};
 
 /// A transaction that is undone after the answer loses this race now and then only.
 const REFUSALS: usize = 200;
 
-async fn add_one<T>(db: &PgPool, answer: Result<T, Stop>) -> Result<T, Stop> {
+async fn add_one<T>(db: &Db, answer: Result<T, Stop>) -> Result<T, Stop> {
     transaction(db, async |tx| {
         let add = sqlx::query("UPDATE counter SET n = n + 1");
         add.execute(&mut *tx).await?;
@@ -26,7 +26,7 @@ async fn a_refusal_is_answered_after_its_locks_are_gone() {
     let create = format!("CREATE DATABASE {name}");
     postgres.admin(&create).await.expect("a database");
     let url = postgres.url(&name);
-    let db = pool(&url, WAIT).expect("a pool");
+    let db = Db::new(&url, WAIT).expect("a pool");
     sqlx::raw_sql("CREATE TABLE counter (n int); INSERT INTO counter VALUES (0)")
         .execute(&db)
         .await

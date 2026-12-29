@@ -22,7 +22,7 @@ cargo bright local              start the servers on a seeded database, with gen
     --port N   --reset   --fixtures
 cargo bright parity [text]      replay the corpus on two servers; only scenarios whose name has the text
     --left node|URL   --right node|rust|URL   --rust-bin FILE   --jobs N   --list   --all
-    --shuffle   --write-statements   --show
+    --shuffle   --pooler   --write-statements   --show
 cargo bright planted            prove that the harness reports each planted difference
 cargo bright bench [name]       CPU, throughput and latency of both servers on the same requests
     --seconds N   --rounds N   --clients N   --delay-ms N, added to every trip to the database

@@ -101,6 +101,8 @@ pub struct Settings {
     /// Store the rows of the right database in another order. An answer that then differs has an
     /// order no query asks for.
     pub shuffle: bool,
+    /// Put a strict [`Pooler`](crate::pooler::Pooler) before Postgres and tell the servers so.
+    pub pooler: bool,
 }
 
 pub struct World {

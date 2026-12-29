@@ -8,11 +8,10 @@
 //! at once are both paid, and what is paid once is not paid twice.
 
 use serde::Serialize;
-use sqlx::PgPool;
 
 use super::gamification::{Tier, badge, level, tier};
 use crate::auth::User;
-use crate::db::{Date, Json, cuid};
+use crate::db::{Date, Db, Json, cuid};
 use crate::http::reply::Stop;
 use crate::js::{self, Js, Obj};
 
@@ -479,7 +478,7 @@ impl Player {
     }
 
     /// Reads the learner again, for the same act. The session was confirmed.
-    async fn reload(&self, db: &PgPool) -> Result<Self, sqlx::Error> {
+    async fn reload(&self, db: &Db) -> Result<Self, sqlx::Error> {
         let once = self.once.as_ref();
         let once = once.map(|(source, about)| (*source, about.as_str()));
         let today = self.now.0.date();
@@ -491,7 +490,7 @@ impl Player {
 
     /// Stores what the act changed. `false`: somebody changed the learner since
     /// they were read, and nothing is stored.
-    async fn save(&self, db: &PgPool) -> Result<bool, sqlx::Error> {
+    async fn save(&self, db: &Db) -> Result<bool, sqlx::Error> {
         let (stood, had) = (self.read.0.as_ref(), self.read.1.as_ref());
         let moved = stood != Some(&self.standing) && (stood.is_some() || self.has_acted());
         let goals = self.goals.as_ref().filter(|now| had != Some(now));
@@ -611,7 +610,7 @@ impl Player {
 /// Plays an act and stores what it earned. `act` may run more than once, each
 /// time on a learner as they are.
 pub async fn play<T>(
-    db: &PgPool,
+    db: &Db,
     mut player: Player,
     act: impl Fn(&mut Player) -> Result<T, Broken>,
 ) -> Result<T, Stop> {

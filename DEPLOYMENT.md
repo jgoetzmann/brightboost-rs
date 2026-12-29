@@ -70,7 +70,8 @@ Prerequisites: accounts on [Railway](https://railway.app) and [Supabase](https:/
 1. Create a new project on Supabase.
 2. Go to **Project Settings** → **Database**.
 3. Copy **two** connection strings from **Project Settings → Database → Connection String**:
-   - **Transaction Mode (port 6543)** → `DATABASE_URL` (runtime queries via pooler).
+   - **Session Mode (port 5432)** → `DATABASE_URL`. If it has too few connections, **Transaction Mode (port 6543)**
+     with `&pgbouncer=true` at the end, which is slower ([why](docs/port/PLAN.md#database-connection)).
    - **Session Mode (port 5432)** → `DIRECT_URL` (Prisma migrations need a direct/session connection).
    - Ensure both strings end with `?sslmode=require`.
    - If the direct host `db.<ref>.supabase.co:5432` is blocked by your host, use the **pooler Session** string (`<ref>.pooler.supabase.com:5432`) as `DIRECT_URL` instead.
@@ -192,7 +193,7 @@ For zero-to-running setup, use [`SETUP.md`](SETUP.md). Tracked Docker Postgres d
 
 ## Troubleshooting
 
-- **Prisma / connection limits**: Confirm `DATABASE_URL` and `DIRECT_URL`. For connection-limit errors, use the Supabase Transaction pooler (port 6543) for the app and Session pooler (port 5432) for migrations.
+- **Prisma / connection limits**: Confirm `DATABASE_URL` and `DIRECT_URL`. For connection-limit errors, use the Supabase Transaction pooler (port 6543, with `pgbouncer=true`) for the app and Session pooler (port 5432) for migrations.
 - **CORS**: With same-origin `/api` (nginx proxy) you should not hit CORS. If the frontend is on a different origin, configure `FRONTEND_ORIGINS` / CORS for that domain.
 
 ## Pipeline reference
