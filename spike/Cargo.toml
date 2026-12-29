@@ -1,0 +1,11 @@
+[workspace]
+members = ["server", "engine"]
+resolver = "3"
+[profile.release]
+lto = "thin"
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+panic = "abort"
+strip = true
+codegen-units = 1

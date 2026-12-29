@@ -1,0 +1,1 @@
+SELECT ARRAY(SELECT "activityId" FROM "Progress" p WHERE p."studentId"=u.id AND p.status='COMPLETED') ids, a.stage::text stage, a.archetype::text archetype FROM "User" u LEFT JOIN "Avatar" a ON a."studentId"=u.id WHERE u.id='student-123' AND u.role='student' AND u."sessionVersion"=0;
