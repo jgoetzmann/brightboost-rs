@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Serialize, Serializer};
-use sqlx::ConnectOptions;
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions};
+use sqlx::{ConnectOptions, PgConnection};
 use time::PrimitiveDateTime;
 
 use crate::http::reply::Stop;
@@ -71,6 +71,25 @@ pub async fn within<T>(
 ) -> Result<T, Stop> {
     let done = tokio::time::timeout(limit, work).await;
     done.unwrap_or_else(|_| Err(Stop::Unexpected("a transaction took too long".to_owned())))
+}
+
+/// Does its work in one transaction, which counts only if the work succeeds. A
+/// refusal is answered after its locks are gone, as Node does: a transaction that
+/// is merely dropped is undone some time after the answer, and the caller's next
+/// request could wait for it.
+pub async fn transaction<T, E: From<sqlx::Error>>(
+    db: &PgPool,
+    work: impl AsyncFnOnce(&mut PgConnection) -> Result<T, E>,
+) -> Result<T, E> {
+    let mut tx = db.begin().await?;
+    let done = work(&mut tx).await;
+    if done.is_ok() {
+        tx.commit().await?;
+    } else if let Err(error) = tx.rollback().await {
+        // The connection is lost, and the transaction with it.
+        eprintln!("A transaction could not be undone: {error}");
+    }
+    done
 }
 
 /// Connects lazily, so the server listens while the database is still away.

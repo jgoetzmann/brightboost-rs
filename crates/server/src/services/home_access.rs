@@ -9,7 +9,7 @@ use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
 
 use super::passwords;
-use crate::db::{Date, cuid, now_ms, within};
+use crate::db::{Date, cuid, now_ms, transaction, within};
 use crate::http::reply::{OrFail, Stop, refuse};
 use crate::js::{self, Js};
 use crate::routes::schemas::parsed;
@@ -217,9 +217,8 @@ pub async fn accept(db: &PgPool, body: &Js) -> Result<Bound, Stop> {
     let invite = find(db, given("token")).await?;
     // Before the transaction, so that no lock is held for the time it takes.
     let password = passwords::hash(given("password")).await?;
-    within(ACCEPT_WITHIN, async {
-        let mut tx = db.begin().await.or_fail(FAILED)?;
-        claim(&mut tx, &invite, started).await?;
+    let accepted = transaction(db, async |tx| {
+        claim(tx, &invite, started).await?;
         let bound = sqlx::query!(
             r#"UPDATE "User" SET email = $2, password = $3, "homeAccessEnabled" = true,
                       "managedByParent" = true, "parentEmail" = $4,
@@ -240,9 +239,16 @@ pub async fn accept(db: &PgPool, body: &Js) -> Result<Bound, Stop> {
         if or_in_use(bound.execute(&mut *tx).await)?.rows_affected() != 1 {
             return refuse(409, CONFIGURED);
         }
-        tx.commit().await.or_fail(FAILED)
-    })
-    .await?;
+        Ok(())
+    });
+    match within(ACCEPT_WITHIN, accepted).await {
+        // Beginning, committing or waiting failed.
+        Err(Stop::Unexpected(cause)) => {
+            eprintln!("{FAILED}: {cause}");
+            return refuse(500, FAILED);
+        }
+        done => done?,
+    }
     Ok(Bound {
         student: invite.studentId,
         email: given("email").to_owned(),

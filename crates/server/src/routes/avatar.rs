@@ -252,9 +252,8 @@ async fn choose(
     student: &str,
     archetype: &str,
 ) -> Result<Option<(Option<WithAbilities>, bool)>, Stop> {
-    db::in_time(async {
+    db::in_time(db::transaction(db, async |tx| {
         let id = cuid();
-        let mut tx = db.begin().await?;
         let chosen = sqlx::query!(
             r#"INSERT INTO "Avatar" AS a (id, "studentId", stage, archetype)
                VALUES ($1, $2, 'SPECIALIZED', $3::text::"Archetype")
@@ -269,13 +268,11 @@ async fn choose(
         .fetch_optional(&mut *tx)
         .await?;
         let Some(chosen) = chosen else {
-            tx.rollback().await?;
             return Ok(None);
         };
-        rewards::unlock(&mut tx, &chosen.id, archetype, chosen.level).await?;
+        rewards::unlock(tx, &chosen.id, archetype, chosen.level).await?;
         let avatar = with_abilities(&mut *tx, student).await?;
-        tx.commit().await?;
         Ok(Some((avatar, chosen.id == id)))
-    })
+    }))
     .await
 }

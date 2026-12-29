@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use serde::Serialize;
 
 use crate::auth::Role;
-use crate::db::{Date, Json, in_time};
+use crate::db::{Date, Json, in_time, transaction};
 use crate::http::reply::{Answer, Reply, refuse};
 use crate::http::route::{By, Req, Route, get, put};
 use crate::js::Js;
@@ -147,11 +147,9 @@ async fn save(req: Req) -> Answer {
         parent: text("parentCreationId"),
         content,
     };
-    in_time(async {
-        let mut tx = req.app.db.begin().await?;
-        let (machine, is_new) = machine_shelf::save(&req, &mut tx, sent).await?;
-        tx.commit().await?;
+    in_time(transaction(&req.app.db, async |tx| {
+        let (machine, is_new) = machine_shelf::save(&req, tx, sent).await?;
         Ok(Reply::json(if is_new { 201 } else { 200 }, &machine))
-    })
+    }))
     .await
 }

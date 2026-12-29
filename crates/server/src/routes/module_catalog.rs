@@ -7,7 +7,7 @@ use sqlx::PgConnection;
 
 use super::schemas::{BANDS, parsed};
 use crate::auth::Role;
-use crate::db::{Date, Json, cuid, in_time};
+use crate::db::{Date, Json, cuid, in_time, transaction};
 use crate::http::reply::{Answer, Reply, Stop, refuse};
 use crate::http::route::{Req, Route, delete, get, post, put};
 use crate::js::Js;
@@ -446,9 +446,8 @@ async fn assign(req: Req) -> Answer {
     let body = parsed(&ASSIGN, &req.body)?;
     let options = Options::new(&body)?;
     let course = req.params.get("courseId");
-    in_time(async {
-        let mut tx = req.app.db.begin().await?;
-        let Some(class_band) = lock_class(&req, &mut tx).await? else {
+    in_time(transaction(&req.app.db, async |tx| {
+        let Some(class_band) = lock_class(&req, tx).await? else {
             return refuse(404, NO_COURSE);
         };
         let row = sqlx::query!(
@@ -502,7 +501,6 @@ async fn assign(req: Req) -> Answer {
         else {
             return refuse(409, "module_not_playable");
         };
-        tx.commit().await?;
         Ok(Reply::json(
             201,
             &Assignment {
@@ -531,7 +529,7 @@ async fn assign(req: Req) -> Answer {
                 }),
             },
         ))
-    })
+    }))
     .await
 }
 
@@ -546,9 +544,8 @@ async fn reorder(req: Req) -> Answer {
         return refuse(400, "invalid_direction");
     };
     let up = body.get("direction").and_then(Js::as_str) == Some("up");
-    in_time(async {
-        let mut tx = req.app.db.begin().await?;
-        if lock_class(&req, &mut tx).await?.is_none() {
+    in_time(transaction(&req.app.db, async |tx| {
+        if lock_class(&req, tx).await?.is_none() {
             return refuse(404, NO_ASSIGNMENT);
         }
         let mut rows = sqlx::query!(
@@ -585,9 +582,8 @@ async fn reorder(req: Req) -> Answer {
             .execute(&mut *tx)
             .await?;
         }
-        tx.commit().await?;
         Ok(Reply::ok(&Moved { moved: true }))
-    })
+    }))
     .await
 }
 

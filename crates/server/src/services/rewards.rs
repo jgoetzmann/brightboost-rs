@@ -329,32 +329,36 @@ pub async fn reward(
     award: &Award,
     finding: Option<&Finding>,
 ) -> Result<Option<Reward>, Stop> {
-    let work = async {
-        let mut tx = db.begin().await?;
-        let Some((progress, before)) = claim(&mut tx, finish).await? else {
-            tx.rollback().await?;
-            return Ok(None);
+    let mut is_paid = false;
+    let work = db::transaction(db, async |tx| {
+        let Some((progress, before)) = claim(tx, finish).await? else {
+            is_paid = true;
+            // Undoes what the claim may have stored for a learner without an avatar.
+            return Err(Stop::Unexpected("nothing to pay".to_owned()));
         };
-        let avatar = pay(&mut tx, &before, award, &progress.id, finish.attempt).await?;
+        let avatar = pay(tx, &before, award, &progress.id, finish.attempt).await?;
         let mut abilities = 0;
         if avatar.level > before.level
             && avatar.stage == "SPECIALIZED"
             && let Some(archetype) = &avatar.archetype
         {
-            abilities = unlock(&mut tx, &avatar.id, archetype, avatar.level).await?;
+            abilities = unlock(tx, &avatar.id, archetype, avatar.level).await?;
         }
         if let Some(finding) = finding {
-            record_finding(&mut tx, &progress.id, finding).await?;
+            record_finding(tx, &progress.id, finding).await?;
         }
-        tx.commit().await?;
-        Ok(Some(Reward {
+        Ok(Reward {
             progress,
             before,
             avatar,
             abilities,
-        }))
-    };
-    db::in_time(work).await
+        })
+    });
+    let reward = db::in_time(work).await;
+    if is_paid {
+        return Ok(None);
+    }
+    reward.map(Some)
 }
 
 /// Turns the row to COMPLETED if it was not, and then locks the avatar. The

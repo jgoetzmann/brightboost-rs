@@ -10,17 +10,13 @@ use brightboost_parity::{
     corpus::{self, Scenario},
     ledger::{LEDGER_FILE, Ledger, live_router, node_binary},
     plant::PLANTS,
+    postgres::Cluster,
     run::{self, DEFAULT_JOBS, Options, Report},
     server::Target,
     world::{CRATE_DIR, Settings, World},
 };
 
-use crate::{
-    args::Args,
-    node_root,
-    postgres::{self, Cluster},
-    root,
-};
+use crate::{args::Args, node_root, postgres, root};
 
 pub const OPTIONS: &[&str] = &[
     "left",

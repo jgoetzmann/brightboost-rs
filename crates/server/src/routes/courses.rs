@@ -8,7 +8,7 @@ use sqlx::PgPool;
 
 use super::schemas::{BANDS, parsed};
 use crate::auth::Role;
-use crate::db::{Date, cuid, now_ms};
+use crate::db::{Date, cuid, now_ms, transaction};
 use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
 use crate::http::route::{Req, Route, delete, get, post, put};
 use crate::js::{self, Js, Obj};
@@ -469,8 +469,8 @@ async fn remove(req: Req) -> Answer {
     };
     let (db, teacher) = (&req.app.db, &req.user()?.id);
     match delete_all(db, &course.id, teacher).await {
-        Ok(true) => {}
-        Ok(false) => return refuse(404, NO_COURSE),
+        Ok(()) => {}
+        Err(sqlx::Error::RowNotFound) => return refuse(404, NO_COURSE),
         Err(sqlx::Error::Database(error)) if error.is_foreign_key_violation() => {
             let work = sqlx::query_scalar!(
                 r#"SELECT EXISTS (
@@ -505,52 +505,53 @@ async fn remove(req: Req) -> Answer {
     }))
 }
 
-/// The class and what hangs on it; false if it was gone already.
+/// The class and what hangs on it; `RowNotFound` if it was gone already.
 ///
 /// Accepting a home invitation locks the enrollment before the invitation, so an
 /// invitation is touched only after the enrollments are gone (#872).
-async fn delete_all(db: &PgPool, course: &str, teacher: &str) -> Result<bool, sqlx::Error> {
-    let mut tx = db.begin().await?;
-    sqlx::query!(
-        r#"DELETE FROM "PulseResponse" WHERE "courseId" = $1"#,
-        course
-    )
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query!(r#"DELETE FROM "Enrollment" WHERE "courseId" = $1"#, course)
+async fn delete_all(db: &PgPool, course: &str, teacher: &str) -> Result<(), sqlx::Error> {
+    transaction(db, async |tx| {
+        sqlx::query!(
+            r#"DELETE FROM "PulseResponse" WHERE "courseId" = $1"#,
+            course
+        )
         .execute(&mut *tx)
         .await?;
-    sqlx::query!(r#"DELETE FROM "Assignment" WHERE "courseId" = $1"#, course)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query!(
-        r#"DELETE FROM "BenchmarkAssignment" b WHERE "courseId" = $1
+        sqlx::query!(r#"DELETE FROM "Enrollment" WHERE "courseId" = $1"#, course)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query!(r#"DELETE FROM "Assignment" WHERE "courseId" = $1"#, course)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query!(
+            r#"DELETE FROM "BenchmarkAssignment" b WHERE "courseId" = $1
            AND NOT EXISTS (SELECT 1 FROM "BenchmarkAttempt" a WHERE a."assignmentId" = b.id)"#,
-        course
-    )
-    .execute(&mut *tx)
-    .await?;
-    let gone = sqlx::query!(
-        r#"DELETE FROM "Course" WHERE id = $1 AND "teacherId" = $2"#,
-        course,
-        teacher
-    )
-    .execute(&mut *tx)
-    .await?;
-    if gone.rows_affected() == 0 {
-        return Ok(false);
-    }
-    // No emailed link outlives the class it came from.
-    sqlx::query!(
-        r#"UPDATE "HomeAccessInvite" SET "revokedAt" = $2
+            course
+        )
+        .execute(&mut *tx)
+        .await?;
+        let gone = sqlx::query!(
+            r#"DELETE FROM "Course" WHERE id = $1 AND "teacherId" = $2"#,
+            course,
+            teacher
+        )
+        .execute(&mut *tx)
+        .await?;
+        if gone.rows_affected() == 0 {
+            return Err(sqlx::Error::RowNotFound);
+        }
+        // No emailed link outlives the class it came from.
+        sqlx::query!(
+            r#"UPDATE "HomeAccessInvite" SET "revokedAt" = $2
            WHERE "courseId" = $1 AND "usedAt" IS NULL AND "revokedAt" IS NULL"#,
-        course,
-        Date::now().0
-    )
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
-    Ok(true)
+            course,
+            Date::now().0
+        )
+        .execute(&mut *tx)
+        .await?;
+        Ok(())
+    })
+    .await
 }
 
 async fn join(req: Req) -> Answer {

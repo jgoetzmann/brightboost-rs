@@ -269,8 +269,13 @@ impl Run<'_> {
         (right, r): (&crate::http::Request, Exchange),
     ) -> Result<()> {
         self.report.requests += 1;
-        let took =
-            [&pair.left, &pair.right].map(|s| s.proxy.as_ref().map_or(0, |p| p.take().len()));
+        let ran = [&pair.left, &pair.right].map(|s| {
+            s.proxy
+                .as_ref()
+                .map(crate::pgproxy::PgProxy::take)
+                .unwrap_or_default()
+        });
+        let took = [ran[0].len(), ran[1].len()];
         self.show(
             &format!("{at} ({} and {} statements)", took[0], took[1]),
             &l,
@@ -291,9 +296,13 @@ impl Run<'_> {
                 self.report.add(one);
             }
             if took[1] > took[0] {
+                let what: Vec<_> = ran[1].iter().map(|s| start_of(s)).collect();
                 self.report.dearer.push(format!(
-                    "{} {at}: {} statements, not {}",
-                    self.scenario.name, took[1], took[0]
+                    "{} {at}: {} statements, not {}: {}",
+                    self.scenario.name,
+                    took[1],
+                    took[0],
+                    what.join("; ")
                 ));
             }
         }
@@ -453,6 +462,13 @@ impl Run<'_> {
 /// What a limiter says is left. The request that arrives first gets the highest number, and it
 /// need not be the one that wins, so of simultaneous requests the numbers are a set of their own.
 const COUNTDOWN: &str = "header ratelimit-remaining";
+
+/// Enough of a statement to tell which it is.
+fn start_of(statement: &str) -> String {
+    const SHOWN: usize = 60;
+    let words: Vec<_> = statement.split_whitespace().collect();
+    words.join(" ").chars().take(SHOWN).collect()
+}
 
 fn as_set(
     requests: &[crate::http::Request],
