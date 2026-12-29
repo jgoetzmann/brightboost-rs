@@ -40,10 +40,10 @@ the frontend prints one warning and does not initialize the SDK.
 Vite **inlines `VITE_*` variables at BUILD time, not runtime**. That means:
 
 1. The frontend env vars (`VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST`) must be present when `npm run build` runs inside the Docker image — not just at container start.
-2. `Dockerfile.frontend` declares them as `ARG` so Railway forwards the service env vars into the build context. If you add a new `VITE_*` variable, add a matching `ARG` + `ENV` line in `Dockerfile.frontend`, OR Vite will substitute `undefined`.
+2. The `Dockerfile` declares them as `ARG` so Railway forwards the service env vars into the build context. If you add a new `VITE_*` variable, add a matching `ARG` to the `Dockerfile` and to the `export` before `npm run build`, OR Vite will substitute `undefined`.
 3. After changing a `VITE_*` env var on Railway, you must trigger a **clean rebuild** (the docker layer cache may otherwise keep an old bundle with the old/missing key).
 
-The backend Dockerfile reads `process.env.POSTHOG_KEY` at runtime, so backend env vars take effect on the next container start — no rebuild required.
+The server reads `POSTHOG_KEY` when it starts, so backend env vars take effect on the next container start — no rebuild required.
 
 ### Verifying initialization without exposing configuration
 
@@ -271,7 +271,7 @@ completionRate:
 Work through the layers in order — most of these failures fail silently, so don't trust any single signal.
 
 1. **Bundle inlining (most common).** Open DevTools → Console on the live site. If you see:
-   - `[analytics] DISABLED — VITE_POSTHOG_KEY is not present in the built bundle` → the key didn't make it into the build. Check `Dockerfile.frontend` declares `ARG VITE_POSTHOG_KEY` (and `_HOST`), confirm Railway's **frontend** service has the variable set (it must be a Railway **service** variable so it's available as a build arg), then trigger a clean rebuild from Railway (the docker layer cache may otherwise reuse the previous bundle).
+   - `[analytics] DISABLED — VITE_POSTHOG_KEY is not present in the built bundle` → the key didn't make it into the build. Check the `Dockerfile` declares `ARG VITE_POSTHOG_KEY` (and `_HOST`), confirm the Railway service has the variable set (it must be a Railway **service** variable so it's available as a build arg), then trigger a clean rebuild from Railway (the docker layer cache may otherwise reuse the previous bundle).
    - `[analytics] Initializing PostHog → https://us.i.posthog.com` followed by `[analytics] PostHog ready` → init is working; move to step 2.
    - Initializing line but no "ready" line within a second → posthog-js failed to load. Network tab → look for blocked posthog.js requests (ad blockers / CSP / region typo).
 2. **Region/host.** PostHog projects are pinned to a region. US project ↔ `https://us.i.posthog.com`, EU project ↔ `https://eu.i.posthog.com`. Events sent to the wrong region succeed silently and vanish. Check the PostHog project URL (us.posthog.com vs eu.posthog.com).
@@ -282,16 +282,16 @@ Work through the layers in order — most of these failures fail silently, so do
 
 ## Where the code lives
 
-| Concern                                      | File                                                                                            |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Frontend shim (init, identify, track, reset) | `src/lib/analytics.ts`                                                                          |
-| Frontend init call                           | `src/main.tsx`                                                                                  |
-| Login + logout identification                | `src/contexts/AuthContext.tsx`                                                                  |
-| Signup events                                | `src/pages/TeacherSignup.tsx`, `src/pages/LoginSelection.tsx`                                   |
-| Class lifecycle                              | `src/pages/TeacherClasses.tsx`, `src/pages/JoinClass.tsx`                                       |
-| Game lifecycle                               | `src/pages/ActivityPlayer.tsx`                                                                  |
-| Backend shim                                 | `backend/src/services/analytics.ts`                                                             |
-| Server capture calls                         | `backend/src/routes/auth.ts`, `backend/src/routes/courses.ts`, `backend/src/routes/progress.ts` |
-| Scoreboard endpoint                          | `backend/src/routes/adminMetrics.ts`                                                            |
-| Scoreboard page                              | `src/pages/AdminMetrics.tsx` (route in `src/App.tsx`)                                           |
-| Graceful shutdown flush                      | `backend/src/server.ts` (`SIGTERM`/`SIGINT`)                                                    |
+| Concern                                      | File                                                          |
+| -------------------------------------------- | ------------------------------------------------------------- |
+| Frontend shim (init, identify, track, reset) | `src/lib/analytics.ts`                                        |
+| Frontend init call                           | `src/main.tsx`                                                |
+| Login + logout identification                | `src/contexts/AuthContext.tsx`                                |
+| Signup events                                | `src/pages/TeacherSignup.tsx`, `src/pages/LoginSelection.tsx` |
+| Class lifecycle                              | `src/pages/TeacherClasses.tsx`, `src/pages/JoinClass.tsx`     |
+| Game lifecycle                               | `src/pages/ActivityPlayer.tsx`                                |
+| Backend shim                                 | `crates/server/src/services/analytics.rs`                     |
+| Server capture calls                         | `crates/server/src/routes/{auth,courses,progress}.rs`         |
+| Scoreboard endpoint                          | `crates/server/src/routes/admin_metrics.rs`                   |
+| Scoreboard page                              | `src/pages/AdminMetrics.tsx` (route in `src/App.tsx`)         |
+| Graceful shutdown flush                      | `crates/server/src/serve.rs` (`SIGTERM`/`SIGINT`)             |

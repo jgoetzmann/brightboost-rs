@@ -1,7 +1,18 @@
 > **Canonical for:** what the Rust port was measured to do, and where 40× is and is not reachable.
-> Last verified against code: 2026-12-28, upstream `f3d473c`.
+> Last verified against code: 2026-12-29, upstream `f3d473c`.
 
 # Evidence
+
+> **Everything on this page but the next section is history.** The spike measured it, with 8 of the 164 endpoints,
+> before the server was built. It is why the port was done, and says nothing about the server of today.
+
+## The whole server
+
+<!-- WHOLE-SERVER TABLE: from the final run, on the final commit, with the commit, the command and the raw numbers. -->
+
+**Not measured yet.** The table of the final run goes here.
+
+## The spike's question
 
 The goal was a 40× speedup, or proof of a lower ceiling. Both happened: 40× is reached where a request does
 not wait on Postgres, and is out of reach where it does.
@@ -105,7 +116,7 @@ prerequisite gates that would have paid students for locked activities.
 - **Part of the engine's gain is algorithm.** The TypeScript copies its whole state each tick for replay. A
   mutable TypeScript loop would close some of the gap; that was not measured.
 
-## CI today
+## CI before the port
 
 `ci-cd.yml`, last 30 green runs: 9.4 min median wall time, 17.4 runner-minutes (`build-and-test` 9.1,
 `e2e-flows` 3.9, `db-check` 2.3, `build-only` 2.1). 20 of the last 100 runs failed.

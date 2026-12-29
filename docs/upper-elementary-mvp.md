@@ -90,13 +90,12 @@ Each lab specification stores a `contentConfig` JSON with:
 
 ### Schema
 
-- `prisma/schema.prisma` — added `gradeBand` to Course, added ModuleFamily, ModuleVariant, ClassModuleAssignment
+- `migrations/` — added `gradeBand` to Course, added ModuleFamily, ModuleVariant, ClassModuleAssignment
 
 ### Backend
 
-- `backend/src/routes/moduleCatalog.ts` — new route file (catalog + assignment CRUD)
-- `backend/src/routes/courses.ts` — accept/return `gradeBand` in create/detail
-- `backend/src/server.ts` — mount moduleCatalog router
+- `crates/server/src/routes/module_catalog.rs` — catalog + assignment CRUD
+- `crates/server/src/routes/courses.rs` — accept/return `gradeBand` in create/detail
 
 ### Frontend
 
@@ -107,27 +106,17 @@ Each lab specification stores a `contentConfig` JSON with:
 
 ### Seed
 
-- `prisma/seed.cjs` — module families, k2+g3_5 variants, demo g3_5 class with auto-assignments
+- `seed/families.json`, `seed/demo.json` — module families, k2+g3_5 variants, demo g3_5 class with auto-assignments
 
 ## How to Seed / Test
 
-```bash
-# Generate Prisma client after schema changes
-npx prisma generate
+[SETUP.md](../SETUP.md) starts the site on a seeded database. Then:
 
-# Apply the checked-in migrations to the local development database
-npx prisma migrate deploy
-
-# Seed data
-npx prisma db seed
-
-# Verify:
-# 1. Log in as teacher → go to a class → see grade band dropdown
-# 2. Switch class to "Grades 3-5"
-# 3. Open Assign class modules: all fifteen core games on a fully seeded database
-# 4. API: POST assignment → verify band validation
-# 5. Log in as student enrolled in g3_5 class → GET /api/student/assigned-modules
-```
+1. Log in as teacher → go to a class → see grade band dropdown
+2. Switch class to "Grades 3-5"
+3. Open Assign class modules: all fifteen core games on a fully seeded database
+4. API: POST assignment → verify band validation
+5. Log in as student enrolled in g3_5 class → GET /api/student/assigned-modules
 
 ## Canonical Set Alignment Notes
 
@@ -146,7 +135,7 @@ The teacher dashboard’s weekly class progress card uses the current roster and
 
 ## Localization Coverage Note
 
-- Set 2 seed narrative/quiz content currently stores `{ en, es }` localized fields in both `prisma/seed.cjs` and `backend/prisma/seed.cjs`.
+- Set 2 seed narrative/quiz content currently stores `{ en, es }` localized fields in `seed/curriculum.json`.
 - Vietnamese (`vi`) and Simplified Chinese (`zh-CN`) users currently receive English fallback for those Set 2 narrative/quiz strings at runtime.
 - TODO: complete editorial translation review for Set 2 narrative + quiz content in `vi` and `zh-CN` before claiming full parity.
 

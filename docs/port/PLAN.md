@@ -1,5 +1,5 @@
 > **Canonical for:** the Rust port: scope, the four steps, their gates.
-> Last verified against code: 2026-12-28, upstream `f3d473c`.
+> Last verified against code: 2026-12-29, upstream `f3d473c`.
 
 # Port plan
 
@@ -26,7 +26,7 @@ in on Node stays logged in on Rust. That is what makes each step reversible.
 ## Proved locally
 
 The fork has no secrets, no staging and no production access, and needs none. Every gate below runs on one
-laptop or in CI that makes its own database. `cargo bright local` starts Postgres, Node and Rust with generated
+laptop or in CI that makes its own database. `cargo bright local` starts Postgres and the server with generated
 keys and seeded data; mail, Slack and analytics go to a local recorder instead of a real service.
 
 **What local tests cannot show**, each checked when upstream takes the step, by someone with access: production's
@@ -58,6 +58,9 @@ crates/server    axum: middleware, routes, sqlx, `release` (migrate, then serve)
 crates/parity    replays one corpus against two servers, diffs responses, then rows
 crates/scans     repository rules as tests (secrets page, route ledger, docs)
 crates/tools     `cargo bright`: seed, backfill, sync, verify
+migrations       the schema: released files, and schema.txt, what they add up to
+seed             the curriculum and the demo accounts, as JSON
+src/shared       the client's own copy of the engine and the progression rules
 port/routes.toml every endpoint: step, state, statement count, upstream file and its blob hash
 ```
 
@@ -129,7 +132,7 @@ purpose.
 
 ## Step 4: cutover
 
-**Lands:** removal of `backend/`, `shared/`, Prisma and the proxy; one image; the final CI and docs.
+**Lands:** removal of `backend/`, Prisma and the proxy; `shared/` becomes the client's `src/shared`; one image; the final CI and docs.
 **Users see:** nothing.
 
 - Pass every gate once more with every route on Rust and Node stopped. Then remove Node.
@@ -137,8 +140,8 @@ purpose.
 - Move the last tests, trim the docs, sign the completion record in [HANDBOOK.md](HANDBOOK.md).
 
 **Gate:** the definition of done in HANDBOOK.md, every line with a link.
-**Undo:** until Node is removed, one line. Afterward, `node-final`. The schema only gains columns, so that
-commit keeps working.
+**Undo:** until Node is removed, one line. Afterward, commit `78ffae6`, the last with Node. The schema only
+gains columns, so that commit keeps working.
 
 ## Behavior that is easy to get wrong
 
@@ -152,7 +155,7 @@ Each gets a corpus case before its route is ported.
 | JSON             | Omitted is not `null`; key order; Zod's error bodies are part of the API                                                                    |
 | Routing          | Express ignores case and a trailing slash; repeated query parameters keep the last                                                          |
 | Headers          | Helmet's set, `RateLimit-*`, weak ETags, CORS echo, gzip from 1 KB                                                                          |
-| Limits           | 13 separate limiters, one trusted proxy hop, 50 KB bodies                                                                                   |
+| Limits           | 17 separate limiters, one trusted proxy hop, 50 KB bodies                                                                                   |
 | Sign-in          | `$2a$10$` hashes, HS256 claims `{id, role, auth, sv}`, 7 days, session version checked on every request                                     |
 | Development shim | `mock-token-for-mvp` and `ALLOW_DEV_ROLE_HEADER` are compiled out of release builds                                                         |
 
@@ -184,16 +187,16 @@ requests with 500 ("prepared statement … already exists").
 
 ## Docs
 
-16,796 lines in 222 files, with 22.9 KB of agent rules across 13 of them. The rule is one page per topic, and a fact
-a test can hold is a test.
+Before: 16,796 lines in 222 files, with 22.9 KB of agent rules across 13 of them. The rule is one page per topic, and a
+fact a test can hold is a test.
 
-| Now                                                              | Becomes                                                |
-| ---------------------------------------------------------------- | ------------------------------------------------------ |
-| `docs/agents/**`, `CLAUDE.md`, `AGENTS.md`, adapters and stubs   | One `CLAUDE.md`; `AGENTS.md` points to it              |
-| `prompts/` (79 files), `docs/{audits,spikes,repro,azure}`        | Deleted; git keeps them                                |
-| `docs/api-endpoints.md`, architecture notes                      | Generated from `routes.toml`; each crate's `README.md` |
-| `docs/{staging,staging-smoke,pre-launch-smoke-test,ci,ops}`      | One runbook                                            |
-| Pilot, facilitator, i18n, accessibility, internship, game design | Kept: people outside engineering use them              |
+| Before                                                           | Now                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------- |
+| `docs/agents/**`, `CLAUDE.md`, `AGENTS.md`, adapters and stubs   | One `CLAUDE.md`; `AGENTS.md` points to it                     |
+| `prompts/` (79 files), `docs/{audits,spikes,repro,azure}`        | Deleted; git keeps them                                       |
+| `docs/api-endpoints.md`, architecture notes                      | [docs/api.md](../api.md), generated; each crate's `README.md` |
+| `docs/{staging,staging-smoke,pre-launch-smoke-test,ci,ops}`      | One runbook, [docs/ops/runbook.md](../ops/runbook.md)         |
+| Pilot, facilitator, i18n, accessibility, internship, game design | Kept: people outside engineering use them                     |
 
 ## Upstream while this runs
 

@@ -90,7 +90,7 @@ remove_sandbox() {
     # `|| true`: this runs from the EXIT trap, where under `set -e` a failed
     # command rewrites a successful `exit 0` into `exit 1`. A transient removal
     # failure (locked file, AV scan, busy junction) must not turn a genuinely
-    # passing gate RED in the required build-and-test context. A leftover temp
+    # passing gate RED in CI. A leftover temp
     # directory is not a gate verdict.
     rm -rf "$SANDBOX" || true
   fi

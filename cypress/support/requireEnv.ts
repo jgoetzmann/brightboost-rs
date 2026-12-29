@@ -4,7 +4,7 @@ function missingEnvMessage(name: string): string {
   return (
     `[brightboost-e2e] Required env "${name}" is not set. ` +
     `This spec asserts against a deployed environment and cannot run without it. ` +
-    `Set ${name} (see docs/ci.md §Staging). Refusing to pass silently — see issue #677.`
+    `Set ${name} (see docs/ops/runbook.md). Refusing to pass silently — see issue #677.`
   );
 }
 

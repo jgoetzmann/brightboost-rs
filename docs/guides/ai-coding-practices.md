@@ -46,6 +46,5 @@ Automated E2E is preferred when stable. Write a manual dual-tab / human walkthro
 ## Related
 
 - [`SETUP.md`](../../SETUP.md)
-- [`docs/guides/parallel-agents.md`](parallel-agents.md)
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
 - [`CLAUDE.md`](../../CLAUDE.md)

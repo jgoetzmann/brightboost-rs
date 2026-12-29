@@ -1,52 +1,50 @@
-> **Canonical for:** documentation map. Last verified against code: 2026-08-18.
+> **Canonical for:** documentation map. Last verified against code: 2026-12-29.
 
 # Docs map
 
-Start at the repo [`README.md`](../README.md). From there, every canonical topic below is reachable in ≤ 2 hops (README → this map → destination, or one hop for root canonicals).
+One page per topic. A page says what it is canonical for in its first line; if two pages disagree, that one is right.
 
-## Directories under `docs/`
+## Build and run
 
-| Directory                                    | What lives here                                                    |
-| -------------------------------------------- | ------------------------------------------------------------------ |
-| [`guides/`](guides/)                         | Human deep-dives: local-dev, parallel clones, AI coding practices  |
-| [`internship-program/`](internship-program/) | Canonical cohort standard, plan template, anonymized lessons       |
-| [`ops/`](ops/)                               | CI jobs, branch protection, deployment pipeline, staff capability  |
-| [`pilot/`](pilot/)                           | Partner / evaluator / pilot readiness material and demo accounts   |
-| [`frontend/`](frontend/)                     | Frontend dashboard and accessibility notes                         |
-| [`games/`](games/)                           | Game design notes                                                  |
-| [`audits/`](audits/)                         | Experience / localization audits                                   |
-| [`architecture/`](architecture/)             | Architecture decisions, shared-code contracts, and legacy diagrams |
-| [`azure/`](azure/)                           | Remaining Azure IaC (e.g. `.bicep`); markdown runbooks removed     |
-| [`repro/`](repro/)                           | Reproduction cases and evidence for known failures                 |
-| [`spikes/`](spikes/)                         | Time-boxed technical investigations and findings                   |
-| _(root of `docs/`)_                          | Topic docs (i18n, testing, staging, API, design, etc.)             |
+| Topic                                         | Page                                                                                                     |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Set up your machine                           | [SETUP.md](../SETUP.md)                                                                                  |
+| Contribute                                    | [CONTRIBUTING.md](../CONTRIBUTING.md)                                                                    |
+| Rules for the code                            | [CLAUDE.md](../CLAUDE.md)                                                                                |
+| Tests and guards                              | [TESTING.md](TESTING.md)                                                                                 |
+| Deploy                                        | [DEPLOYMENT.md](../DEPLOYMENT.md)                                                                        |
+| Operate: checks, smoke test, staging, trouble | [ops/runbook.md](ops/runbook.md)                                                                         |
+| Secrets and variables                         | [repository-secrets.md](repository-secrets.md)                                                           |
+| Security policy                               | [SECURITY.md](../SECURITY.md)                                                                            |
+| Working with coding agents                    | [guides/ai-coding-practices.md](guides/ai-coding-practices.md), [prompting-guide.md](prompting-guide.md) |
 
-## Canonical documents
+## How it works
 
-| Topic                          | Canonical                                                                                   |
-| ------------------------------ | ------------------------------------------------------------------------------------------- |
-| What the project is            | [`README.md`](../README.md)                                                                 |
-| Zero-to-running setup          | [`SETUP.md`](../SETUP.md)                                                                   |
-| Human contribution workflow    | [`CONTRIBUTING.md`](../CONTRIBUTING.md)                                                     |
-| Agent and contributor rules    | [`CLAUDE.md`](../CLAUDE.md)                                                                 |
-| Internship and cohort planning | [`docs/internship-program/OPERATING_STANDARD.md`](internship-program/OPERATING_STANDARD.md) |
-| Deployment                     | [`DEPLOYMENT.md`](../DEPLOYMENT.md)                                                         |
-| CI jobs & parity               | [`docs/ops/ci.md`](ops/ci.md)                                                               |
-| Security policy                | [`SECURITY.md`](../SECURITY.md)                                                             |
-| This map                       | [`docs/README.md`](README.md)                                                               |
+| Topic                              | Page                                                                                                     |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Every endpoint, generated          | [api.md](api.md)                                                                                         |
+| The server, the tools, the content | The `README.md` of each folder in [`crates/`](../crates/), and [`seed/`](../seed/README.md)              |
+| Progress and rewards               | [architecture/progress-integrity.md](architecture/progress-integrity.md)                                 |
+| Rules that client and server share | [architecture/shared-code.md](architecture/shared-code.md)                                               |
+| Grade bands                        | [architecture/grade-banding.md](architecture/grade-banding.md)                                           |
+| Signing in from home               | [architecture/home-access-credentials.md](architecture/home-access-credentials.md)                       |
+| Consent in Pathways                | [architecture/pathways-enrollment-consent.md](architecture/pathways-enrollment-consent.md)               |
+| XP, badges and streaks             | [gamification.md](gamification.md)                                                                       |
+| Analytics                          | [analytics.md](analytics.md)                                                                             |
+| Text in four languages             | [i18n.md](i18n.md), [pathways-translation-status.md](pathways-translation-status.md)                     |
+| The port from Node to Rust         | [port/PLAN.md](port/PLAN.md), [port/EVIDENCE.md](port/EVIDENCE.md), [port/HANDBOOK.md](port/HANDBOOK.md) |
 
-## Guides
+## Product, teaching and partners
 
-| Guide                                                            | Purpose                                                |
-| ---------------------------------------------------------------- | ------------------------------------------------------ |
-| [`guides/local-dev.md`](guides/local-dev.md)                     | Troubleshooting companion to SETUP                     |
-| [`guides/parallel-agents.md`](guides/parallel-agents.md)         | Multiple local clones without editing tracked ports    |
-| [`guides/ai-coding-practices.md`](guides/ai-coding-practices.md) | Scaffolding, test layers, Cypress, manual walkthroughs |
+| Folder or page                                                                                                                                                 | What                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| [`pilot/`](pilot/)                                                                                                                                             | For partners and evaluators, and the demo accounts |
+| [facilitator-guide.md](facilitator-guide.md), [pathways-assessment.md](pathways-assessment.md)                                                                 | Pathways                                           |
+| [`games/`](games/), [game-audit.md](game-audit.md), [design-principles.md](design-principles.md)                                                               | Game design                                        |
+| [`accessibility/`](accessibility/), [safe-exploration-accessibility.md](safe-exploration-accessibility.md)                                                     | Accessibility                                      |
+| [`frontend/`](frontend/), [brightboost-style-reference.md](brightboost-style-reference.md), [brightboost-homepage-v2-spec.md](brightboost-homepage-v2-spec.md) | Design of the client                               |
+| [upper-elementary-mvp.md](upper-elementary-mvp.md)                                                                                                             | Grades 3–5                                         |
+| [`internship-program/`](internship-program/), [team-workflow.md](team-workflow.md)                                                                             | The internship, and how the team works             |
+| [roadmap-notes.md](roadmap-notes.md)                                                                                                                           | Ideas for later                                    |
 
-## Integrity
-
-```bash
-npm run docs:check
-```
-
-See also `npm run verify`.
+`npm run docs:check` finds dead links and two pages for one topic.

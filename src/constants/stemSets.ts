@@ -3,7 +3,7 @@
 // utilities.
 //
 // The activity-ID membership of each set is NOT defined here: it lives in
-// `shared/progression/stemSetIds.ts` so the backend consumes the same list
+// `src/shared/progression/stemSetIds.ts`, which is held equal to the server's
 // (#855). This module re-exports those arrays unchanged, so every existing
 // `@/constants/stemSets` import keeps working.
 export {

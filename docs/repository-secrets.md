@@ -39,7 +39,7 @@ forks and outside contributors get full checks.
 | `DONATION_CAMPAIGN_ID`, `DONATION_CHECKOUT_URL`, `DONATION_SYNC_START`         | no          | Donation progress                                                                                | 3    |
 | `DONATION_SYNC_TOKEN`                                                          | yes         | Shared with the sending workflow, 32 characters or more                                          | 3    |
 | `SHUTDOWN_GRACE_MS`                                                            | no          | Time to finish requests on shutdown, 8000 by default                                             | 2    |
-| `RAILWAY_GIT_COMMIT_SHA`                                                       | no          | Set by Railway, reported by the health check                                                     | 2    |
+| `RAILWAY_GIT_COMMIT_SHA`                                                       | no          | Set by Railway, named in the Slack message of a deploy                                           | 2    |
 | `RUN_SEED`, `SEED_ALLOW_PRODUCTION`, `SEED_RESET`, `RUN_GAMIFICATION_BACKFILL` | no          | Deploy switches, for the jobs `brightboost-server release` runs first                            | 3    |
 | `ALLOW_DEV_ROLE_HEADER`                                                        | no          | Development only. Release builds do not contain it                                               | none |
 
