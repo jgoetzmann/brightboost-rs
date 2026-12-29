@@ -2,6 +2,7 @@
 //! copy of the corpus database. CPU is the server process's own, so the load generator and Postgres
 //! do not count.
 use std::{
+    collections::BTreeMap,
     path::{Path, PathBuf},
     process::Stdio,
     sync::{
@@ -34,6 +35,7 @@ pub const OPTIONS: &[&str] = &[
     "delay-ms",
     "every",
     "gate",
+    "plant",
     "node-root",
     "pg",
     "template",
@@ -81,6 +83,45 @@ struct Sample {
     cpu_us: f64,
     p50_us: f64,
     p99_us: f64,
+}
+
+/// How many times less CPU than Node: one number for all cases, and others for the cases named.
+struct Gate {
+    least: f64,
+    named: BTreeMap<String, f64>,
+}
+
+impl Gate {
+    /// `15,/health=11`.
+    fn parse(text: &str, cases: &[(String, String, String)]) -> Result<Self> {
+        let (least, named) = text.split_once(',').unwrap_or((text, ""));
+        let mut out = Self {
+            least: least.parse()?,
+            named: BTreeMap::new(),
+        };
+        for one in named.split(',').filter(|one| !one.is_empty()) {
+            let (name, least) = one.split_once('=').ok_or("--gate is N,NAME=N,…")?;
+            if !cases.iter().any(|(case, ..)| case == name) {
+                return Err(format!("--gate names {name}, which is no case").into());
+            }
+            out.named.insert(name.to_owned(), least.parse()?);
+        }
+        Ok(out)
+    }
+
+    /// Nothing, or in words what is wrong with the case.
+    fn missed(&self, name: &str, node: Sample, rust: Sample) -> Option<String> {
+        let least = self.named.get(name).unwrap_or(&self.least);
+        let cpu = node.cpu_us < least * rust.cpu_us;
+        let slower = rust.p50_us > node.p50_us;
+        let what = match (cpu, slower) {
+            (false, false) => return None,
+            (true, false) => format!("under {least}x"),
+            (false, true) => "slower at the median".to_owned(),
+            (true, true) => format!("under {least}x, slower at the median"),
+        };
+        Some(format!("{name}: {what}"))
+    }
 }
 
 pub fn number(args: &Args, name: &str, default: f64) -> Result<f64> {
@@ -363,7 +404,8 @@ pub fn bench(args: &Args) -> Result<bool> {
     let rounds = number(args, "rounds", 1.0)? as usize;
     let clients = number(args, "clients", 64.0)? as u32;
     let delay = number(args, "delay-ms", 0.0)?;
-    let gate = args.get("gate").map(str::parse::<f64>).transpose()?;
+    // Node's own handlers stand in for ours, as slow as they are.
+    let plant = args.has("plant");
     let settings = parity::settings(args)?;
     parity::runtime()?.block_on(async {
         let (settings, _postgres) = settings;
@@ -389,21 +431,21 @@ pub fn bench(args: &Args) -> Result<bool> {
             };
             CASES.map(own).to_vec()
         };
-        let mut missed = Vec::new();
+        let gate = args.get("gate").map(|text| Gate::parse(text, &cases)).transpose()?;
+        let (mut missed, mut measured) = (Vec::new(), 0);
         for (name, user, target) in &cases {
             if !args.words.is_empty() && !args.words.iter().any(|w| name.contains(w.as_str())) {
                 continue;
             }
             let request = get(target, world.authorization(user)?.as_deref());
+            measured += 1;
             let (mut on_node, mut on_rust) = (Vec::new(), Vec::new());
             for _ in 0..rounds.max(1) {
                 on_node.push(load(&node, &request, clients, time, &next).await?);
-                on_rust.push(load(&rust, &request, clients, time, &next).await?);
+                on_rust.push(load(if plant { &node } else { &rust }, &request, clients, time, &next).await?);
             }
             let (n, r) = (middle(&on_node), middle(&on_rust));
-            if gate.is_some_and(|least| n.cpu_us < least * r.cpu_us || r.p50_us > n.p50_us) {
-                missed.push(name.as_str());
-            }
+            missed.extend(gate.as_ref().and_then(|gate| gate.missed(name, n, r)));
             println!(
                 "{name:52} {:7.0}us {:7.0}us {:5.1}x  {:9.0} {:9.0} {:5.1}x  {:7.0}us {:7.0}us {:7.0}us {:7.0}us",
                 n.cpu_us,
@@ -422,9 +464,49 @@ pub fn bench(args: &Args) -> Result<bool> {
         world.drop_database(&left).await?;
         world.drop_database(&right).await?;
         world.close().await?;
-        if let Some(least) = gate {
-            println!("{} of {} under {least}x or slower at the median: {missed:?}", missed.len(), cases.len());
+        if gate.is_some() {
+            println!("{} of {measured} miss their gate", missed.len());
+            missed.iter().for_each(|what| println!("{what}"));
+        }
+        if measured == 0 {
+            return Err("no case has that name".into());
         }
         Ok(missed.is_empty())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Gate, Sample};
+
+    fn sample(cpu_us: f64, p50_us: f64) -> Sample {
+        Sample {
+            per_second: 1.0,
+            cpu_us,
+            p50_us,
+            p99_us: p50_us,
+        }
+    }
+
+    #[test]
+    fn a_case_answers_to_its_own_number_or_to_the_one_of_all() {
+        let cases = ["/health", "/slow"].map(|n| (n.to_owned(), String::new(), String::new()));
+        let gate = Gate::parse("15,/health=11", &cases).expect("a gate");
+        let node = sample(150.0, 100.0);
+        let missed = |name, cpu, p50| gate.missed(name, node, sample(cpu, p50));
+        assert_eq!(missed("/slow", 10.0, 100.0), None);
+        assert_eq!(
+            missed("/slow", 10.1, 100.0).as_deref(),
+            Some("/slow: under 15x")
+        );
+        assert_eq!(missed("/health", 13.0, 100.0), None);
+        assert!(missed("/health", 14.0, 100.0).is_some());
+        assert_eq!(
+            missed("/slow", 1.0, 100.1).as_deref(),
+            Some("/slow: slower at the median")
+        );
+        for wrong in ["", "x", "15,/health", "15,/healt=11", "15,/health=x"] {
+            assert!(Gate::parse(wrong, &cases).is_err(), "{wrong}");
+        }
+    }
 }

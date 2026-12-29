@@ -27,6 +27,10 @@
 After an upstream change, port it first. `ledger --write` then accepts the new hashes and keeps `state` and the
 statement counts; `parity --write-statements` measures those again from a whole run.
 
+`--gate 15,/health=11` asks 15 times less CPU of every endpoint and 11 times of one. A name that is no endpoint is an
+error. With `--plant`, Node's own handlers stand where ours are measured, and the gate has to refuse them. The nightly
+run of `parity.yml` does both.
+
 ## What a command needs
 
 - **The Node build**: `npm ci` here and in `backend/`, then `npm run build:railway` in `backend/`. `--node-root`

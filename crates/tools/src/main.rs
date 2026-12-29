@@ -31,7 +31,8 @@ cargo bright parity [text]      replay the corpus on two servers; only scenarios
 cargo bright planted            prove that the harness reports each planted difference
 cargo bright bench [name]       CPU, throughput and latency of both servers on the same requests
     --seconds N   --rounds N   --clients N   --delay-ms N, added to every trip to the database
-    --every, one request for each ported read   --gate N, fail under N times or at a slower median
+    --every, one request for each ported read   --gate N[,NAME=N…], fail under N times or at a slower median
+    --plant, Node's handlers instead of ours, which a gate must refuse
 cargo bright finishes           many learners finish activities at once, and every ledger must add up
     --count N   --node-count N, to compare   --clients N   --delay-ms N   --gate N
 cargo bright traffic            a made-up school, its answers and rows compared on both servers

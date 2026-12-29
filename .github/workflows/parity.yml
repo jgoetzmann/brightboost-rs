@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # 03:43 UTC: away from the hour, when schedules queue.
+    - cron: "43 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -22,15 +25,16 @@ env:
 jobs:
   # `corpus` proves that the harness is quiet when two servers agree and speaks up
   # when they do not; `coverage` that the corpus takes every branch it can; `rust`
-  # that the Rust server answers as Node does and asks the database no more.
+  # that the Rust server answers as Node does and asks the database no more. Times
+  # are too noisy on a shared runner to block a merge, so `timed` runs at night.
   parity:
     strategy:
       fail-fast: false
       matrix:
-        run: [corpus, coverage, rust]
+        run: ${{ fromJSON(github.event_name == 'schedule' && '["timed"]' || github.event_name == 'workflow_dispatch' && '["corpus","coverage","rust","timed"]' || '["corpus","coverage","rust"]') }}
     name: ${{ matrix.run }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.run == 'timed' && 60 || 15 }}
     services:
       postgres:
         image: postgres:16
@@ -145,6 +149,39 @@ jobs:
         run: |
           cargo bright undo --count 3000 --rust-bin target/debug/brightboost-server
           cargo bright undo --plant --count 1000 --rust-bin target/debug/brightboost-server
+
+      - name: Build the server as it is released, against the schema
+        if: matrix.run == 'timed'
+        env:
+          DATABASE_URL: ${{ env.BB_PG_URL }}/schema
+          DIRECT_URL: ${{ env.BB_PG_URL }}/schema
+        run: |
+          npx prisma migrate deploy --schema prisma/schema.prisma
+          cargo build --release --package brightboost-server
+
+      - name: Node in our place misses the gate
+        if: matrix.run == 'timed'
+        run: |
+          ! cargo bright bench --gate 15 --plant modules | tee planted.txt
+          grep -q "1 of 1 miss their gate" planted.txt
+
+      # Readiness has a number of its own. Hyper alone, with the same bytes and the
+      # same question to Postgres, came to 17 to 22 times less than Node; ours to
+      # 13.8 to 15.3. What is left to save is not worth a flaky night.
+      - name: Reads take a fifteenth of the CPU, and no median is slower
+        if: matrix.run == 'timed'
+        run: cargo bright bench --every --rounds 3 --gate 15,/api/ready=13
+
+      # With `--gate 0` only the medians count.
+      - name: No median is slower with the database further away
+        if: matrix.run == 'timed'
+        run: |
+          cargo bright bench --every --delay-ms 1 --gate 0
+          cargo bright bench --every --delay-ms 5 --gate 0
+
+      - name: A reward takes a twenty-fifth of the CPU
+        if: matrix.run == 'timed'
+        run: cargo bright finishes --count 4000 --node-count 1000 --gate 25
 
       - name: Keep the server logs of a failure
         if: failure()
