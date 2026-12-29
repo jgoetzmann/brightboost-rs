@@ -62,7 +62,7 @@ describe("ci-changes.sh", () => {
 
   it.each([
     ["src/App.tsx"],
-    ["backend/src/server.ts"],
+    ["seed/curriculum.json"],
     ["shared/index.ts"],
     ["package-lock.json"],
     [".github/workflows/ci-cd.yml"],
@@ -72,6 +72,21 @@ describe("ci-changes.sh", () => {
     expect(decide(["docs/README.md", "crates/a.rs", file])).toBe(
       "code=true\ne2e=true",
     );
+  });
+
+  it("runs the client's tests for every file outside src/ that they import", () => {
+    const imported = execFileSync(
+      "git",
+      ["grep", "-hoE", "(\\.\\./)+(seed|crates)/[^\"']+", "--", "src"],
+      { cwd: path.resolve(__dirname, "../.."), encoding: "utf8" },
+    )
+      .trim()
+      .split("\n")
+      .map((found) => found.replace(/^(\.\.\/)+/, ""));
+    expect(new Set(imported).size).toBeGreaterThan(2);
+    for (const file of imported) {
+      expect(decide([file]), file).toBe("code=true\ne2e=true");
+    }
   });
 
   it("runs everything when there is no base or no change to judge", () => {

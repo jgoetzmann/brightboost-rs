@@ -1,5 +1,6 @@
 //! The Node server that ours is compared with, built from the last commit that has it.
 use std::{
+    collections::BTreeMap,
     fs::{self, File},
     path::{Path, PathBuf},
     process::Command,
@@ -9,8 +10,9 @@ use brightboost_parity::{Result, ledger::node_binary, postgres::run};
 
 use crate::args::Args;
 
-/// The tag of that commit. `--node-ref` or `BB_NODE_REF` names another.
-const NODE_FINAL: &str = "node-final";
+/// That commit, which is to carry the tag `node-final`. The hash finds it with or without the tag, and
+/// cannot move. `--node-ref` or `BB_NODE_REF` names another.
+const NODE_FINAL: &str = "78ffae6b70bf6528e0b8485bf9e6a09b8bd29d0a";
 /// Below the root. A folder of files without a `.git`, so that a cache can hold it.
 const FOLDER: &str = "target/node-final";
 /// Holds the commit, and is written last: without it the build did not finish.
@@ -21,12 +23,30 @@ const FULL_HASH: usize = 40;
 
 pub const OPTIONS: &[&str] = &["node-root", "node-ref", "commit"];
 
-/// Where `backend/dist` is: `--node-root`, or a build of the tagged commit, made when it is not there.
+/// Where `backend/dist` is: `--node-root`, or a build of that commit, made when it is not there.
 pub fn root(args: &Args) -> Result<PathBuf> {
     match args.or_env("node-root", "BB_NODE_ROOT", "").as_str() {
         "" => built(&crate::root()?, &reference(args)),
         given => Ok(fs::canonicalize(given).map_err(|e| format!("{given}: {e}"))?),
     }
+}
+
+/// The hash of every file of a commit: the one the first word names, or the last with Node.
+pub fn tree(args: &Args) -> Result<(String, BTreeMap<String, String>)> {
+    let name = args
+        .words
+        .first()
+        .map_or_else(|| reference(args), String::clone);
+    let root = crate::root()?;
+    let list = git(
+        &root,
+        &["ls-tree", "-r", "-z", "--full-tree", &commit(&root, &name)?],
+    )?;
+    let files = list.split('\0').filter_map(|line| {
+        let (about, file) = line.split_once('\t')?;
+        Some((file.to_owned(), about.split(' ').nth(2)?.to_owned()))
+    });
+    Ok((name, files.collect()))
 }
 
 fn reference(args: &Args) -> String {
@@ -164,7 +184,7 @@ mod tests {
         let empty = ["--quiet", "--allow-empty", "--no-verify", "-m", "x"];
         there(&["init", "--quiet"]);
         there(&[&commits[..], &empty[..]].concat());
-        there(&["tag", NODE_FINAL]);
+        there(&["tag", "node-final"]);
         let tagged = there(&["rev-parse", "HEAD"]);
         there(&[&commits[..], &empty[..]].concat());
         let from = format!("file://{}", origin.display());
@@ -172,7 +192,7 @@ mod tests {
         there(&["clone", "--quiet", "--depth=1", "--no-tags", &from, &to]);
 
         assert!(git(&clone, &["cat-file", "-e", &tagged]).is_err());
-        assert_eq!(commit(&clone, NODE_FINAL).unwrap(), tagged);
+        assert_eq!(commit(&clone, "node-final").unwrap(), tagged);
         assert_eq!(commit(&clone, &tagged).unwrap(), tagged);
         let missing = commit(&clone, "no-such-tag").unwrap_err().to_string();
         fs::remove_dir_all(&dir).unwrap();

@@ -1,6 +1,6 @@
 /**
  * Settings page — facilitator-wide preferences. Persisted to localStorage
- * for now; will move to a Prisma `FacilitatorPrefs` model once we know
+ * for now; will move to a `FacilitatorPrefs` table once we know
  * which prefs matter to partners in production.
  */
 import { useEffect, useState } from "react";
@@ -111,7 +111,12 @@ export default function Settings() {
             <input
               type="number"
               value={prefs.defaultMaxEnrollment}
-              onChange={(e) => update("defaultMaxEnrollment", parseInt(e.target.value, 10) || 16)}
+              onChange={(e) =>
+                update(
+                  "defaultMaxEnrollment",
+                  parseInt(e.target.value, 10) || 16,
+                )
+              }
               min={1}
               max={500}
               className="w-32 px-3 py-2 rounded-lg border bg-white border-slate-200 text-slate-900 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -135,7 +140,9 @@ export default function Settings() {
         <CardBody className="space-y-3">
           <Toggle
             label={t("pathways.facilitator.settings.notifyNewEnrollment")}
-            description={t("pathways.facilitator.settings.notifyNewEnrollmentHint")}
+            description={t(
+              "pathways.facilitator.settings.notifyNewEnrollmentHint",
+            )}
             checked={prefs.notifyOnNewEnrollment}
             onChange={(v) => update("notifyOnNewEnrollment", v)}
           />
@@ -147,7 +154,9 @@ export default function Settings() {
           />
           <Toggle
             label={t("pathways.facilitator.settings.notifyStatusChange")}
-            description={t("pathways.facilitator.settings.notifyStatusChangeHint")}
+            description={t(
+              "pathways.facilitator.settings.notifyStatusChangeHint",
+            )}
             checked={prefs.notifyOnCohortStatusChange}
             onChange={(v) => update("notifyOnCohortStatusChange", v)}
           />
@@ -159,7 +168,8 @@ export default function Settings() {
           onClick={save}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium"
         >
-          <Save className="w-4 h-4" /> {t("pathways.facilitator.settings.savePreferences")}
+          <Save className="w-4 h-4" />{" "}
+          {t("pathways.facilitator.settings.savePreferences")}
         </button>
         {saved && (
           <span className="text-xs text-emerald-700 dark:text-emerald-400">
@@ -191,8 +201,12 @@ function Toggle({
         className="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
       />
       <div>
-        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{label}</p>
-        <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{description}</p>
+        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+          {label}
+        </p>
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+          {description}
+        </p>
       </div>
     </label>
   );

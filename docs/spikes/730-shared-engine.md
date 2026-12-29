@@ -304,7 +304,7 @@ PREDEV_REQUIRE_EXIT=0
 
 In-repo evidence that production backend builds from the **full repository root**:
 
-- [`Dockerfile.backend`](../../Dockerfile.backend): `COPY . .` (includes `shared/`), then `WORKDIR /app/backend` + `npm ci` (now runs `prepare` → `build:shared`), then `npm --prefix backend run build:railway`.
+- `Dockerfile.backend` (gone since): `COPY . .` (includes `shared/`), then `WORKDIR /app/backend` + `npm ci` (now runs `prepare` → `build:shared`), then `npm --prefix backend run build:railway`.
 - [`DEPLOYMENT.md`](../../DEPLOYMENT.md): “Railway builds using `Dockerfile.backend` (at repo root).”
 
 **Decision required (Alice / ops):** confirm in the Railway dashboard that **both** services (`fe-production-3552…` and `brightboost-production…`) use this root/full-repo `Dockerfile.backend` context (not a narrowed backend-only context). That live UI check cannot be done from this clone.

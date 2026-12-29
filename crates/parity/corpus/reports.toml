@@ -18,6 +18,18 @@ step = [
   { get = "/api/teacher/courses/px-full/weekly-evidence", as = "teacher", expect = 200 },
 ]
 
+# Two hours on either side of the first moment of the week, on a server whose clock is hours from UTC.
+[[scenario]]
+name = "weekly evidence is of the same seven days in another time zone"
+env = { TZ = "America/Chicago" }
+as = "teacher"
+step = [
+  { sql = """UPDATE "ActivityFinishReceipt" SET "createdAt" = timezone('UTC', now()) - interval '7 days' + CASE WHEN "progressId" = 'px-pr-st-3' THEN interval '2 hours' ELSE interval '-2 hours' END""" },
+  { get = "/api/teacher/courses/px-full/weekly-evidence", expect = 200 },
+  { sql = """UPDATE "ActivityFinishReceipt" SET "createdAt" = timezone('UTC', now()) - interval '7 days' - CASE WHEN "progressId" = 'px-pr-st-3' THEN interval '2 hours' ELSE interval '-2 hours' END""" },
+  { get = "/api/teacher/courses/px-full/weekly-evidence", expect = 200 },
+]
+
 [[scenario]]
 name = "without the tables"
 step = [

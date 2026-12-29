@@ -261,8 +261,8 @@ export function isProgressionGatedSlug(slug: string): boolean {
 }
 
 /**
- * Normalize the catalog's free-form `level` string (`schema.prisma` documents
- * it as `"K-2"`, `"3-5"`, etc.) into a band requirement, or `null` when the
+ * Normalize the catalog's free-form `level` string (`"K-2"`, `"3-5"`, etc.)
+ * into a band requirement, or `null` when the
  * value carries no grade restriction we recognize.
  */
 function normalizeLevel(
@@ -290,8 +290,8 @@ function normalizeLevel(
  * requires a `g3_5` student.
  *
  * **Accepted hole:** an unrecognized or absent level is treated as
- * unrestricted. `Module.level` is a free-form `String` (`schema.prisma`
- * documents it as `"K-2"`, `"3-5"`, etc.) with no enum or migration behind it,
+ * unrestricted. `Module.level` is free-form text (`"K-2"`, `"3-5"`, etc.)
+ * with no enum or migration behind it,
  * so a typo, a future band, or a seed that forgets the field would otherwise
  * lock every child out of registered, visible, teacher-assignable content. The
  * failure mode we accept is the milder one — a mislabelled module stays

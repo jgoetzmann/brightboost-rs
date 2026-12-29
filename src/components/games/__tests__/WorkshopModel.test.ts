@@ -12,8 +12,18 @@ import {
   validMachine,
   settings,
 } from "@shared/progression/workshop";
-import { validateCreationContent } from "../../../../backend/src/services/creationContent";
-import { GAME_SPECIFIC_SCHEMAS } from "../../../../backend/src/validation/gameSpecific";
+import serverSays from "../../../../crates/server/tests/golden/workshop.json";
+
+/** What the server answers for this content: a test of crates/server holds the file. */
+function serverAccepts(kind: string, content: object): boolean {
+  const wanted = JSON.stringify(content);
+  const row = serverSays.find(
+    ([k, c]) => k === kind && JSON.stringify(c) === wanted,
+  );
+  if (!row) throw new Error(`workshop.json has no ${kind} ${wanted}`);
+  return row[2] as boolean;
+}
+
 describe("measurement experiments", () => {
   it("keeps the miss signed in metres and awards accuracy", () => {
     expect(
@@ -46,9 +56,9 @@ describe("measurement experiments", () => {
       { ...good, name: "x" },
     ]) {
       expect(validCard(invalid)).toBe(false);
-      expect(validateCreationContent("coach_card", invalid).ok).toBe(false);
+      expect(serverAccepts("coach_card", invalid)).toBe(false);
     }
-    expect(validateCreationContent("coach_card", good).ok).toBe(true);
+    expect(serverAccepts("coach_card", good)).toBe(true);
   });
 });
 describe("gear trains", () => {
@@ -69,9 +79,8 @@ describe("gear trains", () => {
   it("rejects impossible, already solved and over-specified challenges", () => {
     const good = { v: 1, band: "g3_5", drive: 16, goal: 2, fault: 12, fix: 8 };
     expect(validMachine(good)).toBe(true);
-    expect(
-      validateCreationContent("gear_pair", { ...good, fix: null }).ok,
-    ).toBe(true);
+    expect(serverAccepts("gear_pair", good)).toBe(true);
+    expect(serverAccepts("gear_pair", { ...good, fix: null })).toBe(true);
     for (const bad of [
       { ...good, goal: 3 },
       { ...good, drive: 8 },
@@ -81,14 +90,14 @@ describe("gear trains", () => {
       { ...good, name: "" },
     ]) {
       expect(validMachine(bad)).toBe(false);
-      expect(validateCreationContent("gear_pair", bad).ok).toBe(false);
+      expect(serverAccepts("gear_pair", bad)).toBe(false);
     }
   });
   it("accepts versioned repairs and prior catch results, rejects arbitrary versions", () => {
     const base = { attempts: 7, correctCount: 7, requiredRounds: 7 };
-    const schema = GAME_SPECIFIC_SCHEMAS.gotcha_gears_unity;
-    expect(schema.safeParse(base).success).toBe(true);
-    expect(schema.safeParse({ ...base, v: 2 }).success).toBe(true);
-    expect(schema.safeParse({ ...base, v: 9 }).success).toBe(false);
+    const key = "gotcha_gears_unity";
+    expect(serverAccepts(key, base)).toBe(true);
+    expect(serverAccepts(key, { ...base, v: 2 })).toBe(true);
+    expect(serverAccepts(key, { ...base, v: 9 })).toBe(false);
   });
 });

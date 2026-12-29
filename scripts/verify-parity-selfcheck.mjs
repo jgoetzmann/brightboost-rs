@@ -1,6 +1,6 @@
 /**
  * Two-phase proof that verify-parity fails when a step fails (§5.5.2).
- * Phase 1: run a known-green subset (CI-06 drift) and require exit 0.
+ * Phase 1: run a known-green subset (CI-24 required-step presence) and require exit 0.
  * Phase 2: --inject-fail that step and require non-zero.
  * Exit 1 = proof failed; exit 2 = could not run.
  */
@@ -21,9 +21,9 @@ function run(args) {
 }
 
 console.log(
-  "[parity-selfcheck] Phase 1/2 — healthy subset (CI-06) expect exit 0…",
+  "[parity-selfcheck] Phase 1/2 — healthy subset (CI-24) expect exit 0…",
 );
-const healthy = run(["--only", "CI-06", "--skip-install"]);
+const healthy = run(["--only", "CI-24", "--skip-install"]);
 process.stdout.write(healthy.stdout ?? "");
 process.stderr.write(healthy.stderr ?? "");
 if (healthy.status !== 0) {
@@ -35,14 +35,14 @@ if (healthy.status !== 0) {
 console.log("[parity-selfcheck] Healthy phase GREEN.");
 
 console.log(
-  "[parity-selfcheck] Phase 2/2 — inject-fail CI-06 expect non-zero…",
+  "[parity-selfcheck] Phase 2/2 — inject-fail CI-24 expect non-zero…",
 );
 const sabotaged = run([
   "--only",
-  "CI-06",
+  "CI-24",
   "--skip-install",
   "--inject-fail",
-  "CI-06",
+  "CI-24",
 ]);
 process.stdout.write(sabotaged.stdout ?? "");
 process.stderr.write(sabotaged.stderr ?? "");

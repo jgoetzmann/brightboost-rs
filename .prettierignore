@@ -4,3 +4,6 @@
 crates/server/tests/golden/*.json
 # Sent to browsers byte for byte as Node sends it.
 crates/server/data/print.html
+# Kept as Node ran them, to the byte.
+crates/engine/oracle/node/
+crates/server/tests/golden/node/

@@ -8,7 +8,7 @@
  *
  * The kid's track persists as a `Creation` with `type: "race_track"`;
  * `RaceTrackContent` below IS the `content` JSON shape. The backend twin of
- * `validateRaceTrackContent` lives in `backend/src/services/raceTrack.ts`
+ * `validateRaceTrackContent` lives in `crates/server/src/services/creation_content.rs`
  * (the security boundary) — keep the schema + rideability rules in sync,
  * mirroring how Data Dash duplicates its card pool across the boundary.
  */
@@ -186,7 +186,7 @@ export function walkTrack(content: {
   return { ok: false, reason: "loop", at: { x: cur.x, y: cur.y } };
 }
 
-// ── Client-side validator (mirror of backend/src/services/raceTrack.ts) ────
+// ── Client-side validator (mirror of creation_content.rs) ──────────────────
 
 export type TrackValidation =
   | { ok: true; content: RaceTrackContent }

@@ -32,13 +32,13 @@ fn no_env_file_is_tracked() {
 fn a_planted_env_file_is_reported() {
     let planted = [
         ".env.example",
-        "backend/.env.example",
+        "demo/.env.example",
         "src/env.ts",
         ".env",
-        "backend/.env.production",
+        "demo/.env.production",
     ];
     assert_eq!(
         offenders(planted.into_iter()),
-        [".env", "backend/.env.production"]
+        [".env", "demo/.env.production"]
     );
 }

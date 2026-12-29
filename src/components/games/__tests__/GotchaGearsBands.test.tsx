@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
 import {
   act,
   cleanup,
@@ -10,16 +8,15 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import GotchaGearsGame from "../GotchaGearsGame";
 import i18n from "@/i18n";
+import curriculum from "../../../../seed/curriculum.json";
 
 vi.mock("@/hooks/usePersonalBest", () => ({ usePersonalBest: () => null }));
 
-// Evaluate only the canonical content literal: never execute the seed or touch a DB.
-const seed = readFileSync("prisma/seed.cjs", "utf8");
-const literal = seed.match(
-  /const gotchaGameContent = JSON\.stringify\(([\s\S]*?)\);/,
-);
-if (!literal) throw new Error("Canonical Gotcha Gears content was not found");
-const canonical = runInNewContext(`(${literal[1]})`);
+// The content that every new database gets.
+const canonical = curriculum.modules
+  .flatMap((module) => module.activities)
+  .find((activity) => "id" in activity && activity.id === "gotcha-gears")!
+  .content as Record<string, unknown>;
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");

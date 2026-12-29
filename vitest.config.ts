@@ -47,12 +47,7 @@ export default defineConfig({
     ],
     coverage: {
       provider: "v8",
-      include: [
-        "src/components/activities/quiz/**",
-        "backend/src/validation/gameSpecific.ts",
-        "cypress/support/**/*.ts",
-        "src/test/dataDashPoolSync*.ts",
-      ],
+      include: ["src/components/activities/quiz/**", "cypress/support/**/*.ts"],
       exclude: ["**/__tests__/**", "**/*.test.{ts,tsx}", "**/types.ts"],
       thresholds: {
         lines: 90,

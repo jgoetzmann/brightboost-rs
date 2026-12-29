@@ -1,4 +1,4 @@
-//! `port/routes.toml`: every endpoint, who owns it, and which source it was ported from.
+//! `port/routes.toml`: every endpoint of the last Node server, and which source it was ported from.
 use std::{
     collections::BTreeMap,
     fmt::Write as _,
@@ -44,7 +44,6 @@ pub struct Route {
     pub method: String,
     pub path: String,
     pub step: u8,
-    pub state: String,
     pub auth: String,
     pub limiters: Vec<String>,
     /// Most statements a successful request took on Node over the whole corpus.
@@ -109,12 +108,12 @@ impl Ledger {
             .find(|r| r.method == method && matches(&r.path, path))
     }
 
-    /// Builds the ledger from the live router, keeping what was measured or decided before.
-    pub fn from_live(live: &LiveRouter, old: Option<&Self>, root: &Path) -> Result<Self> {
+    /// Builds the ledger from the live router of the tree at `sources`, keeping what was measured.
+    pub fn from_live(live: &LiveRouter, old: Option<&Self>, sources: &Path) -> Result<Self> {
         let mut blobs = BTreeMap::new();
         for file in live.imports.values().flatten() {
             if !blobs.contains_key(file) {
-                blobs.insert(file.clone(), blob_hash(&root.join(file))?);
+                blobs.insert(file.clone(), blob_hash(&sources.join(file))?);
             }
         }
         let routes = live
@@ -131,7 +130,6 @@ impl Ledger {
                     method: r.method.clone(),
                     path: r.path.clone(),
                     step: if reads { 2 } else { 3 },
-                    state: known.map_or_else(|| "node".into(), |k| k.state.clone()),
                     auth: r.auth.clone(),
                     limiters: r.limiters.clone(),
                     statements: known.and_then(|k| k.statements),
@@ -162,11 +160,10 @@ impl Ledger {
         for r in &self.routes {
             let _ = write!(
                 o,
-                "  {{ method = {}, path = {}, step = {}, state = {}, auth = {}, limiters = {}, ",
+                "  {{ method = {}, path = {}, step = {}, auth = {}, limiters = {}, ",
                 q(&r.method),
                 q(&r.path),
                 r.step,
-                q(&r.state),
                 q(&r.auth),
                 list(&r.limiters)
             );
@@ -253,11 +250,11 @@ impl Ledger {
         out
     }
 
-    /// Source files that no longer have the recorded hash, each with the routes it can change.
-    pub fn stale(&self, tree: &Path) -> Vec<(String, Vec<String>)> {
+    /// Source files that do not have the recorded hash in `tree`, each with the routes it can change.
+    pub fn stale(&self, tree: &BTreeMap<String, String>) -> Vec<(String, Vec<String>)> {
         self.blobs
             .iter()
-            .filter(|(file, hash)| blob_hash(&tree.join(file)).ok().as_ref() != Some(*hash))
+            .filter(|(file, hash)| tree.get(*file) != Some(*hash))
             .map(|(file, _)| {
                 let routes = self
                     .routes
@@ -278,10 +275,9 @@ impl Ledger {
 }
 
 const HEADER: &str = "\
-# Every endpoint of the backend, in the order Express tries them.
+# Every endpoint of the last Node server, in the order Express tries them.
 #
-# Written by `cargo bright ledger --write` from the live router, so nothing here is typed by hand
-# except `state`: \"node\" or \"rust\", the server that owns the route.
+# Written by `cargo bright ledger --write` from its live router, so nothing here is typed by hand.
 #
 # step         2: a GET that only reads. 3: everything else, and the 8 GETs that write on first use.
 # auth         what the middleware demands: none, optional (a bad token is still refused), session,
@@ -291,8 +287,8 @@ const HEADER: &str = "\
 #              count, the session check too), and the case that took them. A budget: never raised
 #              without a reason in the pull request. Absent while the corpus only gets refusals
 #              from the route.
-# blob         git's hash of the source the route was ported from. `cargo bright sync` compares it,
-#              and every file in [imports], with the tree.
+# blob         git's hash of the source the route was ported from. `cargo bright sync REF` compares it,
+#              and every file in [imports], with another commit.
 
 ";
 
@@ -421,13 +417,13 @@ mod tests {
                 .into(),
         };
         let ledger = Ledger::from_live(&live, None, &dir).unwrap();
-        assert!(ledger.stale(&dir).is_empty());
-        std::fs::write(dir.join("shared.ts"), "changed").unwrap();
-        std::fs::remove_file(dir.join("b.ts")).unwrap();
-        let stale = ledger.stale(&dir);
         std::fs::remove_dir_all(&dir).unwrap();
+        let mut tree = ledger.blobs.clone();
+        assert!(ledger.stale(&tree).is_empty());
+        tree.insert("shared.ts".to_owned(), blob_hash_of(b"changed"));
+        tree.remove("b.ts");
         assert_eq!(
-            stale,
+            ledger.stale(&tree),
             [
                 ("b.ts".to_owned(), vec!["GET /b".to_owned()]),
                 ("shared.ts".to_owned(), vec!["GET /a".to_owned()]),

@@ -14,7 +14,6 @@ use crate::config::{Config, Mode};
 use crate::db::{self, Db};
 use crate::http::files::Files;
 use crate::http::limit::{Limiter, Limits, client_ip, ip_key};
-use crate::http::proxy::Upstream;
 use crate::http::reply::{Reply, Stop, withhold_credentials};
 use crate::http::route::{By, Guard, Params, Req, Route, SessionState, Table};
 use crate::http::{body, encode, query};
@@ -43,27 +42,18 @@ pub struct App {
     /// Helmet's headers, on every answer.
     security: HeaderMap,
     pub session_key: auth::SessionKey,
-    upstream: Option<Upstream>,
     client: Option<Files>,
 }
 
 impl App {
     pub fn new(config: Config, db: Db) -> Result<Arc<Self>, String> {
-        let upstream = config.upstream.as_deref().map(Upstream::new).transpose()?;
         let client = config.client.as_deref().map(Files::open).transpose()?;
         let client = client.flatten();
         if config.client.is_some() && client.is_none() {
             eprintln!("[WARN] SERVE_FRONTEND=true but dist/index.html missing; running API-only.");
         }
-        let ours = |route: &Route| {
-            // The client's first page is at the address that says "ok" without it.
-            let hidden = client.is_some() && route.path == "/";
-            !hidden
-                && !config
-                    .node_routes
-                    .iter()
-                    .any(|r| r == "*" || *r == format!("{} {}", route.method, route.path))
-        };
+        // The client's first page is at the address that says "ok" without it.
+        let served = |route: &Route| client.is_none() || route.path != "/";
         let outbound = Outbound::new()?;
         let (key, host) = (config.posthog_key.clone(), &config.posthog_host);
         Ok(Arc::new(Self {
@@ -74,11 +64,10 @@ impl App {
             ready: Ready::default(),
             modules: Modules::default(),
             signals: Signals::default(),
-            public: Table::new(routes::public().into_iter().filter(ours)),
-            private: Table::new(routes::private().into_iter().filter(ours)),
+            public: Table::new(routes::public().into_iter().filter(served)),
+            private: Table::new(routes::private().into_iter().filter(served)),
             security: security(config.mode),
             session_key: auth::session_key(&config.session_secret),
-            upstream,
             client,
             db,
             config,
@@ -188,16 +177,9 @@ pub async fn handle(app: Arc<App>, peer: IpAddr, request: Request<Body>) -> Resp
     let parts = Arc::new(parts);
     let mut out = app.security.clone();
     let ip = client_ip(&parts.headers, peer);
-    match respond(&app, &parts, ip, body, &mut out).await {
-        Ok(Passed::Answered(reply)) => encode::finish(&parts.method, &parts.headers, out, reply),
-        Ok(Passed::Forwarded(response)) => response,
-        Err(stop) => encode::finish(&parts.method, &parts.headers, out, stop.into()),
-    }
-}
-
-enum Passed {
-    Answered(Reply),
-    Forwarded(Response),
+    let answer = respond(&app, &parts, ip, body, &mut out).await;
+    let reply = answer.unwrap_or_else(Reply::from);
+    encode::finish(&parts.method, &parts.headers, out, reply)
 }
 
 async fn respond(
@@ -206,7 +188,7 @@ async fn respond(
     ip: String,
     body: Body,
     out: &mut HeaderMap,
-) -> Result<Passed, Stop> {
+) -> Result<Reply, Stop> {
     let (method, path) = (&parts.method, parts.uri.path());
     if under("/api", path) {
         app.limits.api.hit(&ip_key(&ip), db::now_ms(), out)?;
@@ -219,20 +201,13 @@ async fn respond(
     }
     cors(&app.config, &parts.headers, out)?;
     if *method == Method::OPTIONS {
-        return Ok(Passed::Answered(preflight(out)));
+        return Ok(preflight(out));
     }
     let public = app.public.find(method, path);
     let private = match public {
         Some(_) => None,
         None => app.private.find(method, path),
     };
-    // What lies below `/context` is counted here, so none of it is Node's.
-    let upstream = app.upstream.as_ref().filter(|_| !under("/context", path));
-    if let (None, None, Some(upstream)) = (&public, &private, upstream) {
-        return Ok(Passed::Forwarded(
-            upstream.forward(parts, &ip, body, out).await,
-        ));
-    }
     let mut upload = None;
     let body = body::read(&parts.headers, body, &mut upload).await?;
     let mut req = Req {
@@ -253,7 +228,7 @@ async fn respond(
     }
     if let Some((route, params)) = public {
         req.params = params;
-        return run(route, req, out).await.map(Passed::Answered);
+        return run(route, req, out).await;
     }
 
     let mut dev = false;
@@ -286,11 +261,11 @@ async fn respond(
     };
     let reply = answer.unwrap_or_else(Reply::from);
     let classroom = user.is_some_and(|u| u.is_classroom_session());
-    Ok(Passed::Answered(if classroom {
+    Ok(if classroom {
         withhold_credentials(reply)
     } else {
         reply
-    }))
+    })
 }
 
 /// The route's guards, then its handler.

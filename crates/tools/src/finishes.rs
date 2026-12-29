@@ -396,7 +396,7 @@ pub fn finishes(args: &Args) -> Result<bool> {
             let mut db = PgConnection::connect(&url).await?;
             sqlx::raw_sql(AssertSqlSafe(setup(learners))).execute(&mut db).await?;
             let port = ports.next().ok_or("no port is left")?;
-            let server = start(&world, binary, port, &database, delay, None).await?;
+            let server = start(&world, binary, port, &database, delay).await?;
             let storm = storm(learners);
             let requests = storm.len();
             let told = Arc::new(Told::new(learners));

@@ -75,11 +75,14 @@ fn plan(root: &Path, changed: &[String]) -> Vec<Vec<String>> {
         }
         step(&test.iter().map(String::as_str).collect::<Vec<_>>());
     }
-    if under("backend/") || under("shared/") || under("port/") {
+    if under("port/") {
         step(&["cargo", "bright", "sync"]);
         step(&["cargo", "bright", "ledger"]);
     }
-    if under("src/") {
+    if under("shared/") {
+        step(&["node", "crates/engine/oracle/run.mjs"]);
+    }
+    if under("src/") || under("shared/") {
         step(&["npm", "run", "typecheck"]);
         step(&["npm", "run", "lint"]);
     }
@@ -182,8 +185,17 @@ mod tests {
             ["node scripts/docs-check.mjs", scans]
         );
         assert_eq!(
-            lines(&["backend/src/routes/pulse.ts"]),
+            lines(&["port/routes.toml"]),
             [scans, "cargo bright sync", "cargo bright ledger"]
+        );
+        assert_eq!(
+            lines(&["shared/progression/lagoon.ts"]),
+            [
+                scans,
+                "node crates/engine/oracle/run.mjs",
+                "npm run typecheck",
+                "npm run lint"
+            ]
         );
         assert_eq!(
             lines(&["crates/parity/corpus/pulse.toml"]),

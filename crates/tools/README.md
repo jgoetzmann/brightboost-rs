@@ -5,29 +5,29 @@
 
 `cargo bright` without a command prints the options.
 
-| Command               | What it does                                                                                                                      | Fails when                                                          |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `check [--since REF]` | Runs the checks that the files changed since `origin/main` can break; `--list` names them                                         | One of them fails                                                   |
-| `local`               | Builds the server and starts it on a seeded database, with a new key; mail and analytics are printed                              | It does not compile, or ends by itself                              |
-| `parity [text]`       | Replays the scenarios and requests whose name has the text ([parity](../parity/README.md))                                        | Anything differs, or Rust asks Postgres more                        |
-| `planted`             | Plants differences and expects a report for each                                                                                  | One goes unnoticed                                                  |
-| `bench [name]`        | Times the same requests on both servers: CPU of the server alone, requests a second, latency                                      | With `--gate N`: under N times, or a slower median                  |
-| `finishes`            | Lets many learners finish activities at once, some twice, then adds up every ledger                                               | A ledger is wrong, or `--gate N` is not met                         |
-| `undo`                | Hands every route back to Node and takes them again while learners finish activities, and signs in on either server for the other | One is refused, a ledger is wrong, or the wrong server did the work |
-| `traffic`             | Sends the sessions of a made-up school to both servers ([parity](../parity/README.md))                                            | An answer, a row, a mail or an event differs                        |
-| `coverage`            | Names the branches of the endpoints that no case takes                                                                            | One has no reason in `unreached.json`                               |
-| `ledger [--write]`    | Compares `port/routes.toml` with the live router, or writes it                                                                    | They differ                                                         |
-| `seed`                | Writes the curriculum and the demo accounts ([seed](../../seed/README.md)); `--reset` empties the tables first                    | The database may not be written to                                  |
-| `seed --e2e`          | Writes the accounts of the browser tests and prints their ids; `--reset` removes them first                                       | It is not a local test database, or they are there                  |
-| `backfill`            | Pays for work in Pathways from before there was XP; again, it pays nothing                                                        | A learner could not be paid                                         |
-| `ledger check`        | Compares what each learner has with what their work earned; `--repair` puts it right                                              | Somebody differs, or a game is missing                              |
-| `seed --e2e --forget` | Takes back what those accounts finished. A running server keeps a module in memory, so a reset would confuse it                   | It is not a local test database                                     |
-| `node [--commit]`     | Builds the Node server that ours is compared with, once, and prints where it is                                                   | The commit is nowhere, or does not build                            |
-| `verify URL`          | Signs in to a running server as each role, reads, finishes an activity, ends the session                                          | A step fails; it says which                                         |
-| `sync`                | Compares the hash of every Node source with the one its routes were recorded from                                                 | A source changed; it names the routes                               |
+| Command               | What it does                                                                                                                                        | Fails when                                                          |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `check [--since REF]` | Runs the checks that the files changed since `origin/main` can break; `--list` names them                                                           | One of them fails                                                   |
+| `local`               | Builds the server and starts it on a seeded database, with a new key; mail and analytics are printed                                                | It does not compile, or ends by itself                              |
+| `parity [text]`       | Replays the scenarios and requests whose name has the text ([parity](../parity/README.md))                                                          | Anything differs, or Rust asks Postgres more                        |
+| `planted`             | Plants differences and expects a report for each                                                                                                    | One goes unnoticed                                                  |
+| `bench [name]`        | Times the same requests on both servers: CPU of the server alone, requests a second, latency                                                        | With `--gate N`: under N times, or a slower median                  |
+| `finishes`            | Lets many learners finish activities at once, some twice, then adds up every ledger                                                                 | A ledger is wrong, or `--gate N` is not met                         |
+| `undo`                | Puts the last Node server in the place of ours and takes it out again while learners finish activities, and signs in on either server for the other | One is refused, a ledger is wrong, or the wrong server did the work |
+| `traffic`             | Sends the sessions of a made-up school to both servers ([parity](../parity/README.md))                                                              | An answer, a row, a mail or an event differs                        |
+| `coverage`            | Names the branches of the endpoints that no case takes                                                                                              | One has no reason in `unreached.json`                               |
+| `ledger [--write]`    | Compares `port/routes.toml` with the live router, or writes it                                                                                      | They differ                                                         |
+| `seed`                | Writes the curriculum and the demo accounts ([seed](../../seed/README.md)); `--reset` empties the tables first                                      | The database may not be written to                                  |
+| `seed --e2e`          | Writes the accounts of the browser tests and prints their ids; `--reset` removes them first                                                         | It is not a local test database, or they are there                  |
+| `backfill`            | Pays for work in Pathways from before there was XP; again, it pays nothing                                                                          | A learner could not be paid                                         |
+| `ledger check`        | Compares what each learner has with what their work earned; `--repair` puts it right                                                                | Somebody differs, or a game is missing                              |
+| `seed --e2e --forget` | Takes back what those accounts finished. A running server keeps a module in memory, so a reset would confuse it                                     | It is not a local test database                                     |
+| `node [--commit]`     | Builds the Node server that ours is compared with, once, and prints where it is                                                                     | The commit is nowhere, or does not build                            |
+| `verify URL`          | Signs in to a running server as each role, reads, finishes an activity, ends the session                                                            | A step fails; it says which                                         |
+| `sync`                | Compares the Node sources of a commit, the last with Node unless named, with the recorded ones                                                      | A source changed; it names the routes                               |
 
-After an upstream change, port it first. `ledger --write` then accepts the new hashes and keeps `state` and the
-statement counts; `parity --write-statements` measures those again from a whole run.
+After an upstream change, port it first. `ledger --write` then accepts the new hashes and keeps the statement
+counts; `parity --write-statements` measures those again from a whole run.
 
 `--gate 15,/health=11` asks 15 times less CPU of every endpoint and 11 times of one. A name that is no endpoint is an
 error. With `--plant`, Node's own handlers stand where ours are measured, and the gate has to refuse them. The nightly
@@ -35,8 +35,8 @@ run of `parity.yml` does both.
 
 ## What a command needs
 
-- **The Node server**, for all that compare with it: none. The last commit that has it is tagged `node-final`; the
-  command builds that commit in `target/node-final` when it is not there, and fetches the tag if the clone lacks it.
+- **The Node server**, for all that compare with it: none. `src/node.rs` names the last commit that has it;
+  the command builds that commit in `target/node-final` when it is not there, and fetches it if the clone lacks it.
   `--node-ref` (`BB_NODE_REF`) names another tag or commit, `--node-root` (`BB_NODE_ROOT`) a build in another checkout.
 - **Node 20**: `node` on the path, or `BB_NODE`.
 - **Postgres**: none. Without `--pg URL` (`BB_PG_URL`) the command starts one of its own from the installed programs, in
@@ -46,8 +46,7 @@ run of `parity.yml` does both.
   after the hash of the migrations and the seed.
   `--template` (`BB_TEMPLATE`) uses an existing one, which is only ever cloned.
 - **The Rust server**, for `--right rust`, `bench` and `finishes`: `target/release/brightboost-server`, or `--rust-bin`
-  (`BB_RUST_BIN`). It runs alone, so what it does not answer is an unknown path. `local` compiles a development build
-  itself.
+  (`BB_RUST_BIN`). `local` compiles a development build itself.
 
 `--prefix` (`BB_DB_PREFIX`) and `--ports FROM-TO` (`BB_PORTS`) keep two checkouts on one machine apart.
 

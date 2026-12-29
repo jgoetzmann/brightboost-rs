@@ -2,6 +2,7 @@
 
 use brightboost_server::db::Json;
 use brightboost_server::js::{self, Js};
+use brightboost_server::services::{creation_rules::check, games::report_schema};
 use brightboost_server::zod::{
     Issue, Schema, any, array, boolean, enumeration, flatten, literal, number, object, record,
     string, tuple, union,
@@ -233,6 +234,24 @@ fn query_strings_match_qs() {
 #[test]
 fn refused_bodies_match_body_parser() {
     pairs(include_str!("golden/strict.json"), js::strict_error);
+}
+
+/// What a child makes in the workshop is checked twice: by the client while they build it
+/// (`src/components/games/__tests__/WorkshopModel.test.ts` reads this file too), and here.
+#[test]
+fn the_workshop_is_judged_as_the_client_judges_it() {
+    let rows = rows(include_str!("golden/workshop.json"));
+    for row in &rows {
+        let [Js::Str(kind), content, Js::Bool(good)] = &row[..] else {
+            panic!("a kind, its content and a verdict: {row:?}");
+        };
+        let accepted = report_schema(kind).map_or_else(
+            || check(kind, Some(content)).is_ok(),
+            |schema| schema.parse(content).is_ok(),
+        );
+        assert_eq!(accepted, *good, "{kind} {content:?}");
+    }
+    assert!(rows.len() > 15, "{} cases", rows.len());
 }
 
 /// Node answers deeper ones too, and Prisma stores 128 (`port/differences.md`).

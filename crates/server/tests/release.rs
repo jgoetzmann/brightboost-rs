@@ -335,18 +335,36 @@ async fn two_releases_at_once_take_turns() {
     .await;
 }
 
-/// Three trees until Prisma goes, and one content.
+/// Each file that differs from its line in `list`, has none, or is gone.
+fn changed(list: &str, files: &[(String, String)]) -> Vec<String> {
+    let line = |(name, text): &(String, String)| format!("{}  {name}.sql", sha256(text));
+    let found: Vec<String> = files.iter().map(line).collect();
+    let released: Vec<&str> = list.lines().collect();
+    let unlike = |all: &[&str], one: &str| !all.contains(&one);
+    let ours: Vec<&str> = found.iter().map(String::as_str).collect();
+    let missing = released.iter().filter(|line| unlike(&ours, line));
+    let extra = ours.iter().filter(|line| unlike(&released, line));
+    missing
+        .map(|line| format!("released as {line}"))
+        .chain(extra.map(|line| format!("found as {line}")))
+        .collect()
+}
+
+/// A database that ran a migration keeps what it did, so its file never changes. A new one adds its
+/// line: `cd migrations && sha256sum NAME.sql >> released.txt`.
 #[test]
-fn prisma_has_the_same_migrations() {
-    for tree in ["prisma/migrations", "backend/prisma/migrations"] {
-        let tree = root().join(tree);
-        let folders = std::fs::read_dir(&tree).expect("Prisma's tree");
-        let folders = folders.filter(|e| e.as_ref().is_ok_and(|e| e.path().is_dir()));
-        let ours = migrations();
-        assert_eq!(folders.count(), ours.len(), "{}", tree.display());
-        for (name, text) in ours {
-            let theirs = std::fs::read_to_string(tree.join(&name).join("migration.sql"));
-            assert_eq!(theirs.expect(&name), text, "{name}");
-        }
-    }
+fn a_released_migration_never_changes() {
+    let files = migrations();
+    let list = std::fs::read_to_string(root().join("migrations/released.txt")).expect("the list");
+    assert_eq!(changed(&list, &files), Vec::<String>::new());
+
+    let mut edited = files.clone();
+    edited[1].1.push(' ');
+    let report = changed(&list, &edited);
+    assert_eq!(report.len(), 2, "{report:?}");
+    assert!(report.iter().all(|line| line.contains(&files[1].0)));
+    assert_eq!(changed(&list, &files[1..]).len(), 1, "a file that is gone");
+    let mut added = files;
+    added.push(("99990101000000_new".to_owned(), String::new()));
+    assert_eq!(changed(&list, &added).len(), 1, "a file without a line");
 }

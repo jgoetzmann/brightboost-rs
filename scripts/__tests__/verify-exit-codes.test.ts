@@ -157,7 +157,7 @@ describe("reserved exit codes (§7 / U1-06)", () => {
         requiredSteps: [
           {
             job: "build-and-test",
-            run: "bash scripts/check-prisma-drift.sh",
+            run: "npm run lint",
           },
         ],
       }),

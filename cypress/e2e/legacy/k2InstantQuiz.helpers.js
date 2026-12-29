@@ -4,11 +4,10 @@
  * Pinned module: k2-stem-rhyme-ride (visible in student UI — NOT k2-stem-sequencing,
  * which is in HIDDEN_MODULE_SLUGS).
  *
- * Answer keys from brightboost/prisma/seed.cjs (content.rhymo q1–q3) and
+ * Answer keys from seed/curriculum.json (content.rhymo q1–q3) and
  * brightboost/src/locales/en/common.json content.rhymo.q* (answerIndex fields).
  *
- * Live stack (Cypress.env LIVE_STACK=1): docker compose -f brightboost/docker-compose-pg.yml up -d;
- * prisma db push + seed; backend :3000 + frontend :5173.
+ * Live stack (Cypress.env LIVE_STACK=1): cargo bright local.
  */
 export const MODULE_SLUG = "k2-stem-rhyme-ride";
 export const QUESTION_COUNT = 3;

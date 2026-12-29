@@ -248,7 +248,7 @@ export const handler = async (
     const existingUserQuery = "SELECT id FROM users WHERE email = $1";
     const existingUserResult = await db.query(existingUserQuery, [email]);
 
-    // "User" rows written by the Prisma seed or the Express backend have no
+    // "User" rows written by the seed or the server have no
     // `users` counterpart, so the email must be checked in both tables.
     const existingSchemaUserQuery = 'SELECT id FROM "User" WHERE email = $1';
     const emailTaken =

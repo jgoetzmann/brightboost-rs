@@ -1,8 +1,8 @@
 //! `cargo bright undo`: the undo of the cutover, rehearsed under load.
 //!
-//! Many learners finish activities at a Rust server with Node behind it. A third of the way a second
-//! one takes its place that hands every route back to Node, and later a third that owns them again. Then
-//! nobody may have been turned away, and every ledger must add up.
+//! Many learners finish activities at a Rust server. A third of the way the last Node server takes its
+//! place, on the same database, and later a second Rust server the place of Node. Then nobody may have
+//! been turned away, and every ledger must add up.
 use std::{
     path::Path,
     sync::{
@@ -23,7 +23,7 @@ use tokio::{process::Command, sync::watch, time::timeout};
 
 use crate::{
     args::Args,
-    bench::{Behind, Server, cpu_seconds, number, server_binary, start},
+    bench::{Server, cpu_seconds, number, server_binary, start},
     finishes::{ACTIVITIES, Finish, Told, setup, storm, wrong},
     parity,
 };
@@ -41,8 +41,8 @@ pub const OPTIONS: &[&str] = &[
     "ports",
 ];
 
-/// Node needs about 7 ms for a finish and a server that passes it on a tenth of one. Between them
-/// lies what says who did the work.
+/// Node needs about 7 ms for a finish and none for one that it does not see. Between them lies what
+/// says who did the work.
 const NODE_WORKS: f64 = 0.001;
 /// The server's own limit is 8 seconds.
 const STOP_LIMIT: Duration = Duration::from_secs(10);
@@ -156,23 +156,16 @@ async fn rehearse(world: &World, args: &Args, binary: &Path) -> Result<Vec<Strin
 
     let mut ports = world.settings.ports.clone();
     let mut port = || ports.next().ok_or("no port is left");
-    let node = start(world, None, port()?, &database, 0.0, None).await?;
+    let node = start(world, None, port()?, &database, 0.0).await?;
     let node_pid = node.child.id().ok_or("Node stopped")?;
-    let ours = Behind {
-        node: &node.address,
-        routes: "",
-    };
-    let undone = Behind {
-        routes: if args.has("plant") { "" } else { "*" },
-        ..ours
-    };
-    let mut front = start(world, Some(binary), port()?, &database, 0.0, Some(ours)).await?;
-    sign_in(&front.address, &node.address).await?;
-    sign_in(&node.address, &front.address).await?;
+    let mut front = Some(start(world, Some(binary), port()?, &database, 0.0).await?);
+    let ours = front.as_ref().map_or("", |f| &f.address).to_owned();
+    sign_in(&ours, &node.address).await?;
+    sign_in(&node.address, &ours).await?;
 
     let storm = Arc::new(storm(learners));
     let (next, told) = (Arc::new(AtomicUsize::new(0)), Arc::new(Told::new(learners)));
-    let (moved, address) = watch::channel(front.address.clone());
+    let (moved, address) = watch::channel(ours);
     let mut running = tokio::task::JoinSet::new();
     let mut from = (cpu_seconds(node_pid)?, 0);
     for _ in 0..clients {
@@ -185,8 +178,8 @@ async fn rehearse(world: &World, args: &Args, binary: &Path) -> Result<Vec<Strin
     }
     let mut problems = Vec::new();
     let turns = [
-        ("Rust", Some(undone)),
-        ("Node, after the undo", Some(ours)),
+        ("Rust", Some(args.has("plant"))),
+        ("Node, after the undo", Some(true)),
         ("Rust again", None),
     ];
     for (i, (who, then)) in turns.into_iter().enumerate() {
@@ -198,10 +191,17 @@ async fn rehearse(world: &World, args: &Args, binary: &Path) -> Result<Vec<Strin
             tokio::time::sleep(POLL).await;
         }
         let mut last = Duration::ZERO;
-        if let Some(behind) = then {
-            let after = start(world, Some(binary), port()?, &database, 0.0, Some(behind)).await?;
-            moved.send_replace(after.address.clone());
-            last = retire(std::mem::replace(&mut front, after)).await?;
+        if let Some(to_rust) = then {
+            let after = if to_rust {
+                Some(start(world, Some(binary), port()?, &database, 0.0).await?)
+            } else {
+                None
+            };
+            moved.send_replace(after.as_ref().unwrap_or(&node).address.clone());
+            // Node stays, idle, so that what it used can be read to the end.
+            if let Some(before) = std::mem::replace(&mut front, after) {
+                last = retire(before).await?;
+            }
         } else {
             while let Some(client) = running.join_next().await {
                 client??;
@@ -223,8 +223,10 @@ async fn rehearse(world: &World, args: &Args, binary: &Path) -> Result<Vec<Strin
         }
         from = now;
     }
-    retire(front).await?;
-    drop(node);
+    if let Some(front) = front {
+        retire(front).await?;
+    }
+    retire(node).await?;
     problems.extend(wrong(&url, learners, &told).await?);
     world.drop_database(&database).await?;
     println!(
@@ -247,7 +249,7 @@ pub fn undo(args: &Args) -> Result<bool> {
         }
         if args.has("plant") {
             println!(
-                "the planted undo that hands nothing back was {}",
+                "the planted undo that never puts Node there was {}",
                 if problems.is_empty() {
                     "missed"
                 } else {

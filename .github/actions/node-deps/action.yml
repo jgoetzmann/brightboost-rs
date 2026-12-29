@@ -1,6 +1,6 @@
 name: Node dependencies
 description: >-
-  Restores both node_modules trees, or installs them on a cache miss. The
+  Restores node_modules, or installs it on a cache miss. The
   `install` job fills the cache once so the others only restore it.
 
 inputs:
@@ -15,24 +15,20 @@ runs:
       with:
         node-version-file: .nvmrc
 
-    # The Prisma client is generated into node_modules and shared/dist is linked
-    # from backend/node_modules, so their sources are part of the key.
+    # Installing also compiles shared/ into shared/dist, so its sources are part of the key.
     - id: modules
       uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: |
           node_modules
-          backend/node_modules
           shared/dist
-        key: modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'backend/package-lock.json', 'prisma/schema.prisma', 'shared/**', 'scripts/build-shared.mjs') }}
+        key: modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package.json', 'package-lock.json', 'shared/**', 'scripts/build-shared.mjs') }}
 
     - if: steps.modules.outputs.cache-hit != 'true'
       shell: bash
       env:
         CYPRESS_INSTALL_BINARY: "0"
-      run: |
-        npm ci --no-audit --no-fund
-        cd backend && npm ci --no-audit --no-fund
+      run: npm ci --no-audit --no-fund
 
     - if: inputs.cypress == 'true'
       id: cypress

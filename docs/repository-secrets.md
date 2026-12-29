@@ -27,7 +27,7 @@ forks and outside contributors get full checks.
 | ------------------------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------ | ---- |
 | `DATABASE_URL`                                                                 | yes         | Runtime database. Prefer the session pooler, port 5432 ([why](port/PLAN.md#database-connection)) | 2    |
 | `DIRECT_URL`                                                                   | yes         | Migrations, port 5432                                                                            | 3    |
-| `SESSION_SECRET`                                                               | yes         | Signs tokens. **Must equal Node's** while both run, or everyone is signed out                    | 2    |
+| `SESSION_SECRET`                                                               | yes         | Signs tokens. A new value signs everyone out                                                     | 2    |
 | `NODE_ENV`                                                                     | no          | `production`                                                                                     | 2    |
 | `PORT`                                                                         | no          | Set by Railway                                                                                   | 2    |
 | `FRONTEND_ORIGIN`, `FRONTEND_ORIGINS`, `ALLOWED_ORIGINS`                       | no          | CORS allowlist                                                                                   | 2    |
@@ -42,7 +42,6 @@ forks and outside contributors get full checks.
 | `RAILWAY_GIT_COMMIT_SHA`                                                       | no          | Set by Railway, reported by the health check                                                     | 2    |
 | `RUN_SEED`, `SEED_ALLOW_PRODUCTION`, `SEED_RESET`, `RUN_GAMIFICATION_BACKFILL` | no          | Deploy switches, for the jobs `brightboost-server release` runs first                            | 3    |
 | `ALLOW_DEV_ROLE_HEADER`                                                        | no          | Development only. Release builds do not contain it                                               | none |
-| `NODE_UPSTREAM`                                                                | no          | **New.** Node's private address during the port; removed in Step 4                               | 2    |
 
 ## Client build
 
@@ -52,8 +51,7 @@ Public by design: anything named `VITE_*` ships to the browser. `VITE_API_BASE`,
 
 ## Tests only
 
-`TEST_DATABASE_URL`, `REQUIRE_TEST_DATABASE`, `E2E_TEACHER_EMAIL`, `E2E_TEACHER_PASSWORD`,
-`CYPRESS_LIVE_STACK`. The `E2E_*` values are fixed in `ci-cd.yml` and work only on the database CI creates.
+`E2E_TEACHER_EMAIL`, `E2E_TEACHER_PASSWORD`, `CYPRESS_LIVE_STACK`. The `E2E_*` values are fixed in `ci-cd.yml` and work only on the database CI creates.
 `CYPRESS_ALLOW_DEV_HEADERS` lets two older specs use the development sign-in.
 
 ## Tools on your machine
@@ -65,8 +63,7 @@ names a checkout of the Node server whose seed or backfill writes it.
 `BB_VERIFY_ADMIN`, `BB_VERIFY_TEACHER`, `BB_VERIFY_STUDENT` and `BB_VERIFY_LEARNER` are the test accounts of
 `cargo bright verify`, `EMAIL:PASSWORD`. They are secret when the server is a real one: never write them down here.
 `BB_BASH` and `GIT_BASH` say where bash is on Windows. `BB_TEST_SERIAL`,
-`CI_STEP_PRESENCE_MANIFEST` and `CI_STEP_PRESENCE_WORKFLOW` steer the repository's own tests. `POSTGRES_URL` is an
-older name for the database, still read by `scripts/dbHealth.js` and `prisma/migrate-prod.sh`.
+`CI_STEP_PRESENCE_MANIFEST` and `CI_STEP_PRESENCE_WORKFLOW` steer the repository's own tests.
 
 ## Read by code nothing deploys
 

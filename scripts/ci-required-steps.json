@@ -1,5 +1,5 @@
 {
-  "description": "Required CI step invocations in .github/workflows/ci-cd.yml (W-11 / G-205). Covers every job that proves something: web, web-tests, web-browser, db-check, e2e (#782). Installs live in .github/actions/node-deps: without them every step below fails.",
+  "description": "Required CI step invocations in .github/workflows/ci-cd.yml (W-11 / G-205). Covers every job that proves something: web, web-tests, web-browser, e2e (#782). Installs live in .github/actions/node-deps: without them every step below fails.",
   "workflow": ".github/workflows/ci-cd.yml",
   "requiredSteps": [
     {
@@ -13,14 +13,6 @@
     {
       "job": "web",
       "run": "npm run typecheck"
-    },
-    {
-      "job": "web",
-      "run": "cd backend && npm run typecheck"
-    },
-    {
-      "job": "web",
-      "run": "bash scripts/check-prisma-drift.sh"
     },
     {
       "job": "web",
@@ -65,30 +57,6 @@
     {
       "job": "web-browser",
       "run": "node scripts/verify-built-routes.mjs"
-    },
-    {
-      "job": "db-check",
-      "run": "npx prisma migrate deploy"
-    },
-    {
-      "job": "db-check",
-      "run": "npx prisma generate"
-    },
-    {
-      "job": "db-check",
-      "run": "npm run test:db"
-    },
-    {
-      "job": "db-check",
-      "run": "diff -r prisma/migrations backend/prisma/migrations"
-    },
-    {
-      "job": "db-check",
-      "run": "cd backend && npm run db:generate"
-    },
-    {
-      "job": "db-check",
-      "run": "cd backend && REQUIRE_TEST_DATABASE=1 npx vitest run db.test"
     },
     {
       "job": "e2e",
