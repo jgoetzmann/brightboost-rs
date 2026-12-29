@@ -10,7 +10,7 @@ Part of the tracking issue. Users see nothing: no product code calls any of this
 - [ ] `crates/parity` from `spike/bench`, with a corpus for all 164 endpoints
 - [ ] `cargo bright local`: Postgres, Node and Rust with one command, generated keys, no secrets
 - [ ] `port/routes.toml` and `cargo bright sync`
-- [ ] `crates/wasm`, loaded only on the Great Work route, at most 60 KB gzipped, or the client keeps its engine
+- [ ] The Rust engine in the browser at 60 KB gzipped or less, or the client keeps its engine
 - [ ] `crates/scans`: the secrets page, the route ledger, one page per topic
 - [ ] `spike/` deleted
 

@@ -1,0 +1,93 @@
+# What a facilitator and a learner read. px-co-main holds one learner per consent case.
+
+[[scenario]]
+name = "cohorts"
+step = [
+  { get = "/api/pathways/cohorts", as = { facilitator = 200, seed_facilitator = 200, other_teacher = 200, idle_teacher = 200, admin = 200 } },
+  { get = ["/api/pathways/cohorts/px-co-main", "/api/pathways/cohorts/px-co-ended", "/api/pathways/cohorts/px-co-empty"], as = "facilitator", expect = 200 },
+  { get = ["/api/pathways/cohorts/px-co-other", "/api/pathways/cohorts/nope"], as = { facilitator = 404, admin = 404 } },
+  { get = "/api/pathways/cohorts/{{eto_cohort}}", as = { seed_facilitator = 200, facilitator = 404 } },
+]
+
+[[scenario]]
+name = "a cohort's progress, export, play and challenges"
+as = "facilitator"
+step = [
+  { get = ["/api/pathways/facilitator/cohort/px-co-main/progress", "/api/pathways/facilitator/cohort/px-co-ended/progress", "/api/pathways/facilitator/cohort/px-co-empty/progress", "/api/pathways/facilitator/cohort/px-co-levels/progress"], expect = 200 },
+  { get = ["/api/pathways/facilitator/cohorts/px-co-main/export", "/api/pathways/facilitator/cohorts/px-co-ended/export", "/api/pathways/facilitator/cohorts/px-co-empty/export"], expect = 200 },
+  { get = ["/api/pathways/facilitator/cohorts/px-co-main/gamification", "/api/pathways/facilitator/cohorts/px-co-ended/gamification", "/api/pathways/facilitator/cohorts/px-co-empty/gamification", "/api/pathways/facilitator/cohorts/px-co-levels/gamification"], expect = 200 },
+  { get = ["/api/pathways/facilitator/cohorts/px-co-main/challenges", "/api/pathways/facilitator/cohorts/px-co-ended/challenges", "/api/pathways/facilitator/cohorts/px-co-empty/challenges"], expect = 200 },
+  { get = ["/api/pathways/facilitator/reports/cohort/px-co-main", "/api/pathways/facilitator/reports/cohort/px-co-ended", "/api/pathways/facilitator/reports/cohort/px-co-empty"], expect = 200 },
+  { get = ["/api/pathways/facilitator/cohort/px-co-other/progress", "/api/pathways/facilitator/cohorts/px-co-other/export", "/api/pathways/facilitator/cohorts/px-co-other/gamification", "/api/pathways/facilitator/cohorts/px-co-other/challenges", "/api/pathways/facilitator/reports/cohort/px-co-other"], as = { facilitator = 404, admin = 404 } },
+]
+
+[[scenario]]
+name = "one learner without a solve"
+as = "other_teacher"
+step = [
+  { get = ["/api/pathways/facilitator/cohorts/px-co-other/challenges", "/api/pathways/facilitator/cohorts/px-co-other/gamification", "/api/pathways/facilitator/cohorts/px-co-other/export", "/api/pathways/facilitator/cohort/px-co-other/progress"], expect = 200 },
+]
+
+[[scenario]]
+name = "a facilitator's learners"
+step = [
+  { get = ["/api/pathways/facilitator/learners", "/api/pathways/facilitator/tracks", "/api/pathways/facilitator/reports/weekly", "/api/pathways/facilitator/reports/outcomes", "/api/pathways/facilitator/reports/engagement"], as = { facilitator = 200, other_teacher = 200, idle_teacher = 200, seed_facilitator = 200, admin = 200 } },
+  { get = ["/api/pathways/facilitator/learners/px-l01", "/api/pathways/facilitator/learners/px-l02", "/api/pathways/facilitator/learners/px-l03", "/api/pathways/facilitator/learners/px-l11", "/api/pathways/facilitator/learners/px-learner"], as = "facilitator", expect = 200 },
+  { get = ["/api/pathways/facilitator/learners/px-l06", "/api/pathways/facilitator/learners/px-l07", "/api/pathways/facilitator/learners/px-l08", "/api/pathways/facilitator/learners/px-pin", "/api/pathways/facilitator/learners/nope"], as = { facilitator = 404, admin = 404 } },
+  { get = "/api/pathways/facilitator/learners/{{marcus}}", as = { seed_facilitator = 404 } },
+]
+
+[[scenario]]
+name = "consent preview"
+step = [
+  { get = [
+    "/api/pathways/enroll/preview?joinCode=PXMAIN", "/api/pathways/enroll/preview?joinCode=%20pxmain%20", "/api/pathways/enroll/preview?joinCode=PXENDE", "/api/pathways/enroll/preview?joinCode=PXOTHR", "/api/pathways/enroll/preview?joinCode=PXNONE",
+    "/api/pathways/enroll/preview?cohortId=px-co-main", "/api/pathways/enroll/preview?joinCode=&cohortId=px-co-ended", "/api/pathways/enroll/preview?joinCode=%20&cohortId=px-co-ended",
+  ], as = "learner", expect = 200 },
+  { get = ["/api/pathways/enroll/preview?joinCode=PXMAIN", "/api/pathways/enroll/preview?joinCode=PXOTHR"], as = { new_learner = 200, class_pin = 200, teacher = 200 } },
+  # Accepted once, now neither active nor revoked.
+  { get = "/api/pathways/enroll/preview?joinCode=PXENDE", as = "class_pin", expect = 200 },
+  { get = ["/api/pathways/enroll/preview?joinCode=nope", "/api/pathways/enroll/preview?cohortId=nope", "/api/pathways/enroll/preview?cohortId=px-co-empty"], as = "learner", expect = 404 },
+  { get = ["/api/pathways/enroll/preview", "/api/pathways/enroll/preview?joinCode=", "/api/pathways/enroll/preview?joinCode[a]=1", "/api/pathways/enroll/preview?joinCode=%20"], as = "home", expect = 400 },
+]
+
+[[scenario]]
+name = "invitations"
+step = [{ get = "/api/pathways/student/invitations", as = { learner = 200, new_learner = 200, home = 200, managed = 200, managed_alone = 200, class_pin = 200, class_code = 200, teacher = 200 } }]
+
+[[scenario]]
+name = "a learner's pages"
+step = [
+  { get = [
+    "/api/pathways/student/home", "/api/pathways/student/milestones", "/api/pathways/student/labs", "/api/pathways/gamification/me/badges", "/api/pathways/gamification/me/events",
+    "/api/pathways/challenges", "/api/pathways/teams/me", "/api/pathways/glossary/me/stats",
+  ], as = { learner = 200, new_learner = 200, class_pin = 200, facilitator = 200, admin = 200 } },
+]
+
+[[scenario]]
+name = "without the tables"
+step = [
+  { sql = 'ALTER TABLE "PathwayMilestone" RENAME TO "PathwayMilestone_off"' },
+  # Answers 200 with `degraded`.
+  { get = "/api/pathways/student/home", as = "learner", expect = 200 },
+  { get = "/api/pathways/student/milestones", as = "learner", expect = 500 },
+  { get = ["/api/pathways/facilitator/learners", "/api/pathways/facilitator/learners/px-l01", "/api/pathways/facilitator/tracks", "/api/pathways/facilitator/reports/weekly", "/api/pathways/facilitator/reports/cohort/px-co-main", "/api/pathways/facilitator/reports/outcomes", "/api/pathways/facilitator/reports/engagement", "/api/pathways/facilitator/cohorts/px-co-main/export", "/api/pathways/facilitator/cohort/px-co-main/progress"], as = "facilitator", expect = 500 },
+  { sql = 'ALTER TABLE "PathwayBadge" RENAME TO "PathwayBadge_off"; ALTER TABLE "PathwayXpEvent" RENAME TO "PathwayXpEvent_off"; ALTER TABLE "PathwayGlossaryView" RENAME TO "PathwayGlossaryView_off"; ALTER TABLE "PathwayLabAttempt" RENAME TO "PathwayLabAttempt_off"; ALTER TABLE "PathwayCtfSolve" RENAME TO "PathwayCtfSolve_off"' },
+  { get = ["/api/pathways/gamification/me/badges", "/api/pathways/gamification/me/events", "/api/pathways/glossary/me/stats"], as = "learner", expect = 200 },
+  { get = ["/api/pathways/student/labs", "/api/pathways/challenges"], as = "learner", expect = 500 },
+  { get = ["/api/pathways/facilitator/cohorts/px-co-main/gamification", "/api/pathways/facilitator/cohorts/px-co-main/challenges"], as = "facilitator", expect = 500 },
+  { sql = 'ALTER TABLE "PathwayCohort" RENAME TO "PathwayCohort_off"' },
+  { get = ["/api/pathways/cohorts", "/api/pathways/cohorts/px-co-main", "/api/pathways/facilitator/learners"], as = "facilitator", expect = 500 },
+  { get = ["/api/pathways/enroll/preview?joinCode=PXMAIN", "/api/pathways/student/invitations"], as = "learner", expect = 500 },
+]
+
+[[scenario]]
+name = "a slow database"
+own = true
+as = "learner"
+step = [
+  # After five seconds these answer 200 with what a new learner has.
+  { get = "/api/pathways/student/home", lock = "PathwayMilestone", expect = 200 },
+  { get = ["/api/pathways/gamification/me/badges"], lock = "PathwayBadge", expect = 200 },
+  { get = "/api/pathways/gamification/me/events", lock = "PathwayXpEvent", expect = 200 },
+]

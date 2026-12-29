@@ -1,0 +1,53 @@
+# Routes of server.ts itself, and what the middleware does to every request.
+
+[[scenario]]
+name = "health and root"
+step = [
+  { get = ["/health", "/", "/api/ready"], as = { guest = 200, student = 200, admin = 200 } },
+]
+
+[[scenario]]
+name = "a bad token is ignored where no session is read"
+step = [
+  { get = "/health", as = { "bad:garbage" = 200 } },
+  { get = "/api/donations/progress", as = { "bad:expired" = 200 } },
+  { get = "/api/classes/by-code/PXFULL", as = { "bad:wrong_key" = 200 } },
+  { get = "/", as = { "bad:garbage" = 403 } },
+]
+
+[[scenario]]
+name = "the database refuses connections"
+step = [
+  { db = "refuse" },
+  { get = "/api/ready", expect = 503 },
+  { get = "/health", expect = 200 },
+  { get = "/api/profile", as = "student", expect = 503 },
+  { get = "/api/donations/progress", expect = 200 },
+  { get = "/api/classes/by-code/PXFULL", expect = 500 },
+  { get = "/api/auth/cohort-roster/PXMAIN", expect = 500 },
+  { db = "ok" },
+  { get = "/api/ready", expect = 200 },
+  { get = "/api/profile", as = "student", expect = 200 },
+]
+
+[[scenario]]
+name = "the database does not answer"
+step = [
+  { get = "/api/ready", expect = 200 },
+  { db = "stall" },
+  { get = "/api/ready", expect = 503 },
+  { get = "/api/ready", expect = 503 },
+  { db = "ok" },
+]
+
+[[scenario]]
+name = "readiness probes share one query"
+step = [{ get = "/api/ready", parallel = 5, statuses = { 200 = 5 } }]
+
+[[scenario]]
+name = "the session check needs the user table"
+step = [
+  { sql = 'ALTER TABLE "User" RENAME TO "User_off"' },
+  { get = ["/api/profile", "/api/modules", "/"], as = "student", expect = 503 },
+  { get = "/", expect = 200 },
+]

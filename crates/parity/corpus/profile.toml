@@ -1,0 +1,33 @@
+[[scenario]]
+name = "own profile"
+step = [
+  { get = "/api/profile", as = { student = 200, home = 200, class_code = 200, class_pin = 200, s03 = 200, teacher = 200, other_teacher = 200, idle_teacher = 200, admin = 200, learner = 200, facilitator = 200 } },
+]
+
+[[scenario]]
+name = "someone's profile"
+step = [
+  { get = "/api/users/student-123", as = { student = 200, teacher = 200, seed_teacher = 200, admin = 200, other_teacher = 403, home = 403, class_code = 403, class_pin = 403, facilitator = 403 } },
+  { get = "/api/users/px-pin", as = { class_pin = 200, teacher = 200, admin = 200 } },
+  { get = ["/api/users/px-idle", "/api/users/px-admin", "/api/users/px-other"], as = { teacher = 403, admin = 200 } },
+  { get = "/api/users/nobody", as = { admin = 404, teacher = 403, student = 403 } },
+  { get = ["/api/users/a%20b", "/api/users/a.b", "/api/users/{{long200}}", "/api/users/%C3%A9"], as = { admin = 400, student = 400 } },
+]
+
+[[scenario]]
+name = "an account removed or broken after sign-in"
+step = [
+  { sql = 'ALTER TABLE "Enrollment" RENAME TO "Enrollment_off"' },
+  { get = "/api/users/student-123", as = { teacher = 500, admin = 200 } },
+]
+
+[[scenario]]
+name = "a session from before versions counts as version 0"
+step = [{ get = "/api/profile", as = { no_sv = 200, idle_no_sv = 403 } }]
+
+[[scenario]]
+name = "a column the session check does not read is gone"
+step = [
+  { sql = 'ALTER TABLE "User" RENAME COLUMN school TO school_off' },
+  { get = "/api/profile", as = "student", expect = 500 },
+]

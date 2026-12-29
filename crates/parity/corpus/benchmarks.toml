@@ -1,0 +1,34 @@
+[[scenario]]
+name = "a teacher's view"
+step = [
+  { get = "/api/teacher/benchmark-templates", as = { teacher = 200, admin = 200 } },
+  { get = ["/api/teacher/courses/px-full/benchmarks", "/api/teacher/courses/px-small/benchmarks", "/api/teacher/courses/px-empty/benchmarks"], as = "teacher", expect = 200 },
+  { get = [
+    "/api/teacher/courses/px-full/benchmarks/growth", "/api/teacher/courses/px-full/benchmarks/growth?templateId=px-bt-1", "/api/teacher/courses/px-full/benchmarks/growth?templateId=px-bt-2", "/api/teacher/courses/px-full/benchmarks/growth?templateId=px-bt-3",
+    "/api/teacher/courses/px-full/benchmarks/growth?templateId=", "/api/teacher/courses/px-small/benchmarks/growth", "/api/teacher/courses/px-empty/benchmarks/growth",
+  ], as = "teacher", expect = 200 },
+  { get = ["/api/teacher/courses/px-full/benchmarks/growth?templateId=nope", "/api/teacher/courses/px-full/benchmarks/growth?templateId[a]=1"], as = "teacher", expect = 404 },
+  { get = ["/api/teacher/courses/px-full/benchmarks", "/api/teacher/courses/px-full/benchmarks/growth"], as = { other_teacher = 404, admin = 404 } },
+]
+
+[[scenario]]
+name = "a student's view"
+step = [
+  { get = "/api/student/courses/px-full/benchmarks", as = { student = 200, home = 200, s01 = 200, lonely = 403, class_code = 403, class_pin = 403 } },
+  { get = "/api/student/courses/px-small/benchmarks", as = { class_pin = 200, home = 200, student = 403 } },
+  { get = "/api/student/courses/{{star_class}}/benchmarks", as = "class_code", expect = 200 },
+  { get = "/api/student/courses/px-empty/benchmarks", as = { student = 403, admin = 403 } },
+  { get = "/api/student/benchmarks/px-ba-pre", as = { student = 200, s01 = 409, lonely = 403, admin = 200 } },
+  { get = "/api/student/benchmarks/px-ba-post", as = { student = 403, home = 200, lonely = 403 } },
+  { get = "/api/student/benchmarks/px-ba-zpost", as = { s01 = 200, student = 403 } },
+  { get = "/api/student/benchmarks/px-ba-zero", as = { student = 400, lonely = 400 } },
+  { get = "/api/student/benchmarks/nope", as = "student", expect = 404 },
+]
+
+[[scenario]]
+name = "without the tables"
+step = [
+  { sql = 'ALTER TABLE "BenchmarkTemplate" RENAME TO "BenchmarkTemplate_off"' },
+  { get = ["/api/teacher/benchmark-templates", "/api/teacher/courses/px-full/benchmarks", "/api/teacher/courses/px-full/benchmarks/growth"], as = "teacher", expect = 500 },
+  { get = ["/api/student/courses/px-full/benchmarks", "/api/student/benchmarks/px-ba-pre"], as = "student", expect = 500 },
+]

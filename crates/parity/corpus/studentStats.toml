@@ -1,0 +1,35 @@
+[[scenario]]
+name = "stats"
+step = [{ get = "/api/student/stats", as = { student = 200, s01 = 200, s02 = 200, s03 = 200, s04 = 200, home = 200, class_pin = 200, lonely = 200, explorer = 200, admin = 200, learner = 200 } }]
+
+[[scenario]]
+name = "stats by the day of another time zone"
+env = { TZ = "America/Chicago" }
+step = [{ get = "/api/student/stats", as = { student = 200, s01 = 200, s02 = 200, class_pin = 200 } }]
+
+[[scenario]]
+name = "stats where the day is already tomorrow"
+env = { TZ = "Pacific/Kiritimati" }
+step = [{ get = "/api/student/stats", as = { s01 = 200, s02 = 200 } }]
+
+[[scenario]]
+name = "without the table"
+step = [
+  { sql = 'ALTER TABLE "PulseResponse" RENAME TO "PulseResponse_off"' },
+  { get = "/api/student/stats", as = "student", expect = 500 },
+]
+
+[[scenario]]
+name = "many games but no streak"
+step = [
+  { sql = """UPDATE "Progress" SET "timeSpentS" = 600, "updatedAt" = now() - interval '20 days' WHERE "studentId" = 'px-s02'""" },
+  { get = "/api/student/stats", as = "s02", expect = 200 },
+]
+
+# On a Sunday nobody has three days this week, unless a finish is dated ahead.
+[[scenario]]
+name = "finishes dated ahead"
+step = [
+  { sql = """UPDATE "Progress" p SET "updatedAt" = now() + n * interval '1 day' FROM (SELECT id, row_number() OVER (ORDER BY id) AS n FROM "Progress" WHERE "studentId" = 'px-s02') o WHERE o.id = p.id AND n <= 4""" },
+  { get = "/api/student/stats", as = "s02", expect = 200 },
+]

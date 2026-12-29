@@ -1,0 +1,55 @@
+# Each limiter that a read passes, used up on purpose. The other limiters are used up by the
+# scenarios of the write endpoints.
+
+[[scenario]]
+name = "apiLimiter"
+own = true
+step = [
+  { get = "/api/nope", repeat = 999, expect = 404 },
+  { get = "/api/ready", expect = 200 },
+  { get = ["/api/ready", "/api/profile", "/api/nope"], as = "student", expect = 429 },
+  { options = "/api/ready", expect = 429 },
+  # Not under /api, and another address.
+  { get = "/health", expect = 200 },
+  { get = "/api/ready", headers = [["X-Forwarded-For", "10.200.0.1"]], expect = 200 },
+  # One proxy is trusted: only the last address counts.
+  { get = "/api/ready", headers = [["X-Forwarded-For", "10.200.0.9, 10.200.0.1"]], expect = 200 },
+]
+
+[[scenario]]
+name = "contextLimiter"
+own = true
+step = [
+  { get = "/context", repeat = 60, expect = 200 },
+  { get = ["/context", "/context/nope"], expect = 429 },
+  { get = "/api/ready", expect = 200 },
+]
+
+[[scenario]]
+name = "homeAccessProofLimiter counts refusals only"
+own = true
+step = [
+  { get = "/api/auth/home-access/invite/px-i-open", repeat = 3, expect = 200 },
+  { get = "/api/auth/home-access/invite/nope", repeat = 20, expect = 404 },
+  { get = "/api/auth/home-access/invite/px-i-open", expect = 429 },
+]
+
+[[scenario]]
+name = "classDiscoveryLimiter counts refusals only"
+own = true
+step = [
+  { get = "/api/classes/by-code/PXFULL", repeat = 3, expect = 200 },
+  { get = "/api/classes/by-code/nope", repeat = 60, expect = 404 },
+  { get = "/api/classes/by-code/PXFULL", expect = 429 },
+]
+
+[[scenario]]
+name = "consentPreviewLimiter counts per account"
+own = true
+step = [
+  { get = "/api/pathways/enroll/preview", as = "learner", repeat = 29, expect = 400 },
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "learner", expect = 200 },
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "learner", expect = 429 },
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "learner", headers = [["X-Forwarded-For", "10.200.0.2"]], expect = 429 },
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "new_learner", expect = 200 },
+]

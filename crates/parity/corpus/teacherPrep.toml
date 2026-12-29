@@ -1,0 +1,25 @@
+[[scenario]]
+name = "one guide"
+step = [
+  { get = ["/api/teacher/prep/k2-stem-tank-trek", "/api/teacher/prep/k2-stem-rhyme-ride", "/api/teacher/prep/k2-stem-biome-buddy"], as = { teacher = 200, other_teacher = 200, admin = 200 } },
+  { get = [
+    "/api/teacher/prep/k2-stem-tank-trek?lang=es", "/api/teacher/prep/k2-stem-tank-trek?lang=es-MX", "/api/teacher/prep/k2-stem-tank-trek?lang=ES", "/api/teacher/prep/k2-stem-tank-trek?lang=vi", "/api/teacher/prep/k2-stem-tank-trek?lang=en&lang=es",
+    "/api/teacher/prep/k2-stem-rhyme-ride?lang=es", "/api/teacher/prep/k2-stem-bounce-buds?lang=es", "/api/teacher/prep/k2-stem-gotcha-gears?lang=es", "/api/teacher/prep/k2-stem-quantum-quest?lang=es", "/api/teacher/prep/k2-stem-maze-maps?lang=es",
+    "/api/teacher/prep/k2-stem-move-measure?lang=es", "/api/teacher/prep/k2-stem-sky-shield?lang=es", "/api/teacher/prep/k2-stem-fast-lane?lang=es", "/api/teacher/prep/k2-stem-qualify-tune-race?lang=es", "/api/teacher/prep/k2-stem-track-maker?lang=es",
+    "/api/teacher/prep/k2-stem-great-work?lang=es", "/api/teacher/prep/k2-stem-echo-avenue?lang=es", "/api/teacher/prep/k2-stem-waterworks?lang=es", "/api/teacher/prep/k2-stem-biome-buddy?lang=es",
+    "/api/teacher/prep/k2-stem-bounce-buds", "/api/teacher/prep/k2-stem-gotcha-gears", "/api/teacher/prep/k2-stem-quantum-quest", "/api/teacher/prep/k2-stem-maze-maps", "/api/teacher/prep/k2-stem-move-measure", "/api/teacher/prep/k2-stem-sky-shield",
+    "/api/teacher/prep/k2-stem-fast-lane", "/api/teacher/prep/k2-stem-qualify-tune-race", "/api/teacher/prep/k2-stem-track-maker", "/api/teacher/prep/k2-stem-great-work", "/api/teacher/prep/k2-stem-echo-avenue", "/api/teacher/prep/k2-stem-waterworks",
+  ], as = "teacher", expect = 200 },
+  { get = ["/api/teacher/prep/px-unknown", "/api/teacher/prep/toString", "/api/teacher/prep/__proto__"], as = "teacher", expect = 404 },
+]
+
+[[scenario]]
+name = "every guide"
+step = [{ get = "/api/teacher/prep", as = { teacher = 200, other_teacher = 200, admin = 200 } }]
+
+[[scenario]]
+name = "without the table"
+step = [
+  { sql = 'ALTER TABLE "TeacherPrepChecklist" RENAME TO "TeacherPrepChecklist_off"' },
+  { get = ["/api/teacher/prep", "/api/teacher/prep/k2-stem-tank-trek"], as = "teacher", expect = 500 },
+]

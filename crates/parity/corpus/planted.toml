@@ -1,0 +1,30 @@
+# Where `cargo bright planted` puts its differences. They are part of the corpus, so the same
+# requests are also known to be identical without a plant.
+
+[[scenario]]
+name = "a small answer"
+own = true
+as = "home"
+step = [{ get = "/api/get-progress", expect = 200 }]
+
+[[scenario]]
+name = "a list"
+own = true
+as = "teacher"
+step = [{ get = "/api/teacher/pd-reflections", expect = 200 }]
+
+[[scenario]]
+name = "a large answer"
+own = true
+as = "teacher"
+step = [{ get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "gzip"]] }]
+
+[[scenario]]
+name = "a password reset"
+step = [{ post = "/api/forgot-password", json = { email = "student@test.com" }, expect = 200 }]
+
+[[scenario]]
+name = "a signup"
+step = [
+  { post = "/api/signup/teacher", json = { name = "Nora Nueva", email = "nora@parity.example", password = "Password1" }, expect = 201 },
+]

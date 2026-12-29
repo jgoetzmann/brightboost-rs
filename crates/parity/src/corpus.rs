@@ -1,0 +1,410 @@
+//! The corpus: requests as data. `README.md` documents the format.
+use std::{collections::BTreeMap, path::Path};
+
+use serde::Deserialize;
+
+use crate::{Result, auth, ledger::Ledger};
+
+/// Users, tokens and ids by name, shared by every file.
+pub const NAMES_FILE: &str = "_names.toml";
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Names {
+    pub users: BTreeMap<String, User>,
+    pub vars: BTreeMap<String, Lookup>,
+}
+
+/// A literal, or a query against the template that returns one text.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum Lookup {
+    Literal(String),
+    Query { sql: String },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct User {
+    pub id: Lookup,
+    pub role: String,
+    /// The `auth` claim; without it the token is one from before the claim existed.
+    pub auth: Option<String>,
+    #[serde(default)]
+    pub sv: i64,
+    /// The token is one from before sessions had versions: no `sv` claim.
+    #[serde(default)]
+    pub no_sv: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct File {
+    scenario: Vec<RawScenario>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawScenario {
+    name: String,
+    #[serde(default)]
+    own: bool,
+    #[serde(default)]
+    env: BTreeMap<String, String>,
+    #[serde(default)]
+    unset: Vec<String>,
+    #[serde(rename = "as")]
+    user: Option<String>,
+    step: Vec<RawStep>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+enum OneOrMany {
+    One(String),
+    Many(Vec<String>),
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawStep {
+    get: Option<OneOrMany>,
+    post: Option<OneOrMany>,
+    put: Option<OneOrMany>,
+    patch: Option<OneOrMany>,
+    delete: Option<OneOrMany>,
+    head: Option<OneOrMany>,
+    options: Option<OneOrMany>,
+    #[serde(rename = "as")]
+    user: Option<toml::Value>,
+    expect: Option<u16>,
+    json: Option<toml::Value>,
+    body: Option<String>,
+    /// `["text", n]`: the text n times, for bodies too long to write out.
+    body_of: Option<(String, usize)>,
+    body_base64: Option<String>,
+    content_type: Option<String>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    #[serde(default)]
+    without: Vec<String>,
+    #[serde(default)]
+    save: BTreeMap<String, String>,
+    #[serde(default)]
+    save_mail: BTreeMap<String, String>,
+    #[serde(default)]
+    save_header: BTreeMap<String, String>,
+    repeat: Option<usize>,
+    parallel: Option<usize>,
+    /// For requests sent at once: how many of each status, because which one wins is chance.
+    #[serde(default)]
+    statuses: BTreeMap<String, usize>,
+    #[serde(default)]
+    together: Vec<RawStep>,
+    sql: Option<String>,
+    db: Option<String>,
+    /// Holds an exclusive lock on this table while the request runs.
+    lock: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Scenario {
+    /// `file/name`, unique.
+    pub name: String,
+    /// Runs on a fresh clone and a fresh server. Otherwise it shares both with other read-only
+    /// scenarios, and the harness fails it if it changes a row.
+    pub own: bool,
+    pub env: BTreeMap<String, String>,
+    pub unset: Vec<String>,
+    pub actions: Vec<Action>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Action {
+    Request(Spec),
+    Together(Vec<Spec>, BTreeMap<u16, usize>),
+    Locked(String, Spec),
+    Sql(String),
+    Database(String),
+}
+
+impl Action {
+    /// The requests in it, as a report names them.
+    pub fn labels(&self) -> impl Iterator<Item = &str> {
+        let specs: &[Spec] = match self {
+            Self::Request(one) | Self::Locked(_, one) => std::slice::from_ref(one),
+            Self::Together(all, _) => all,
+            Self::Sql(_) | Self::Database(_) => &[],
+        };
+        specs.iter().map(|s| s.label.as_str())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Spec {
+    pub label: String,
+    pub method: String,
+    pub path: String,
+    pub user: String,
+    pub expect: Option<u16>,
+    pub headers: Vec<(String, String)>,
+    pub without: Vec<String>,
+    pub body: Option<Vec<u8>>,
+    pub save: BTreeMap<String, String>,
+    pub save_mail: BTreeMap<String, String>,
+    pub save_header: BTreeMap<String, String>,
+}
+
+pub const GUEST: &str = "guest";
+
+impl RawStep {
+    fn requests(&self) -> Vec<(&'static str, String)> {
+        [
+            ("GET", &self.get),
+            ("POST", &self.post),
+            ("PUT", &self.put),
+            ("PATCH", &self.patch),
+            ("DELETE", &self.delete),
+            ("HEAD", &self.head),
+            ("OPTIONS", &self.options),
+        ]
+        .into_iter()
+        .flat_map(|(method, paths)| {
+            let paths = match paths {
+                None => Vec::new(),
+                Some(OneOrMany::One(p)) => vec![p.clone()],
+                Some(OneOrMany::Many(all)) => all.clone(),
+            };
+            paths.into_iter().map(move |p| (method, p))
+        })
+        .collect()
+    }
+
+    fn body(&self) -> Result<Option<Vec<u8>>> {
+        use base64::{Engine as _, prelude::BASE64_STANDARD};
+        Ok(if let Some(v) = &self.json {
+            let mut text = String::new();
+            write_json(v, &mut text)?;
+            Some(text.into_bytes())
+        } else if let Some((unit, times)) = &self.body_of {
+            Some(unit.repeat(*times).into_bytes())
+        } else if let Some(b) = &self.body_base64 {
+            Some(BASE64_STANDARD.decode(b)?)
+        } else {
+            self.body.clone().map(String::into_bytes)
+        })
+    }
+
+    /// Every request this step stands for: paths times users.
+    fn specs(&self, default_user: &str) -> Result<Vec<Spec>> {
+        let users: Vec<(String, Option<u16>)> = match &self.user {
+            None => vec![(default_user.to_owned(), self.expect)],
+            Some(toml::Value::String(u)) => vec![(u.clone(), self.expect)],
+            Some(toml::Value::Table(t)) => t
+                .iter()
+                .map(|(u, status)| {
+                    let status = status
+                        .as_integer()
+                        .and_then(|n| u16::try_from(n).ok())
+                        .ok_or_else(|| format!("{u}: a status is expected"))?;
+                    Ok((u.clone(), Some(status)))
+                })
+                .collect::<Result<_>>()?,
+            Some(other) => return Err(format!("`as` cannot be {other}").into()),
+        };
+        let body = self.body()?;
+        let mut headers = self.headers.clone();
+        if body.is_some()
+            && !headers
+                .iter()
+                .any(|(n, _)| n.eq_ignore_ascii_case("content-type"))
+        {
+            let kind = self.content_type.as_deref().unwrap_or("application/json");
+            if kind != "none" {
+                headers.push(("Content-Type".into(), kind.into()));
+            }
+        }
+        let mut out = Vec::new();
+        for (method, path) in self.requests() {
+            for (user, expect) in &users {
+                out.push(Spec {
+                    label: format!("{method} {path} as {user}"),
+                    method: method.into(),
+                    path: path.clone(),
+                    user: user.clone(),
+                    expect: *expect,
+                    headers: headers.clone(),
+                    without: self.without.clone(),
+                    body: body.clone(),
+                    save: self.save.clone(),
+                    save_mail: self.save_mail.clone(),
+                    save_header: self.save_header.clone(),
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    fn actions(&self, default_user: &str) -> Result<Vec<Action>> {
+        if let Some(sql) = &self.sql {
+            return Ok(vec![Action::Sql(sql.clone())]);
+        }
+        if let Some(mode) = &self.db {
+            return Ok(vec![Action::Database(mode.clone())]);
+        }
+        let statuses: BTreeMap<u16, usize> = self
+            .statuses
+            .iter()
+            .map(|(k, n)| Ok((k.parse()?, *n)))
+            .collect::<Result<_>>()?;
+        if !self.together.is_empty() {
+            let mut all = Vec::new();
+            for step in &self.together {
+                let specs = step.specs(default_user)?;
+                all.extend(repeated(specs, step.repeat.unwrap_or(1)));
+            }
+            return Ok(vec![Action::Together(all, statuses)]);
+        }
+        let specs = self.specs(default_user)?;
+        if specs.is_empty() {
+            return Err(format!("a step does nothing: {self:?}").into());
+        }
+        if let Some(n) = self.parallel {
+            return Ok(vec![Action::Together(repeated(specs, n), statuses)]);
+        }
+        let all = repeated(specs, self.repeat.unwrap_or(1));
+        Ok(match &self.lock {
+            Some(table) => all
+                .into_iter()
+                .map(|s| Action::Locked(table.clone(), s))
+                .collect(),
+            None => all.into_iter().map(Action::Request).collect(),
+        })
+    }
+}
+
+fn repeated(specs: Vec<Spec>, times: usize) -> Vec<Spec> {
+    (0..times).flat_map(|_| specs.clone()).collect()
+}
+
+/// TOML to JSON text, in the order written.
+fn write_json(value: &toml::Value, out: &mut String) -> Result<()> {
+    match value {
+        toml::Value::Table(t) => {
+            out.push('{');
+            for (i, (k, v)) in t.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                out.push_str(&serde_json::to_string(k)?);
+                out.push(':');
+                write_json(v, out)?;
+            }
+            out.push('}');
+        }
+        toml::Value::Array(a) => {
+            out.push('[');
+            for (i, v) in a.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_json(v, out)?;
+            }
+            out.push(']');
+        }
+        // TOML has no null.
+        toml::Value::String(s) if s == "<null>" => out.push_str("null"),
+        toml::Value::String(s) => out.push_str(&serde_json::to_string(s)?),
+        toml::Value::Integer(n) => out.push_str(&n.to_string()),
+        toml::Value::Float(n) => out.push_str(&serde_json::to_string(n)?),
+        toml::Value::Boolean(b) => out.push_str(&b.to_string()),
+        toml::Value::Datetime(d) => return Err(format!("write {d} as a string").into()),
+    }
+    Ok(())
+}
+
+fn spec_reads(spec: &Spec, ledger: &Ledger) -> bool {
+    match spec.method.as_str() {
+        "GET" | "HEAD" => ledger
+            .find(&spec.method, &spec.path)
+            .is_none_or(|r| r.step == 2),
+        "OPTIONS" => true,
+        _ => false,
+    }
+}
+
+pub fn load_names(dir: &Path) -> Result<Names> {
+    let file = dir.join(NAMES_FILE);
+    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    Ok(toml::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?)
+}
+
+/// Every scenario: the written ones, then the generated refusals.
+pub fn load(dir: &Path, ledger: &Ledger) -> Result<Vec<Scenario>> {
+    let mut files: Vec<_> = std::fs::read_dir(dir)?
+        .collect::<std::io::Result<Vec<_>>>()?
+        .into_iter()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "toml") && !p.ends_with(NAMES_FILE))
+        .collect();
+    files.sort();
+    let mut out: Vec<Scenario> = Vec::new();
+    for file in files {
+        let stem = file.file_stem().unwrap_or_default().to_string_lossy();
+        let text = std::fs::read_to_string(&file)?;
+        let parsed: File = toml::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        for raw in parsed.scenario {
+            let name = format!("{stem}/{}", raw.name);
+            let user = raw.user.as_deref().unwrap_or(GUEST);
+            let mut actions = Vec::new();
+            for step in &raw.step {
+                actions.extend(step.actions(user).map_err(|e| format!("{name}: {e}"))?);
+            }
+            let reads = raw.env.is_empty()
+                && raw.unset.is_empty()
+                && actions
+                    .iter()
+                    .all(|a| matches!(a, Action::Request(s) if spec_reads(s, ledger)));
+            if out.iter().any(|s| s.name == name) {
+                return Err(format!("two scenarios are called {name}").into());
+            }
+            out.push(Scenario {
+                own: raw.own || !reads,
+                name,
+                env: raw.env,
+                unset: raw.unset,
+                actions,
+            });
+        }
+    }
+    out.extend(auth::refusals(ledger));
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_keeps_the_written_order_and_kinds() {
+        let v: toml::Value =
+            toml::from_str("v = { z = 1, a = 1.0, n = \"<null>\", l = [true, \"x\"] }").unwrap();
+        let mut s = String::new();
+        write_json(&v["v"], &mut s).unwrap();
+        assert_eq!(s, r#"{"z":1,"a":1.0,"n":null,"l":[true,"x"]}"#);
+    }
+
+    #[test]
+    fn a_step_is_paths_times_users() {
+        let step: RawStep =
+            toml::from_str("get = [\"/a\", \"/b\"]\nas = { x = 200, y = 403 }").unwrap();
+        let specs = step.specs(GUEST).unwrap();
+        assert_eq!(specs.len(), 4);
+        assert_eq!((specs[1].user.as_str(), specs[1].expect), ("y", Some(403)));
+    }
+
+    #[test]
+    fn unknown_keys_are_refused() {
+        assert!(toml::from_str::<RawStep>("gte = \"/a\"").is_err());
+    }
+}

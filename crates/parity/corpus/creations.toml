@@ -1,0 +1,34 @@
+[[scenario]]
+name = "gallery"
+step = [
+  { get = "/api/creations?courseId=px-full", as = { student = 200, home = 200, s01 = 200, s03 = 200, teacher = 200, admin = 200, other_teacher = 403, lonely = 403, class_code = 403, class_pin = 403 } },
+  { get = "/api/creations?courseId={{star_class}}", as = { class_code = 200, seed_teacher = 200, teacher = 403 } },
+  { get = "/api/creations?courseId=nope", as = { admin = 200, teacher = 403, student = 403 } },
+  { get = ["/api/creations", "/api/creations?courseId=", "/api/creations?courseId[a]=1"], as = "student", expect = 400 },
+  { get = "/api/creations?courseId=nope&courseId=px-full&x=1", as = "student", expect = 200 },
+]
+
+[[scenario]]
+name = "one creation"
+step = [
+  { get = ["/api/creations/px-c-track", "/api/creations/px-c-duet", "/api/creations/px-c-gear", "/api/creations/px-c-array", "/api/creations/px-c-text", "/api/creations/px-c-mystery"], as = { student = 200, s01 = 200, teacher = 200, admin = 200 } },
+  { get = "/api/creations/px-c-coach", as = { student = 200, s01 = 403, teacher = 403, admin = 403 } },
+  { get = "/api/creations/px-c-hidden", as = { student = 403, teacher = 403 } },
+  { get = ["/api/creations/px-c-dash", "/api/creations/nope"], as = { student = 404, admin = 404 } },
+  { get = "/api/creations/px-c-track", as = { lonely = 403, other_teacher = 403, class_code = 403, class_pin = 403 } },
+  { get = "/api/creations/seed-race-track-star-sprint", as = { class_code = 200, seed_teacher = 200, student = 200 } },
+]
+
+[[scenario]]
+name = "an author without a name"
+step = [
+  { sql = '''UPDATE "User" SET name = CASE id WHEN 'px-s01' THEN '' ELSE '  Two  Words ' END WHERE id IN ('px-s01', 'px-s02')''' },
+  { get = "/api/creations?courseId=px-full", as = "teacher", expect = 200 },
+]
+
+[[scenario]]
+name = "without the table"
+step = [
+  { sql = 'ALTER TABLE "Creation" RENAME TO "Creation_off"' },
+  { get = ["/api/creations?courseId=px-full", "/api/creations/px-c-track", "/api/great-work/machines?courseId=px-full"], as = "student", expect = 500 },
+]

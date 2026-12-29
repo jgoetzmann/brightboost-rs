@@ -1,2 +1,136 @@
-//! See README.md for this crate's contract.
-fn main() {}
+//! `cargo bright`: the commands a contributor runs. `README.md` is the contract.
+use std::{path::PathBuf, process::ExitCode};
+
+use brightboost_parity::{
+    Result,
+    ledger::{LEDGER_FILE, Ledger, live_router},
+};
+
+mod args;
+mod check;
+mod local;
+mod parity;
+mod postgres;
+
+use args::Args;
+
+const USAGE: &str = "\
+cargo bright check              run the checks your changes can fail   --since REF   --list
+cargo bright local              start the servers on a seeded database, with generated keys
+    --port N   --reset   --fixtures
+cargo bright parity [text]      replay the corpus on two servers; only scenarios whose name has the text
+    --left node|URL   --right node|rust|URL   --rust-bin FILE   --jobs N   --list   --all
+    --shuffle   --write-statements
+cargo bright planted            prove that the harness reports each planted difference
+cargo bright coverage           which branches of the read endpoints the corpus never takes
+cargo bright ledger [--write]   compare port/routes.toml with the live router, or write it
+cargo bright sync               name the routes whose Node source changed since they were recorded
+
+Everything that needs a database takes --pg URL, or starts a Postgres of its own.
+";
+
+fn root() -> Result<PathBuf> {
+    let mut dir = std::env::current_dir()?;
+    while !dir.join("port").is_dir() || !dir.join("backend").is_dir() {
+        if !dir.pop() {
+            return Err("run this inside the repository".into());
+        }
+    }
+    Ok(dir)
+}
+
+/// Where `backend/dist` is. It is this repository, unless a pristine build lives elsewhere.
+fn node_root(args: &Args) -> Result<PathBuf> {
+    match args.or_env("node-root", "BB_NODE_ROOT", "").as_str() {
+        "" => root(),
+        other => Ok(std::fs::canonicalize(other).map_err(|e| format!("{other}: {e}"))?),
+    }
+}
+
+/// Prints each problem and says whether there were none.
+fn verdict(problems: &[String], good: &str) -> bool {
+    for p in problems {
+        println!("{p}");
+    }
+    if problems.is_empty() {
+        println!("{good}");
+    }
+    problems.is_empty()
+}
+
+fn ledger(args: &Args) -> Result<bool> {
+    let root = root()?;
+    let live = live_router(&root, &node_root(args)?)?;
+    if args.has("write") {
+        let old = Ledger::load(&root).ok();
+        let new = Ledger::from_live(&live, old.as_ref(), &root)?;
+        std::fs::write(root.join(LEDGER_FILE), new.render())?;
+        println!("{LEDGER_FILE}: {} routes", new.routes.len());
+        return Ok(true);
+    }
+    let ledger = Ledger::load(&root)?;
+    Ok(verdict(
+        &ledger.check_against(&live),
+        &format!(
+            "the ledger matches the live router: {} routes",
+            live.routes.len()
+        ),
+    ))
+}
+
+/// Fails when a source file is not the one a route was recorded from.
+fn sync() -> Result<bool> {
+    let root = root()?;
+    let ledger = Ledger::load(&root)?;
+    let mut problems = Vec::new();
+    for (file, routes) in ledger.stale(&root) {
+        problems.push(format!(
+            "{file} changed since upstream {}. It serves:",
+            ledger.upstream
+        ));
+        problems.extend(routes.iter().map(|r| format!("  {r}")));
+    }
+    if !problems.is_empty() {
+        problems.push(
+            "Port the change (or see that it changes nothing), then run `cargo bright ledger --write`".into(),
+        );
+    }
+    let files = ledger.blobs.len();
+    Ok(verdict(
+        &problems,
+        &format!("{files} source files are the recorded ones"),
+    ))
+}
+
+fn run() -> Result<bool> {
+    let mut raw = std::env::args().skip(1);
+    let command = raw.next().unwrap_or_default();
+    match command.as_str() {
+        "ledger" => ledger(&Args::parse(raw, &["write", "node-root"])?),
+        "sync" => {
+            Args::parse(raw, &[])?;
+            sync()
+        }
+        "check" => check::check(&Args::parse(raw, check::OPTIONS)?),
+        "local" => local::local(&Args::parse(raw, local::OPTIONS)?),
+        "parity" => parity::parity(&Args::parse(raw, parity::OPTIONS)?),
+        "planted" => parity::planted(&Args::parse(raw, parity::OPTIONS)?),
+        "coverage" => parity::coverage(&Args::parse(raw, parity::OPTIONS)?),
+        "" | "help" | "--help" => {
+            print!("{USAGE}");
+            Ok(true)
+        }
+        other => Err(format!("unknown command {other}\n{USAGE}").into()),
+    }
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}

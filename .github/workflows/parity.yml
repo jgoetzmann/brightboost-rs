@@ -1,0 +1,106 @@
+name: Parity
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push makes the running checks of a pull request worthless. Runs on main
+# are kept: each one is the record of a merge.
+concurrency:
+  group: parity-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  BB_PG_URL: postgresql://postgres:postgres@localhost:5432
+
+jobs:
+  # `corpus` proves that two servers agree and that the harness would say so if
+  # they did not; `coverage` that the corpus takes every branch it can.
+  parity:
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [corpus, coverage]
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install dependencies
+        uses: ./.github/actions/node-deps
+
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: parity-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ hashFiles('crates/**/*.rs', 'crates/**/Cargo.toml') }}
+          restore-keys: parity-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+
+      - name: Build the Node backend
+        run: cd backend && npm run build:railway
+
+      # Every pair of servers opens its own pools, more than the default allows,
+      # and nothing in this database has to survive the job.
+      - name: Give Postgres more connections
+        env:
+          SERVICE: ${{ job.services.postgres.id }}
+        run: |
+          for setting in "max_connections = 400" "fsync = off" "synchronous_commit = off" "full_page_writes = off"; do
+            docker exec "$SERVICE" psql -U postgres -c "ALTER SYSTEM SET $setting"
+          done
+          docker restart "$SERVICE"
+          timeout 60 sh -c 'until docker exec "$SERVICE" pg_isready -U postgres -h localhost; do sleep 1; done'
+
+      - name: Build the harness
+        run: cargo build --package brightboost-tools
+
+      - name: The sources are the ones the ledger recorded
+        if: matrix.run == 'corpus'
+        run: cargo bright sync
+
+      - name: Harness and repository rules, with the tests that need the build
+        if: matrix.run == 'corpus'
+        run: cargo test --package brightboost-parity --package brightboost-scans --package brightboost-tools -- --include-ignored
+
+      - name: Node against Node
+        if: matrix.run == 'corpus'
+        run: cargo bright parity
+
+      - name: Every planted difference is reported
+        if: matrix.run == 'corpus'
+        run: cargo bright planted
+
+      - name: Branches of the read endpoints
+        if: matrix.run == 'coverage'
+        run: cargo bright coverage
+
+      - name: Keep the server logs of a failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: parity-logs-${{ matrix.run }}
+          path: target/parity/*.log
+          if-no-files-found: ignore

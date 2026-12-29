@@ -1,0 +1,15 @@
+[[scenario]]
+name = "assignments"
+step = [
+  { get = ["/api/teacher/courses/px-full/assignments", "/api/teacher/courses/px-empty/assignments", "/api/teacher/courses/px-small/assignments"], as = "teacher", expect = 200 },
+  { get = "/api/teacher/courses/px-full/assignments", as = { other_teacher = 404, admin = 404 } },
+  { get = "/api/student/assignments", as = { student = 200, s01 = 200, home = 200, class_pin = 200, lonely = 200, class_code = 200, admin = 200 } },
+]
+
+[[scenario]]
+name = "without the table"
+step = [
+  { sql = 'ALTER TABLE "Assignment" RENAME TO "Assignment_off"' },
+  { get = "/api/teacher/courses/px-full/assignments", as = "teacher", expect = 500 },
+  { get = "/api/student/assignments", as = "student", expect = 500 },
+]

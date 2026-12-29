@@ -1,0 +1,12 @@
+[[scenario]]
+name = "metrics"
+step = [{ get = "/api/admin/metrics", as = { admin = 200, teacher = 403, student = 403 } }]
+
+[[scenario]]
+name = "metrics of an empty school"
+step = [
+  { sql = '''TRUNCATE "Course", "Progress" CASCADE''' },
+  { get = "/api/admin/metrics", as = "admin", expect = 200 },
+  { sql = 'ALTER TABLE "Progress" RENAME TO "Progress_off"' },
+  { get = "/api/admin/metrics", as = "admin", expect = 500 },
+]

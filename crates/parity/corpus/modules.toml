@@ -1,0 +1,89 @@
+# Modules are kept in memory for five minutes, so the answer can depend on what was asked before.
+# Every scenario here starts with an empty cache.
+
+[[scenario]]
+name = "list"
+own = true
+step = [
+  { get = "/api/modules", as = { student = 200, teacher = 200, admin = 200, class_code = 200, class_pin = 200, learner = 200 } },
+  { get = ["/api/modules?level=K-2", "/api/modules?level=G3-5", "/api/modules?level=nope", "/api/modules?level=", "/api/modules?level=nope&level=G3-5"], as = "student", expect = 200 },
+  { get = ["/api/modules?level=a%20b", "/api/modules?level=ABCDEFGHIJKLMNOPQRSTU", "/api/modules?level[x]=1", "/api/modules?level=%C3%A9"], as = "student", expect = 400 },
+]
+
+[[scenario]]
+name = "list is kept"
+step = [
+  { get = "/api/modules?level=G3-5", as = "student", expect = 200 },
+  { sql = 'UPDATE "Module" SET published = false' },
+  { get = "/api/modules", as = "student", expect = 200 },
+]
+
+[[scenario]]
+name = "list without the table"
+step = [
+  { sql = 'ALTER TABLE "Module" RENAME TO "Module_off"' },
+  { get = ["/api/modules", "/api/module/px-odd", "/api/module/px-odd?structure=true"], as = "student", expect = 500 },
+  { get = "/api/progress/student-123", as = "student", expect = 500 },
+]
+
+[[scenario]]
+name = "one module"
+own = true
+step = [
+  { get = ["/api/module/px-odd", "/api/module/px-bare", "/api/module/k2-stem-maze-maps"], as = { student = 200, teacher = 200, class_pin = 200 } },
+  { get = "/api/module/px-draft", as = { student = 404, class_code = 404, teacher = 200, admin = 200 } },
+  { get = ["/api/module/px-gone"], as = { student = 404, teacher = 404 } },
+  { get = ["/api/module/PX-ODD", "/api/module/px_odd", "/api/module/a%20b", "/api/module/{{long200}}"], as = "student", expect = 400 },
+]
+
+[[scenario]]
+name = "one module's structure"
+own = true
+step = [
+  { get = ["/api/module/px-odd?structure=true", "/api/module/px-bare?structure=true", "/api/module/stem-1-intro?structure=true"], as = { student = 200, teacher = 200 } },
+  { get = "/api/module/px-draft?structure=true", as = { student = 404, teacher = 200 } },
+  { get = "/api/module/px-gone?structure=true", as = "student", expect = 404 },
+  { get = ["/api/module/px-odd?structure=1", "/api/module/px-odd?structure=true&structure=false"], as = "student", expect = 200 },
+]
+
+[[scenario]]
+name = "the structure after the whole module has other fields"
+own = true
+as = "student"
+step = [
+  { get = ["/api/module/px-odd", "/api/module/px-odd?structure=true", "/api/module/px-odd?structure=true"], expect = 200 },
+  { get = "/api/progress/student-123?module=px-odd", expect = 200 },
+]
+
+[[scenario]]
+name = "the structure before the whole module"
+own = true
+as = "student"
+step = [
+  { get = ["/api/module/px-odd?structure=true", "/api/module/px-odd", "/api/module/px-odd?structure=true"], expect = 200 },
+  { get = "/api/progress/student-123?module=px-odd", expect = 200 },
+]
+
+[[scenario]]
+name = "more modules than the cache holds"
+step = [
+  { sql = '''INSERT INTO "Module" (id, slug, title, description, level, published) SELECT 'px-n' || n, 'px-n' || n, 'N', '', 'K-2', true FROM generate_series(1, 51) n''' },
+  { get = [
+    "/api/module/px-n1", "/api/module/px-n2", "/api/module/px-n3", "/api/module/px-n4", "/api/module/px-n5", "/api/module/px-n6", "/api/module/px-n7", "/api/module/px-n8", "/api/module/px-n9", "/api/module/px-n10",
+    "/api/module/px-n11", "/api/module/px-n12", "/api/module/px-n13", "/api/module/px-n14", "/api/module/px-n15", "/api/module/px-n16", "/api/module/px-n17", "/api/module/px-n18", "/api/module/px-n19", "/api/module/px-n20",
+    "/api/module/px-n21", "/api/module/px-n22", "/api/module/px-n23", "/api/module/px-n24", "/api/module/px-n25", "/api/module/px-n26", "/api/module/px-n27", "/api/module/px-n28", "/api/module/px-n29", "/api/module/px-n30",
+    "/api/module/px-n31", "/api/module/px-n32", "/api/module/px-n33", "/api/module/px-n34", "/api/module/px-n35", "/api/module/px-n36", "/api/module/px-n37", "/api/module/px-n38", "/api/module/px-n39", "/api/module/px-n40",
+    "/api/module/px-n41", "/api/module/px-n42", "/api/module/px-n43", "/api/module/px-n44", "/api/module/px-n45", "/api/module/px-n46", "/api/module/px-n47", "/api/module/px-n48", "/api/module/px-n49", "/api/module/px-n50",
+  ], as = "student", expect = 200 },
+  { get = [
+    "/api/module/px-odd?structure=true", "/api/module/px-n1?structure=true", "/api/module/px-n2?structure=true", "/api/module/px-n3?structure=true", "/api/module/px-n4?structure=true", "/api/module/px-n5?structure=true", "/api/module/px-n6?structure=true", "/api/module/px-n7?structure=true", "/api/module/px-n8?structure=true", "/api/module/px-n9?structure=true",
+    "/api/module/px-n10?structure=true", "/api/module/px-n11?structure=true", "/api/module/px-n12?structure=true", "/api/module/px-n13?structure=true", "/api/module/px-n14?structure=true", "/api/module/px-n15?structure=true", "/api/module/px-n16?structure=true", "/api/module/px-n17?structure=true", "/api/module/px-n18?structure=true", "/api/module/px-n19?structure=true",
+    "/api/module/px-n20?structure=true", "/api/module/px-n21?structure=true", "/api/module/px-n22?structure=true", "/api/module/px-n23?structure=true", "/api/module/px-n24?structure=true", "/api/module/px-n25?structure=true", "/api/module/px-n26?structure=true", "/api/module/px-n27?structure=true", "/api/module/px-n28?structure=true", "/api/module/px-n29?structure=true",
+    "/api/module/px-n30?structure=true", "/api/module/px-n31?structure=true", "/api/module/px-n32?structure=true", "/api/module/px-n33?structure=true", "/api/module/px-n34?structure=true", "/api/module/px-n35?structure=true", "/api/module/px-n36?structure=true", "/api/module/px-n37?structure=true", "/api/module/px-n38?structure=true", "/api/module/px-n39?structure=true",
+    "/api/module/px-n40?structure=true", "/api/module/px-n41?structure=true", "/api/module/px-n42?structure=true", "/api/module/px-n43?structure=true", "/api/module/px-n44?structure=true", "/api/module/px-n45?structure=true", "/api/module/px-n46?structure=true", "/api/module/px-n47?structure=true", "/api/module/px-n48?structure=true", "/api/module/px-n49?structure=true",
+  ], as = "student", expect = 200 },
+  # Full: the next new one empties each cache, so what was changed since is seen.
+  { sql = '''UPDATE "Module" SET title = 'Changed' ''' },
+  { get = ["/api/module/px-n1", "/api/module/px-n51", "/api/module/px-n1"], as = "student", expect = 200 },
+  { get = ["/api/module/px-n1?structure=true", "/api/module/px-bare?structure=true", "/api/module/px-n9?structure=true"], as = "student", expect = 200 },
+]

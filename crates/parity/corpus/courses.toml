@@ -1,0 +1,43 @@
+[[scenario]]
+name = "a teacher's classes"
+step = [
+  { get = "/api/teacher/courses", as = { teacher = 200, other_teacher = 200, idle_teacher = 200, seed_teacher = 200, admin = 200 } },
+  { get = ["/api/teacher/courses/px-full", "/api/teacher/courses/px-small", "/api/teacher/courses/px-empty"], as = "teacher", expect = 200 },
+  { get = "/api/teacher/courses/{{star_class}}", as = { seed_teacher = 200, teacher = 404 } },
+  { get = ["/api/teacher/courses/px-full", "/api/teacher/courses/px-gone", "/api/teacher/courses/%F0%9F%A6%8A"], as = { other_teacher = 404, admin = 404 } },
+]
+
+[[scenario]]
+name = "who needs attention"
+step = [
+  { get = [
+    "/api/teacher/courses/px-full/attention", "/api/teacher/courses/px-small/attention", "/api/teacher/courses/px-empty/attention",
+    "/api/teacher/courses/px-full/attention?staleDays=1", "/api/teacher/courses/px-full/attention?staleDays=60", "/api/teacher/courses/px-full/attention?staleDays=7.9",
+    "/api/teacher/courses/px-full/attention?staleDays=0", "/api/teacher/courses/px-full/attention?staleDays=60.5", "/api/teacher/courses/px-full/attention?staleDays=-1",
+    "/api/teacher/courses/px-full/attention?staleDays=abc", "/api/teacher/courses/px-full/attention?staleDays=", "/api/teacher/courses/px-full/attention?staleDays=0x10",
+    "/api/teacher/courses/px-full/attention?staleDays=1e1", "/api/teacher/courses/px-full/attention?staleDays=%2012%20", "/api/teacher/courses/px-full/attention?staleDays=5&staleDays=20",
+    "/api/teacher/courses/px-full/attention?staleDays=Infinity", "/api/teacher/courses/px-full/attention?staleDays[]=9", "/api/teacher/courses/px-full/attention?staleDays[a]=9",
+  ], as = "teacher", expect = 200 },
+  { get = "/api/teacher/courses/px-full/attention", as = { other_teacher = 404, admin = 404 } },
+]
+
+[[scenario]]
+name = "a student's classes"
+step = [
+  { get = "/api/student/courses", as = { student = 200, home = 200, lonely = 200, class_code = 200, class_pin = 200, learner = 200, admin = 200, s01 = 200 } },
+]
+
+[[scenario]]
+name = "login cards"
+step = [
+  { get = ["/api/teacher/courses/px-full/login-cards", "/api/teacher/courses/px-small/login-cards", "/api/teacher/courses/px-empty/login-cards"], as = "teacher", expect = 200 },
+  { get = "/api/teacher/courses/px-full/login-cards", as = { other_teacher = 404, admin = 404 } },
+]
+
+[[scenario]]
+name = "without the tables"
+step = [
+  { sql = 'ALTER TABLE "Enrollment" RENAME TO "Enrollment_off"' },
+  { get = ["/api/teacher/courses", "/api/teacher/courses/px-full", "/api/teacher/courses/px-full/attention", "/api/teacher/courses/px-full/login-cards"], as = "teacher", expect = 500 },
+  { get = "/api/student/courses", as = "student", expect = 500 },
+]

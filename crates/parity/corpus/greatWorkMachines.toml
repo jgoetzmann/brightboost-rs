@@ -1,0 +1,19 @@
+[[scenario]]
+name = "shelf"
+step = [
+  { get = "/api/great-work/machines?courseId=px-full", as = { home = 200, student = 200, lonely = 403, class_code = 403, class_pin = 403, admin = 200 } },
+  { get = "/api/great-work/machines?courseId=px-small", as = { home = 500, class_pin = 200 } },
+  { get = ["/api/great-work/machines", "/api/great-work/machines?courseId=", "/api/great-work/machines?courseId=px-full&x=1", "/api/great-work/machines?courseId={{long200}}", "/api/great-work/machines?courseId[a]=1"], as = "home", expect = 400 },
+  { get = "/api/great-work/machines/", as = "home", expect = 400 },
+  { get = "/api/great-work/machines/?courseId=a&courseId=px-full", as = "home", expect = 200 },
+]
+
+[[scenario]]
+name = "one machine"
+step = [
+  { get = ["/api/great-work/machines/11111111-1111-4111-8111-111111111111?courseId=px-full", "/api/great-work/machines/22222222-2222-4222-8222-222222222222?courseId=px-full"], as = { home = 200, student = 404, lonely = 404 } },
+  { get = "/api/great-work/machines/33333333-3333-4333-8333-333333333333?courseId=px-small", as = "home", expect = 500 },
+  { get = ["/api/great-work/machines/11111111-1111-4111-8111-111111111111?courseId=px-small", "/api/great-work/machines/11111111-1111-4111-8111-111111111112?courseId=px-full"], as = "home", expect = 404 },
+  { get = ["/api/great-work/machines/11111111-1111-4111-8111-111111111111", "/api/great-work/machines/nope?courseId=px-full", "/api/great-work/machines/11111111-1111-4111-8111-111111111111?courseId=px-full&x=1", "/api/great-work/machines/11111111-1111-4111-8111-11111111111G?courseId=px-full"], as = "home", expect = 400 },
+  { get = "/api/great-work/machines/11111111-1111-4111-8111-11111111111A?courseId=px-full", as = "home", expect = 404 },
+]

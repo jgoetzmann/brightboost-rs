@@ -1,0 +1,52 @@
+# NODE_ENV=development: the sign-in shim and the headers that differ from production.
+
+[[scenario]]
+name = "the mock token"
+env = { NODE_ENV = "development" }
+step = [
+  { get = "/api/profile", headers = [["Authorization", "Bearer mock-token-for-mvp"]], expect = 200 },
+  { get = "/api/teacher/courses", headers = [["Authorization", "Bearer mock-token-for-mvp"]], expect = 403 },
+  { get = "/api/profile", headers = [["Authorization", "bearer mock-token-for-mvp"]], expect = 403 },
+  { get = "/api/profile", headers = [["x-role", "admin"], ["x-user-id", "px-admin"]], expect = 401 },
+  { get = "/api/profile", as = { student = 200, guest = 401, "bad:garbage" = 403 } },
+  { get = ["/", "/health"], expect = 200 },
+]
+
+[[scenario]]
+name = "the role header"
+env = { NODE_ENV = "development", ALLOW_DEV_ROLE_HEADER = "1" }
+step = [
+  { get = "/api/teacher/courses", headers = [["x-role", "teacher"], ["x-user-id", "px-owner"]], expect = 200 },
+  { get = "/api/experiments", headers = [["x-role", "admin"], ["x-user-id", "px-admin"]], expect = 200 },
+  # Staff is read again from the database; other roles are believed.
+  { get = "/api/experiments", headers = [["x-role", "admin"], ["x-user-id", "student-123"]], expect = 403 },
+  { get = "/api/admin/metrics", headers = [["x-role", "admin"], ["x-user-id", "student-123"]], expect = 200 },
+  { get = "/api/profile", headers = [["x-role", "student"], ["x-user-id", "nobody"]], expect = 404 },
+  { get = "/api/get-progress", headers = [["x-role", "student"], ["x-user-id", "nobody"]], expect = 200 },
+  { get = "/api/profile", headers = [["x-role", "teacher"]], expect = 401 },
+  { get = "/api/profile", headers = [["x-user-id", "px-owner"]], expect = 401 },
+  { get = "/api/profile", as = "student", headers = [["x-role", "teacher"], ["x-user-id", "px-owner"]], expect = 200 },
+]
+
+[[scenario]]
+name = "the role header in production"
+env = { ALLOW_DEV_ROLE_HEADER = "1" }
+step = [{ get = "/api/profile", headers = [["x-role", "admin"], ["x-user-id", "px-admin"]], expect = 401 }]
+
+[[scenario]]
+name = "the staff check without its table"
+env = { NODE_ENV = "development", ALLOW_DEV_ROLE_HEADER = "1" }
+step = [
+  { get = "/api/experiments", headers = [["x-role", "admin"], ["x-user-id", "nobody"]], expect = 403 },
+  { sql = 'ALTER TABLE "User" RENAME TO "User_off"' },
+  { get = "/api/experiments", headers = [["x-role", "admin"], ["x-user-id", "px-admin"]], expect = 500 },
+]
+
+[[scenario]]
+name = "no session secret"
+env = { NODE_ENV = "development" }
+unset = ["SESSION_SECRET"]
+step = [
+  # Signed with the secret of every other scenario, so refused by the built-in one.
+  { get = "/api/profile", as = "student", expect = 403 },
+]

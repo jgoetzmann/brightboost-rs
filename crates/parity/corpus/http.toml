@@ -1,0 +1,209 @@
+# What Express, helmet, cors, compression and the body parser do before a handler runs.
+
+[[scenario]]
+name = "paths"
+step = [
+  { get = ["/HEALTH", "/health/", "/Health/", "/API/Profile", "/api/profile/", "/api/PROFILE/?x=1", "/api/profile?", "/api//profile", "/api/users/student%2D123"], as = "student", expect = 200 },
+  { get = ["/api/%70rofile", "/api/teacher/../profile", "//api/profile", "/api/profile//", "/api/profile/x", "/api/profil%65%2F"], as = "student", expect = 404 },
+  { get = "/api/users/STUDENT-123", as = "student", expect = 403 },
+  { get = ["/api/users/student-123%00", "/api/users/%E0%A4%A", "/%", "/api/%ZZ"], as = "student", expect = 400 },
+  { get = ["/api/users/%E0%A4%A", "/%", "/api/%ZZ"], expect = 400 },
+]
+
+[[scenario]]
+name = "unknown routes"
+step = [
+  { get = ["/nope", "/api/nope", "/api", "/api/", "/nope?%3Cscript%3E", "/a%22b%3Cc%3E&'"], as = { guest = 404, student = 404 } },
+  { head = ["/nope", "/api/nope"], as = { guest = 404, student = 404 } },
+  { get = "/api/nope", as = "bad:garbage", expect = 403 },
+]
+
+[[scenario]]
+name = "methods"
+own = true
+step = [
+  { head = ["/health", "/api/ready", "/", "/context"], expect = 200 },
+  { head = ["/api/profile", "/api/modules", "/api/teacher/resources", "/api/teacher/courses/px-full"], as = { guest = 401 } },
+  { head = ["/api/profile", "/api/modules", "/api/users/student-123"], as = { student = 200 } },
+  { head = "/api/teacher/courses/px-full", as = { teacher = 200, student = 403 } },
+  { post = "/api/profile", as = "student", expect = 404 },
+  { delete = "/health", expect = 404 },
+  { put = "/", as = "student", expect = 404 },
+  { patch = ["/api/nope"], json = { a = 1 }, expect = 404 },
+]
+
+[[scenario]]
+name = "preflight"
+step = [
+  { options = ["/api/profile", "/health", "/nope"], expect = 204, headers = [["Access-Control-Request-Method", "PUT"], ["Access-Control-Request-Headers", "content-type,x-other"]] },
+  { options = "/api/%ZZ", expect = 400 },
+  { options = "/api/profile", expect = 204, without = ["Origin"] },
+  { options = "/api/profile", expect = 500, headers = [["Origin", "https://evil.example"], ["Access-Control-Request-Method", "PUT"]] },
+  { options = "/api/profile", as = { "bad:garbage" = 204 } },
+]
+
+[[scenario]]
+name = "origins"
+step = [
+  { get = "/health", expect = 200, headers = [["Origin", "https://www.brightboost.org"]] },
+  { get = "/health", expect = 200, headers = [["Origin", "http://localhost:3000"]] },
+  { get = "/health", expect = 200, headers = [["Origin", "https://one.example"]] },
+  { get = "/health", expect = 200, headers = [["Origin", "https://two.example"]] },
+  { get = ["/health", "/api/profile"], as = "student", expect = 200, without = ["Origin"] },
+  { get = ["/health", "/api/profile", "/nope"], as = "student", expect = 500, headers = [["Origin", "https://evil.example"]] },
+  { get = "/health", expect = 500, headers = [["Origin", "null"]] },
+  { get = "/health", expect = 500, headers = [["Origin", "HTTPS://brightboost.org"]] },
+  { get = "/health", expect = 500, headers = [["Origin", "https://brightboost.org/"]] },
+]
+
+[[scenario]]
+name = "origins from the older settings"
+env = { FRONTEND_ORIGINS = "", FRONTEND_ORIGIN = "https://three.example" }
+step = [
+  { get = "/health", expect = 200, headers = [["Origin", "https://three.example"]] },
+  { get = "/health", expect = 500, headers = [["Origin", "https://one.example"]] },
+]
+
+[[scenario]]
+name = "origins from the oldest setting"
+unset = ["FRONTEND_ORIGINS"]
+env = { ALLOWED_ORIGINS = "https://four.example,https://five.example" }
+step = [{ get = "/health", expect = 200, headers = [["Origin", "https://five.example"]] }]
+
+[[scenario]]
+name = "compression"
+as = "teacher"
+step = [
+  # A page of 21 KB, asked for in every way that matters.
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "gzip"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "deflate"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "br"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "gzip, br;q=0.5"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "gzip;q=0, deflate;q=0.1"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "zstd"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "*"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "identity"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "GZIP"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", ""]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, without = ["Accept-Encoding"] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "gzip"], ["Cache-Control", "no-transform"]] },
+  # Under the threshold, HTML and CSV.
+  { get = ["/api/teacher/courses", "/api/teacher/resources/px-r-1/print"], expect = 200, headers = [["Accept-Encoding", "gzip"]] },
+  { get = "/api/pathways/facilitator/cohorts/px-co-main/export", as = "facilitator", expect = 200, headers = [["Accept-Encoding", "gzip"]] },
+  { head = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "gzip"]] },
+]
+
+[[scenario]]
+name = "the compression threshold"
+step = [
+  # Bodies of 1023, 1024 and 1025 bytes: everything but the text takes 289.
+  { sql = '''UPDATE "PDReflection" SET "whatWorked" = repeat('a', 1023 - 289) WHERE id = 'px-rf-3' ''' },
+  { get = "/api/teacher/pd-reflections", as = "other_teacher", expect = 200 },
+  { sql = '''UPDATE "PDReflection" SET "whatWorked" = repeat('a', 1024 - 289) WHERE id = 'px-rf-3' ''' },
+  { get = "/api/teacher/pd-reflections", as = "other_teacher", expect = 200 },
+  { sql = '''UPDATE "PDReflection" SET "whatWorked" = repeat('a', 1025 - 289) WHERE id = 'px-rf-3' ''' },
+  { get = "/api/teacher/pd-reflections", as = "other_teacher", expect = 200 },
+]
+
+[[scenario]]
+name = "conditional requests"
+as = "student"
+step = [
+  { get = "/api/profile", expect = 200, save_header = { tag = "ETag" } },
+  { get = "/api/profile", expect = 304, headers = [["If-None-Match", "{{tag}}"]] },
+  { get = "/api/profile", expect = 304, headers = [["If-None-Match", "\"x\", {{tag}}"]] },
+  { get = "/api/profile", expect = 304, headers = [["If-None-Match", "*"]] },
+  { get = "/api/profile", expect = 200, headers = [["If-None-Match", "\"x\""]] },
+  { get = "/api/profile", expect = 200, headers = [["If-None-Match", "{{tag}}"], ["Cache-Control", "no-cache"]] },
+  { head = "/api/profile", expect = 304, headers = [["If-None-Match", "{{tag}}"]] },
+  { get = "/api/teacher/courses/px-full", as = "teacher", expect = 200, save_header = { big = "ETag" } },
+  { get = "/api/teacher/courses/px-full", as = "teacher", expect = 304, headers = [["If-None-Match", "{{big}}"]] },
+  { get = "/api/profile", expect = 200, headers = [["If-Modified-Since", "Tue, 01 Jan 2030 00:00:00 GMT"]] },
+  { get = "/api/profile", expect = 200, headers = [["Range", "bytes=0-9"]] },
+]
+
+[[scenario]]
+name = "query strings"
+as = "student"
+step = [
+  { get = ["/api/creations?courseId=nope&courseId=px-full", "/api/creations?courseId[]=nope&courseId[]=px-full", "/api/creations?courseId=px%2Dfull", "/api/creations?courseId=px-full&&&=&x", "/api/creations?courseId=px-full#frag"], expect = 200 },
+  { get = ["/api/creations?courseId=px+full", "/api/creations?courseId=%E0%A4%A"], expect = 403 },
+  { get = ["/api/creations?courseId=px-full&courseId=", "/api/creations?courseid=px-full", "/api/creations?courseId[0][a]=px-full", "/api/creations?__proto__[courseId]=px-full"], expect = 400 },
+]
+
+[[scenario]]
+name = "request bodies"
+step = [
+  { post = "/api/login", body = "{\"email\":", expect = 400 },
+  { post = "/api/login", body = "{\"email\": x}", expect = 400 },
+  { post = "/api/login", body = "", expect = 400 },
+  { post = "/api/login", body = "[]", expect = 400 },
+  { post = "/api/login", body = "\"text\"", expect = 400 },
+  { post = "/api/login", body = "null", expect = 400 },
+  { post = "/api/login", body = "  {}", expect = 400 },
+  { post = "/api/login", body = "{} x", expect = 400 },
+  { post = "/api/login", body = "{\"a\":\"\\ud800\"}", expect = 400 },
+  { post = "/api/login", json = { email = "student@test.com" }, content_type = "text/plain", expect = 400 },
+  { post = "/api/login", json = { email = "student@test.com" }, content_type = "none", expect = 400 },
+  { post = "/api/login", body = "email=student%40test.com", content_type = "application/x-www-form-urlencoded", expect = 400 },
+  { post = "/api/login", json = { email = "no" }, content_type = "application/json; charset=utf-8", expect = 400 },
+  { post = "/api/login", json = { email = "no" }, content_type = "application/json; charset=latin1", expect = 415 },
+  { post = "/api/login", json = { email = "no" }, content_type = "application/vnd.api+json", expect = 400 },
+  { post = "/api/login", expect = 400 },
+]
+
+[[scenario]]
+name = "request bodies too large or encoded"
+step = [
+  # The limit is 51200 bytes; the quotes make it 51200 and 51201.
+  { post = "/api/forgot-password", body_of = [" ", 51200], expect = 400 },
+  { post = "/api/forgot-password", body_of = [" ", 51201], expect = 413 },
+  { post = "/api/profile", body_of = ["x", 60000], as = "student", expect = 413 },
+  { post = "/api/profile", body_of = ["x", 60000], as = "student", content_type = "text/plain", expect = 404 },
+  { get = "/health", body_of = [" ", 60000], expect = 413 },
+  # gzip of {"email":"no"}
+  { post = "/api/forgot-password", body_base64 = "H4sIAAAAAAAC/6tWSs1NzMxRslLKy1eqBQAlFWiSDgAAAA==", headers = [["Content-Encoding", "gzip"]], expect = 400 },
+  { post = "/api/forgot-password", body = "{}", headers = [["Content-Encoding", "gzip"]], expect = 400 },
+  { post = "/api/forgot-password", body = "{}", headers = [["Content-Encoding", "zip"]], expect = 415 },
+]
+
+[[scenario]]
+name = "ways to send a token"
+step = [
+  { get = "/api/profile", expect = 200, headers = [["Authorization", "Bearer {{token:student}}"]] },
+  { get = "/api/profile", expect = 200, headers = [["Authorization", "bearer {{token:student}}"]] },
+  { get = "/api/profile", expect = 200, headers = [["Authorization", "Basic {{token:student}}"]] },
+  { get = "/api/profile", expect = 200, headers = [["Authorization", "Bearer {{token:student}} more"]] },
+  { get = "/api/profile", expect = 401, headers = [["Authorization", "{{token:student}}"]] },
+  { get = "/api/profile", expect = 401, headers = [["Authorization", "Bearer"]] },
+  { get = "/api/profile", expect = 401, headers = [["Authorization", "Bearer  {{token:student}}"]] },
+  { get = "/api/profile", expect = 401, headers = [["Authorization", ""]] },
+  { get = "/api/profile", expect = 401, headers = [["Cookie", "token={{token:student}}"]] },
+  { get = "/api/profile?token={{token:student}}", expect = 401 },
+  # The development shim is off.
+  { get = "/api/profile", expect = 403, headers = [["Authorization", "Bearer mock-token-for-mvp"]] },
+  { get = "/api/profile", expect = 401, headers = [["x-role", "admin"], ["x-user-id", "px-admin"]] },
+]
+
+[[scenario]]
+name = "origins by the older setting"
+unset = ["FRONTEND_ORIGINS"]
+env = { FRONTEND_ORIGIN = "https://older.example", ALLOWED_ORIGINS = "https://oldest.example" }
+step = [
+  { get = "/health", expect = 200, headers = [["Origin", "https://older.example"]] },
+  { get = "/health", expect = 500, headers = [["Origin", "https://oldest.example"]] },
+]
+
+[[scenario]]
+name = "origins by the oldest setting"
+unset = ["FRONTEND_ORIGINS"]
+env = { ALLOWED_ORIGINS = "https://oldest.example" }
+step = [{ get = "/health", expect = 200, headers = [["Origin", "https://oldest.example"]] }]
+
+[[scenario]]
+name = "no origins configured"
+unset = ["FRONTEND_ORIGINS"]
+step = [
+  { get = "/health", expect = 200, headers = [["Origin", "https://brightboost.org"]] },
+  { get = "/health", expect = 500, headers = [["Origin", "https://one.example"]] },
+]
