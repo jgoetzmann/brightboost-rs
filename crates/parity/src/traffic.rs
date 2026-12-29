@@ -243,7 +243,7 @@ impl Hour<'_, '_> {
             if self.world.settings.shuffle && self.out.waves.is_multiple_of(SHUFFLE_EVERY) {
                 let database = self.pair.right.database.as_deref();
                 let database = database.ok_or("the right server has no database of its own")?;
-                self.world.shuffle(database).await?;
+                self.world.shuffle(database, self.out.waves).await?;
             }
             // After every wave, so that a new row has its name before a list shows it.
             let at = format!("the rows after request {}", self.out.requests);
