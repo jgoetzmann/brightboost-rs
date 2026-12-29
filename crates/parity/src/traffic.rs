@@ -12,9 +12,10 @@ use tokio::try_join;
 
 use crate::{
     Result,
-    compare::{Difference, Facts, differing, facts, lines},
+    compare::{Difference, differing, facts, lines},
     corpus::Scenario,
     ledger::Ledger,
+    order::same_but_for_order,
     plant::{How, Plant},
     run::{self, Pair, Run},
     school::{School, Turn, endpoint, waves},
@@ -33,15 +34,9 @@ const REACH_MS: u64 = 60_000;
 /// With a pace, how long a request may be held back to go with others, in real time. It is less than
 /// anybody notices and long enough for requests to meet.
 const TICK_MS: u64 = 250;
-/// Lists that no query sorts, by endpoint and place in the answer. Postgres gives them as they lie on
-/// the disk, and where a row lies depends on which of several writers came first. The rows in them are
-/// compared, their order is not.
-const UNSORTED: &[(&str, &str)] = &[
-    ("GET /api/get-progress", "/progress"),
-    ("GET /api/pathways/student/milestones", ""),
-    ("GET /api/progress", ""),
-    ("GET /api/teacher/reports/impact", "/completionByModule"),
-];
+/// With `--shuffle`, how many waves pass before the rows of the right database are stored in another
+/// order again. Ten minutes have about 170 waves, and a shuffle takes a second.
+const SHUFFLE_EVERY: usize = 20;
 /// Two waves are this far apart, so that a time is in the window of one of them only.
 const APART: Duration = Duration::from_millis(3);
 /// A wave that straddled midnight could be yesterday on one server and today on the other.
@@ -128,6 +123,7 @@ type Told = BTreeMap<usize, BTreeMap<String, String>>;
 
 /// An hour while it runs.
 struct Hour<'a, 'r> {
+    world: &'a World,
     pair: &'a mut Pair,
     run: Run<'r>,
     ledger: &'a Ledger,
@@ -196,10 +192,19 @@ impl Hour<'_, '_> {
             let l_facts = facts(&left[i], &l[i], &mut self.pair.left.canon)?;
             let r_facts = facts(&right[i], &r[i], &mut self.pair.right.canon)?;
             for (what, l, r) in differing(&l_facts, &r_facts) {
-                if what == "body" && same_but_for_order(&route, &l_facts, &r_facts) {
-                    self.out.reordered += 1;
-                } else {
-                    self.run.differs(&at, (what, l, r));
+                let texts = (l_facts.get(&what), r_facts.get(&what));
+                let same = match texts {
+                    (Some(l), Some(r)) if what == "body" => same_but_for_order(&route, l, r),
+                    _ => Err(BTreeSet::new()),
+                };
+                match same {
+                    Ok(()) => self.out.reordered += 1,
+                    Err(places) if places.is_empty() => self.run.differs(&at, (what, l, r)),
+                    Err(places) => {
+                        let places: Vec<String> = places.into_iter().collect();
+                        let what = format!("the order of {:?}", places.join(" and "));
+                        self.run.differs(&at, (what, l, r));
+                    }
                 }
             }
             let needed = !turn.spec.save.is_empty() || !turn.spec.save_mail.is_empty();
@@ -235,6 +240,11 @@ impl Hour<'_, '_> {
             }
             self.wave(wave).await?;
             self.out.waves += 1;
+            if self.world.settings.shuffle && self.out.waves.is_multiple_of(SHUFFLE_EVERY) {
+                let database = self.pair.right.database.as_deref();
+                let database = database.ok_or("the right server has no database of its own")?;
+                self.world.shuffle(database).await?;
+            }
             // After every wave, so that a new row has its name before a list shows it.
             let at = format!("the rows after request {}", self.out.requests);
             self.rows(&at).await?;
@@ -252,21 +262,6 @@ impl Hour<'_, '_> {
         }
         Ok(())
     }
-}
-
-/// Whether two bodies are one when the lists of `UNSORTED` are sorted.
-fn same_but_for_order(route: &str, left: &Facts, right: &Facts) -> bool {
-    let sorted = |facts: &Facts| {
-        let mut body: serde_json::Value = serde_json::from_str(facts.get("body")?).ok()?;
-        for (_, place) in UNSORTED.iter().filter(|(r, _)| *r == route) {
-            body.pointer_mut(place)?
-                .as_array_mut()?
-                .sort_by_cached_key(ToString::to_string);
-        }
-        Some(body)
-    };
-    UNSORTED.iter().any(|(r, _)| *r == route)
-        && sorted(left).is_some_and(|l| Some(l) == sorted(right))
 }
 
 /// The resident memory of this process, where the system tells.
@@ -317,6 +312,7 @@ pub async fn traffic(
         )
         .await?;
         let mut one = Hour {
+            world,
             pair: &mut pair,
             run: Run::new(ledger, &whole),
             ledger,
@@ -337,28 +333,4 @@ pub async fn traffic(
     }
     out.elapsed = started.elapsed();
     Ok(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_named_list_may_be_in_another_order() {
-        let body = |text: &str| Facts::from([("body".to_owned(), text.to_owned())]);
-        let same = |route: &str, l: &str, r: &str| same_but_for_order(route, &body(l), &body(r));
-        let (one, two) = (
-            r#"{"user":[1,2],"progress":[{"id":1},{"id":2}]}"#,
-            r#"{"user":[1,2],"progress":[{"id":2},{"id":1}]}"#,
-        );
-        assert!(same("GET /api/get-progress", one, two));
-        assert!(
-            !same("GET /api/creations", one, two),
-            "a list with an order"
-        );
-        let other_list = one.replace("[1,2]", "[2,1]");
-        assert!(!same("GET /api/get-progress", one, &other_list));
-        let other_row = one.replace(r#"{"id":2}"#, r#"{"id":3}"#);
-        assert!(!same("GET /api/get-progress", one, &other_row));
-    }
 }
