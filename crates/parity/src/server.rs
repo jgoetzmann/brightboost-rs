@@ -22,8 +22,8 @@ const POLL: Duration = Duration::from_millis(5);
 const MAIL_LIMIT: Duration = Duration::from_secs(10);
 
 const GREETING_LIMIT: Duration = Duration::from_secs(3);
-/// How long all requests together may take to reach a lock that is held. It is below the five
-/// seconds after which Prisma gives the first one's transaction up.
+/// How long the others may take to reach a lock that is held once the first one waits there. It is
+/// below the five seconds after which Prisma gives the first one's transaction up.
 const QUEUE_LIMIT: Duration = Duration::from_secs(4);
 
 /// What a server left behind.
@@ -406,37 +406,52 @@ impl Side {
             .collect())
     }
 
-    /// Sends the requests one by one while a statement holds its locks, each as soon as the one
-    /// before waits in Postgres, then lets go. Returns whether each of them did wait.
+    /// Sends the requests while a statement holds its locks and lets go once all of them wait in
+    /// Postgres. In order, each is sent as soon as the one before waits; otherwise all at once.
+    /// Returns whether each of them did wait.
     pub async fn send_queued(
         &mut self,
         requests: &[Request],
         hold: &str,
         keep: bool,
+        in_order: bool,
     ) -> Result<(Vec<Exchange>, bool)> {
         let hold = self.world.fill(hold, &self.saved)?;
         let database = self.database.clone().ok_or("this server has no database")?;
         let tracker = self.tracker.as_mut().ok_or("this server has no database")?;
         let from_ms = now_ms();
         tracker.execute(&format!("BEGIN; {hold}")).await?;
-        let mut answers = Vec::new();
+        let mut answers: Vec<tokio::task::JoinHandle<_>> = Vec::new();
         let mut queued = true;
-        let started = tokio::time::Instant::now();
+        let mut first = None;
         for (i, request) in requests.iter().enumerate() {
             let (address, request) = (self.client.address().to_owned(), request.clone());
-            let answer = tokio::spawn(async move {
+            answers.push(tokio::spawn(async move {
                 let answer = Client::new(address).send(&request).await;
                 answer.map_err(|e| e.to_string())
-            });
-            while !answer.is_finished() && tracker.waiting(&database).await? <= i {
-                if started.elapsed() > QUEUE_LIMIT {
+            }));
+            if !in_order && answers.len() < requests.len() {
+                continue;
+            }
+            let watched = if in_order {
+                &answers[i..]
+            } else {
+                &answers[..]
+            };
+            let answered = || watched.iter().any(|answer| answer.is_finished());
+            while !answered() {
+                let waiting = tracker.waiting(&database).await?;
+                if waiting > i {
+                    break;
+                }
+                first = first.or((waiting > 0).then(tokio::time::Instant::now));
+                if first.is_some_and(|first| first.elapsed() > QUEUE_LIMIT) {
                     queued = false;
                     break;
                 }
                 tokio::time::sleep(POLL).await;
             }
-            queued &= !answer.is_finished();
-            answers.push(answer);
+            queued &= !answered();
         }
         let end = if keep { "COMMIT" } else { "ROLLBACK" };
         tracker.execute(end).await?;
@@ -467,6 +482,16 @@ impl Side {
         modes
             .iter()
             .try_for_each(|(who, how)| recorder.set(who, how))
+    }
+
+    /// Waits until a service outside has been called this often, and returns how often it was.
+    pub async fn reached(&self, service: &str, calls: usize) -> Result<usize> {
+        let recorder = self.recorder.as_ref().ok_or("no recorder to ask")?;
+        let started = tokio::time::Instant::now();
+        while recorder.calls(service)? < calls && started.elapsed() < MAIL_LIMIT {
+            tokio::time::sleep(POLL).await;
+        }
+        recorder.calls(service)
     }
 
     /// Forgets what changed since the last call.

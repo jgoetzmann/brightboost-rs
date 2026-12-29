@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.name, u.\"ageBand\", u.\"userType\", c.id AS \"cohort?\", c.name AS \"cohortName?\",\n                  c.band AS \"band?\", c.\"sitePartner\" AS \"sitePartner?\",\n                  COALESCE(c.\"trackIds\", '{}') AS \"trackIds!\", e.status AS \"status?\",\n                  e.source AS \"source?\", e.\"acceptedAt\" AS \"acceptedAt?: Date\",\n                  e.\"trackBoundaries\"::text AS \"snapshot?: Json\"\n           FROM \"User\" u\n           LEFT JOIN LATERAL (\n             SELECT * FROM \"PathwayEnrollment\"\n             WHERE \"userId\" = $1 AND status = 'active' OFFSET 0) e ON true\n           LEFT JOIN LATERAL (\n             SELECT * FROM \"PathwayCohort\" WHERE id = e.\"cohortId\" OFFSET 0) c ON true\n           WHERE u.id = $1",
+  "query": "SELECT u.name, u.\"ageBand\", u.\"userType\", c.id AS \"cohort?\", c.name AS \"cohortName?\",\n                  c.band AS \"band?\", c.\"sitePartner\" AS \"sitePartner?\",\n                  COALESCE(c.\"trackIds\", '{}') AS \"trackIds!\", e.status AS \"status?\",\n                  e.source AS \"source?\", e.\"acceptedAt\" AS \"acceptedAt?: Date\",\n                  e.\"trackBoundaries\"::text AS \"snapshot?: Json\"\n           FROM \"User\" u\n           LEFT JOIN LATERAL (\n             SELECT * FROM \"PathwayEnrollment\"\n             WHERE \"userId\" = $1 AND status = 'active' OFFSET 0) e ON true\n           LEFT JOIN LATERAL (\n             SELECT * FROM \"PathwayCohort\" WHERE id = e.\"cohortId\" OFFSET 0) c ON true\n           WHERE u.id = $1 AND ($4 OR (u.role = $2 AND u.\"sessionVersion\" = $3))",
   "describe": {
     "columns": [
       {
@@ -128,7 +128,10 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
       ]
     },
     "nullable": [
@@ -146,5 +149,5 @@
       null
     ]
   },
-  "hash": "6690e58877d92d8b93803feb462ec42975af147e89055dcd9f52b686cafc30ac"
+  "hash": "20a569fe1fe5e5ef0ce0e011360061e2bb55cf56c26306222c548eb137560c7b"
 }

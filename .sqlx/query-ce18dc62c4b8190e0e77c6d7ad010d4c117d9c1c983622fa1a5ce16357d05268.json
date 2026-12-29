@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, \"userId\", amount, source, \"sourceRefId\", metadata::text AS \"metadata: Json\",\n                  \"createdAt\" AS \"createdAt: Date\"\n           FROM \"PathwayXpEvent\" WHERE \"userId\" = $1\n           ORDER BY \"PathwayXpEvent\".\"createdAt\" DESC, id DESC LIMIT $2",
+  "query": "SELECT id, \"userId\", amount, source, \"sourceRefId\", metadata::text AS \"metadata: Json\",\n                  \"createdAt\" AS \"createdAt: Date\"\n           FROM \"PathwayXpEvent\"\n           WHERE \"userId\" = $1 AND EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND ($5 OR (role = $3 AND \"sessionVersion\" = $4)))\n           ORDER BY \"PathwayXpEvent\".\"createdAt\" DESC, id DESC LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -79,7 +79,10 @@
     "parameters": {
       "Left": [
         "Text",
-        "Int8"
+        "Int8",
+        "Text",
+        "Int4",
+        "Bool"
       ]
     },
     "nullable": [
@@ -92,5 +95,5 @@
       false
     ]
   },
-  "hash": "5f5d12c991994ee479b9e6235902c380d186c184d6a89c0e4a803384cbbded05"
+  "hash": "ce18dc62c4b8190e0e77c6d7ad010d4c117d9c1c983622fa1a5ce16357d05268"
 }

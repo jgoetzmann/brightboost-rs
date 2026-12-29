@@ -227,6 +227,19 @@ impl Run<'_> {
                         pair.right.outside(modes)?;
                     }
                 }
+                Action::Reached(calls) => {
+                    for (service, calls) in calls {
+                        for (side, name) in [(&pair.left, "left"), (&pair.right, "right")] {
+                            let had = side.reached(service, *calls).await?;
+                            if had != *calls {
+                                let what = format!(
+                                    "the {name} server called {service} {had} times, not {calls}"
+                                );
+                                self.broken(&format!("step {i}"), what);
+                            }
+                        }
+                    }
+                }
                 Action::Database(mode) => {
                     for side in [&pair.left, &pair.right] {
                         side.proxy
@@ -368,8 +381,8 @@ impl Run<'_> {
         let (l, r) = if let Some(hold) = &all.hold {
             let sent = async {
                 try_join!(
-                    pair.left.send_queued(&left, hold, all.keep),
-                    pair.right.send_queued(&right, hold, all.keep)
+                    pair.left.send_queued(&left, hold, all.keep, !all.chance),
+                    pair.right.send_queued(&right, hold, all.keep, !all.chance)
                 )
             };
             let ((l, queued), (r, _)) = in_time(at, sent).await?;

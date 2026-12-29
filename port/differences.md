@@ -3,6 +3,16 @@
 
 # Differences
 
+## Changed
+
+- **What an act in Pathways earns is stored whole or not at all.** Node writes the XP event, the total, the goals and the
+  badges one after another without a transaction. If one of them fails, or two requests of a learner overlap, it can keep
+  a part, lose an update, pay the same act twice or answer 500. Rust stores all of it in one statement, and plays the act
+  again if the learner has changed since they were read, so the total is always the sum of the events. Node can give each
+  of these answers too, when nothing overlaps.
+- **XP events and badges of one moment are listed latest id first.** Rust stores all events of an act at one moment; Node
+  stores them milliseconds apart, and leaves the order of a tie to Postgres.
+
 ## Different on Rust
 
 No client of ours can tell these apart. Everything else that differs is a bug, and the corpus reports it.
@@ -30,6 +40,10 @@ Each is what Node does today. The corpus holds the case unless the entry says ot
 
 - **One damaged machine hides the whole shelf.** `GET /api/great-work/machines` answers 500 for a class when a single
   stored machine does not parse.
+- **A section can be paid for again.** `PATCH /api/pathways/student/milestones/section` pays whenever a section becomes
+  complete, so also after it was set back. Completing any section of a completed module sets it to `in_progress`.
+- **A challenge solved twice at once answers one of the two with 500.** The first is paid, the second finds the solve
+  stored.
 
 ### Answers that depend on the process
 

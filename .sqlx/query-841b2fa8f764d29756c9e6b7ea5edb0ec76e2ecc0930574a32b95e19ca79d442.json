@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT c.id, c.name, c.band, c.\"sitePartner\", c.\"facilitatorId\",\n                  c.\"startDate\" AS \"startDate: Date\", c.\"endDate\" AS \"endDate: Date\",\n                  COALESCE(c.\"trackIds\", '{}') AS \"trackIds!\", c.\"joinCode\",\n                  CASE WHEN e.n IS NULL OR e.n = 1 THEN c.description END AS description,\n                  c.\"maxEnrollment\", c.status,\n                  CASE WHEN e.n IS NULL OR e.n = 1 THEN c.notes::text END AS \"notes: Json\",\n                  c.\"createdAt\" AS \"createdAt: Date\", c.\"updatedAt\" AS \"updatedAt: Date\",\n                  e.id AS \"enrollment?\", e.\"userId\" AS \"userId?\", e.\"enrolledAt\" AS \"enrolledAt?: Date\",\n                  e.status AS \"enrolled?\", e.source AS \"source?\", e.\"acceptedAt\" AS \"acceptedAt?: Date\",\n                  e.\"revokedAt\" AS \"revokedAt?: Date\", e.\"invitedById\" AS \"invitedById?\",\n                  e.\"trackBoundaries\"::text AS \"trackBoundaries?: Json\",\n                  u.name AS \"learner?\", u.email AS \"email?\", u.\"ageBand\" AS \"ageBand?\"\n           FROM \"PathwayCohort\" c\n           LEFT JOIN LATERAL (\n             SELECT *, row_number() OVER () AS n FROM \"PathwayEnrollment\"\n             WHERE \"cohortId\" = $1 AND status IN ('active', 'completed') OFFSET 0) e ON true\n           LEFT JOIN LATERAL (\n             SELECT name, email, \"ageBand\" FROM \"User\"\n             WHERE id = e.\"userId\" AND e.\"acceptedAt\" IS NOT NULL OFFSET 0) u ON true\n           WHERE c.id = $1 AND c.\"facilitatorId\" = $2",
+  "query": "WITH mine AS MATERIALIZED (\n             SELECT c.* FROM \"PathwayCohort\" c JOIN \"User\" me ON me.id = c.\"facilitatorId\"\n             WHERE c.id = $1 AND me.id = $2\n               AND ($5 OR (me.role = $3 AND me.\"sessionVersion\" = $4))\n           ), enrolled AS (\n             SELECT e.*, u.name, u.email, u.\"ageBand\"\n             FROM (SELECT *, row_number() OVER () AS n FROM \"PathwayEnrollment\"\n                   WHERE \"cohortId\" = $1 AND status IN ('active', 'completed')) e\n             LEFT JOIN \"User\" u ON u.id = e.\"userId\" AND e.\"acceptedAt\" IS NOT NULL\n           ), invited AS (\n             SELECT *, row_number() OVER () AS n\n             FROM (SELECT * FROM \"PathwayInvite\"\n                   WHERE \"cohortId\" = $1 AND status IN ('pending', 'declined')\n                   ORDER BY \"createdAt\" DESC) i\n           )\n           SELECT c.id AS \"id?\", c.name AS \"name?\", c.band AS \"band?\", c.\"sitePartner\",\n                  c.\"facilitatorId\" AS \"facilitatorId?\", c.\"startDate\" AS \"startDate: Date\",\n                  c.\"endDate\" AS \"endDate: Date\", c.\"trackIds\" AS \"trackIds?\",\n                  c.\"joinCode\" AS \"joinCode?\", c.description, c.\"maxEnrollment\",\n                  c.status AS \"status?\", c.notes::text AS \"notes: Json\",\n                  c.\"createdAt\" AS \"createdAt?: Date\", c.\"updatedAt\" AS \"updatedAt?: Date\",\n                  l.*\n           FROM mine\n           LEFT JOIN (\n             SELECT COALESCE(e.n, i.n) AS n,\n                    e.id AS \"enrollment?\", e.\"userId\" AS \"userId?\",\n                    e.\"enrolledAt\" AS \"enrolledAt?: Date\", e.status AS \"enrolled?\",\n                    e.source AS \"source?\", e.\"acceptedAt\" AS \"acceptedAt?: Date\",\n                    e.\"revokedAt\" AS \"revokedAt?: Date\", e.\"invitedById\" AS \"invitedById?\",\n                    e.\"trackBoundaries\"::text AS \"trackBoundaries?: Json\", e.name AS \"learner?\",\n                    e.email AS \"email?\", e.\"ageBand\" AS \"ageBand?\",\n                    i.id AS \"invite?\", i.email AS \"invitee?\", i.status AS \"invited?\",\n                    i.\"expiresAt\" AS \"expiresAt?: Date\", i.\"createdAt\" AS \"invitedAt?: Date\"\n             FROM enrolled e FULL JOIN invited i ON i.n = e.n) l ON true\n           LEFT JOIN mine c ON COALESCE(l.n, 1) = 1\n           ORDER BY l.n",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "name",
+        "name": "name?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "band",
+        "name": "band?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -49,7 +49,7 @@
       },
       {
         "ordinal": 4,
-        "name": "facilitatorId",
+        "name": "facilitatorId?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,13 +82,18 @@
       },
       {
         "ordinal": 7,
-        "name": "trackIds!",
+        "name": "trackIds?",
         "type_info": "TextArray",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "trackIds"
+          }
+        }
       },
       {
         "ordinal": 8,
-        "name": "joinCode",
+        "name": "joinCode?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -101,7 +106,12 @@
         "ordinal": 9,
         "name": "description",
         "type_info": "Text",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "description"
+          }
+        }
       },
       {
         "ordinal": 10,
@@ -116,7 +126,7 @@
       },
       {
         "ordinal": 11,
-        "name": "status",
+        "name": "status?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -133,7 +143,7 @@
       },
       {
         "ordinal": 13,
-        "name": "createdAt: Date",
+        "name": "createdAt?: Date",
         "type_info": "Timestamp",
         "origin": {
           "Table": {
@@ -144,7 +154,7 @@
       },
       {
         "ordinal": 14,
-        "name": "updatedAt: Date",
+        "name": "updatedAt?: Date",
         "type_info": "Timestamp",
         "origin": {
           "Table": {
@@ -155,6 +165,12 @@
       },
       {
         "ordinal": 15,
+        "name": "n",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
         "name": "enrollment?",
         "type_info": "Text",
         "origin": {
@@ -165,7 +181,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "userId?",
         "type_info": "Text",
         "origin": {
@@ -176,7 +192,7 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "enrolledAt?: Date",
         "type_info": "Timestamp",
         "origin": {
@@ -187,7 +203,7 @@
         }
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "enrolled?",
         "type_info": "Text",
         "origin": {
@@ -198,7 +214,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "source?",
         "type_info": "Text",
         "origin": {
@@ -209,7 +225,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "acceptedAt?: Date",
         "type_info": "Timestamp",
         "origin": {
@@ -220,7 +236,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "revokedAt?: Date",
         "type_info": "Timestamp",
         "origin": {
@@ -231,7 +247,7 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 23,
         "name": "invitedById?",
         "type_info": "Text",
         "origin": {
@@ -242,13 +258,13 @@
         }
       },
       {
-        "ordinal": 23,
+        "ordinal": 24,
         "name": "trackBoundaries?: Json",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 24,
+        "ordinal": 25,
         "name": "learner?",
         "type_info": "Text",
         "origin": {
@@ -259,7 +275,7 @@
         }
       },
       {
-        "ordinal": 25,
+        "ordinal": 26,
         "name": "email?",
         "type_info": "Text",
         "origin": {
@@ -270,7 +286,7 @@
         }
       },
       {
-        "ordinal": 26,
+        "ordinal": 27,
         "name": "ageBand?",
         "type_info": "Text",
         "origin": {
@@ -279,12 +295,70 @@
             "name": "ageBand"
           }
         }
+      },
+      {
+        "ordinal": 28,
+        "name": "invite?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayInvite\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 29,
+        "name": "invitee?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayInvite\"",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 30,
+        "name": "invited?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayInvite\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 31,
+        "name": "expiresAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayInvite\"",
+            "name": "expiresAt"
+          }
+        }
+      },
+      {
+        "ordinal": 32,
+        "name": "invitedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayInvite\"",
+            "name": "createdAt"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Text",
-        "Text"
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
       ]
     },
     "nullable": [
@@ -295,27 +369,33 @@
       false,
       true,
       true,
-      null,
-      false,
-      null,
       true,
       false,
+      true,
+      true,
+      false,
       null,
       false,
       false,
-      true,
-      true,
-      true,
-      true,
-      true,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
       true,
       true,
       true,
       null,
+      false,
       true,
       true,
-      true
+      false,
+      false,
+      false,
+      false,
+      false
     ]
   },
-  "hash": "9d12ae1494c015fc280ece6cd66fc79c3c11fe56e849d72453625f40de2e2296"
+  "hash": "841b2fa8f764d29756c9e6b7ea5edb0ec76e2ecc0930574a32b95e19ca79d442"
 }

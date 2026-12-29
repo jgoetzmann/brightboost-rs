@@ -2,7 +2,7 @@
 //! keep what they receive instead of passing it on.
 use std::sync::{
     Arc, LazyLock, Mutex, PoisonError,
-    atomic::{AtomicU8, Ordering},
+    atomic::{AtomicU8, AtomicUsize, Ordering},
 };
 
 use base64::{Engine as _, prelude::BASE64_STANDARD};
@@ -72,11 +72,20 @@ const MAIL: usize = 0;
 const SLACK: usize = 1;
 const ANALYTICS: usize = 2;
 
-/// The trouble of each service, by its place in `TROUBLES`.
-type Troubles = Arc<[AtomicU8; SERVICES.len()]>;
+/// The trouble of each service, by its place in `TROUBLES`, and how often it was called.
+type Troubles = Arc<[(AtomicU8, AtomicUsize); SERVICES.len()]>;
 
+/// What meets one call.
 fn trouble(all: &Troubles, service: usize) -> Trouble {
-    TROUBLES[usize::from(all[service].load(Ordering::SeqCst))].1
+    let (how, calls) = &all[service];
+    let how = how.load(Ordering::SeqCst);
+    calls.fetch_add(1, Ordering::SeqCst);
+    TROUBLES[usize::from(how)].1
+}
+
+fn place(all: &[&str], what: &str) -> Result<usize> {
+    let found = all.iter().position(|name| *name == what);
+    Ok(found.ok_or_else(|| format!("{what} is none of {all:?}"))?)
 }
 
 pub struct Recorder {
@@ -139,12 +148,16 @@ impl Recorder {
 
     /// Makes `mail`, `slack` or `analytics` behave as `ok`, `refuse`, `reject` or `stall`.
     pub fn set(&self, service: &str, how: &str) -> Result<()> {
-        let place = |all: &[&str], what: &str| all.iter().position(|n| *n == what);
-        let service = place(&SERVICES, service).ok_or_else(|| format!("no service {service}"))?;
-        let how =
-            place(&TROUBLES.map(|(n, _)| n), how).ok_or_else(|| format!("no trouble {how}"))?;
-        self.troubles[service].store(u8::try_from(how)?, Ordering::SeqCst);
+        let how = place(&TROUBLES.map(|(name, _)| name), how)?;
+        let (now, _) = &self.troubles[place(&SERVICES, service)?];
+        now.store(u8::try_from(how)?, Ordering::SeqCst);
         Ok(())
+    }
+
+    /// How often a service was called, whatever came of it.
+    pub fn calls(&self, service: &str) -> Result<usize> {
+        let (_, calls) = &self.troubles[place(&SERVICES, service)?];
+        Ok(calls.load(Ordering::SeqCst))
     }
 
     pub fn len(&self) -> usize {
