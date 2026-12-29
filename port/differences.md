@@ -69,6 +69,12 @@ Each is what Node does today. The corpus holds the case unless the entry says ot
 
 - **A section can be paid for again.** `PATCH /api/pathways/student/milestones/section` pays whenever a section becomes
   complete, so also after it was set back. Completing any section of a completed module sets it to `in_progress`.
+- **The activity numbers of the admin page miss plays.** `GET /api/admin/metrics` counts `Progress` rows, one for each
+  learner and activity: all of them as "started", those that are `COMPLETED` as "completed", and as "active" the learners
+  with one that changed in seven days. An activity that was opened and left has no row, because the client sends no
+  checkpoints. A replay changes the row only if its game sends a report; the others leave just a receipt
+  (`ActivityFinishReceipt`). Upstream [#891](https://github.com/Bright-Bots-Initiative/brightboost/issues/891) waits for
+  somebody to say what the numbers should count.
 
 ### Answers that depend on the process
 
