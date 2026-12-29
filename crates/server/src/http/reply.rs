@@ -6,6 +6,7 @@ use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use serde::Serialize;
 
 use super::encode::Stored;
+use super::files::Sent;
 use crate::js::{self, Js};
 
 pub const JSON: &str = "application/json; charset=utf-8";
@@ -19,8 +20,10 @@ pub enum Content {
     Sent(HeaderValue, Vec<u8>),
     /// The same, for a body kept in memory with its ETag and compressed forms.
     Stored(Arc<Stored>),
-    /// `finalhandler`'s page: no ETag, and its own content policy.
-    ErrorPage(String),
+    /// A page of Express's own, with its title: no ETag, and its own content policy.
+    Page(&'static str, String),
+    /// A file of the client. Its headers come with it.
+    File(Sent),
 }
 
 #[derive(Debug)]
@@ -32,7 +35,7 @@ pub struct Reply {
 }
 
 impl Reply {
-    fn new(status: u16, content: Content) -> Self {
+    pub fn new(status: u16, content: Content) -> Self {
         Self {
             status: StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
             headers: Vec::new(),
@@ -89,7 +92,16 @@ impl Reply {
     /// Express's own "Cannot GET /path" page.
     pub fn not_found(method: &str, path: &str) -> Self {
         let message = format!("Cannot {method} {}", encode_url(path));
-        Self::new(404, Content::ErrorPage(escape_html(&message)))
+        Self::new(404, Content::Page("Error", escape_html(&message)))
+    }
+
+    /// serve-static's answer to a folder asked for without its last slash.
+    pub fn redirect(target: &str) -> Self {
+        let target = encode_url(target);
+        let message = format!("Redirecting to {}", escape_html(&target));
+        Self::new(301, Content::Page("Redirecting", message))
+            .header(header::CONTENT_TYPE, "text/html; charset=UTF-8")
+            .header(header::LOCATION, &target)
     }
 
     #[must_use]

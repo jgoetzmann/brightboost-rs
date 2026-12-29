@@ -1,10 +1,12 @@
 //! The server's process. See `release` for what a deploy does first, and `serve` for how it stops.
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use brightboost_server::app::App;
 use brightboost_server::config::Config;
 use brightboost_server::db::{self, Db};
+use brightboost_server::http::files;
 use brightboost_server::js::{STACK, slice_utf16};
 use brightboost_server::release::{Mode, release};
 use brightboost_server::serve;
@@ -13,7 +15,8 @@ use brightboost_server::services::slack;
 const USAGE: &str = "\
 brightboost-server                   serve
 brightboost-server release           bring the database up to date, then serve
-brightboost-server release --check   say what that would do, and change nothing";
+brightboost-server release --check   say what that would do, and change nothing
+brightboost-server pack              compress the built client in dist/, once, for every player";
 const SHORT_SHA: usize = 7;
 
 #[global_allocator]
@@ -43,6 +46,10 @@ fn main() -> ExitCode {
 }
 
 async fn run(args: &[&str]) -> Result<bool, String> {
+    if args == ["pack"] {
+        println!("[pack] {}", files::pack(Path::new(files::FOLDER))?);
+        return Ok(true);
+    }
     let config = Config::from_env()?;
     let first = match args {
         [] => None,
