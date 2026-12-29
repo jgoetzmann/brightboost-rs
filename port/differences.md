@@ -3,6 +3,8 @@
 
 # Differences
 
+A case of the corpus names the entry that explains what it expects of Rust, so a title stays as it is.
+
 ## Changed
 
 - **What an act in Pathways earns is stored whole or not at all.** Node writes the XP event, the total, the goals and the
@@ -26,7 +28,7 @@ No client of ours can tell these apart. Everything else that differs is a bug, a
 | A file added to the client while the server runs              | Served                                        | Unknown until the next start                      | No case: a release never changes them                        |
 | A number of more than 16 digits inside stored JSON            | Prisma changes the last digit                 | Keeps the digits                                  | No case: no client sends one                                 |
 | JSON nested deeper than 128                                   | A 500 when it is stored                       | Stored, and refused beyond 2,000                  | `nesting_ends_before_the_stack_does`                         |
-| A JSON body in UTF-7, UTF-16 or UTF-32                        | Read                                          | 415                                               | `a_json_body_in_another_encoding_is_refused`                 |
+| A JSON body in UTF-7, UTF-16 or UTF-32                        | Read                                          | 415                                               | `planted/a body in UTF-16`                                   |
 | A request target with characters no URL may hold              | Answered                                      | A bare 400 from the HTTP library                  | No case: browsers escape them                                |
 | The development sign-in, in a release build                   | With `NODE_ENV` development or test           | Is not in the program                             | `only_a_debug_build_signs_a_developer_in`, the `e2e` job     |
 | The database refuses connections                              | The error at once                             | The same error after up to 5 s of trying          | `server/the database refuses connections`                    |

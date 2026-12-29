@@ -185,6 +185,7 @@ pub fn refusals(ledger: &Ledger) -> Vec<Scenario> {
                         save: BTreeMap::new(),
                         save_mail: BTreeMap::new(),
                         save_header: BTreeMap::new(),
+                        differs: None,
                     })
                 })
                 .collect();
@@ -250,6 +251,7 @@ fn first_reads(scenario: &Scenario) -> impl Iterator<Item = &Spec> {
     opening.filter(move |spec| {
         plain
             && spec.expect == Some(200)
+            && spec.differs.is_none()
             && spec.headers.is_empty()
             && spec.without.is_empty()
             && spec.user != GUEST

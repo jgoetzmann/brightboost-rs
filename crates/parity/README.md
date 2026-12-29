@@ -9,7 +9,7 @@ cloned from one template, and its own mail server and HTTP recorder. Run it with
 ```sh
 cargo bright parity                     # Node against Node: the harness itself must be quiet
 cargo bright parity --right rust pulse/ # one corpus file against the Rust server
-cargo bright planted                    # 25 planted differences, each of which must be reported
+cargo bright planted                    # 31 planted differences, each of which must be reported
 cargo bright coverage                   # branches of the endpoints that no case takes
 ```
 
@@ -43,6 +43,19 @@ the template holds, or that fails a check, is compared as it is.
 
 **Statements** are counted on the wire to Postgres. An answer below 400 that takes more than Node's fails the run
 when the right side is not Node. A refusal may take more: the port may read beside the session check.
+
+**A deliberate difference** is declared by the step it shows in. `differs` names its entry in
+[differences](../../port/differences.md), under "Changed" or "Different on Rust", and the facts that differ, with
+what each server answers:
+
+```toml
+{ get = "/api/a", expect = 500, differs = { entry = "The title in bold", node = { status = "500", body = "x" }, rust = { status = "200", body = "y" } } }
+```
+
+Against Rust, the run fails when both answer the same, when either answers something else, and when there is no such
+entry. A fact is a line of a report: `status`, `body`, `header etag`; a header that is not there is `(absent)`. All that
+is not named must be equal, and so must the changed rows. Node against Node, nothing may differ. A step with `chance` is
+compared by its statuses: there, `differs` names the one answer of each server that is not like the other's.
 
 `--pooler` runs both servers with `pgbouncer=true` behind a pooler of our own, which makes the connection forget
 everything after every transaction. Statements are not counted then.
@@ -118,6 +131,7 @@ step = [
 | `chance`                              | On requests sent at once: only the statuses are compared, and `hold` has no order                       |
 | `gone`                                | With `hold`: the clients hang up while they wait, and only what is done all the same is compared        |
 | `holds`                               | A query that must be true on both databases                                                             |
+| `differs`                             | Rust answers something else on purpose, [see above](#what-is-compared)                                  |
 | `outside`                             | `{ mail = "refuse" }`, also `slack` and `analytics`; `"reject"`, `"stall"`, `"ok"`                      |
 | `reached`                             | `{ slack = 3 }`: waits until it was called that often. Before `outside`, where an answer does not wait  |
 | `from`                                | `from = 2`: the second client address, for limiters that count by address                               |

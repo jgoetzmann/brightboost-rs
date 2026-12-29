@@ -65,3 +65,11 @@ step = [
   ], chance = true, statuses = { 200 = 2 } },
   { holds = """SELECT count(*) = 1 AND min(xp) = 200 FROM "Avatar" WHERE "studentId" = 'px-lonely'""" },
 ]
+
+# Rust refuses this body on purpose, so here the plants play the Rust server.
+[[scenario]]
+name = "a body in UTF-16"
+as = "learner"
+step = [
+  { post = "/api/pathways/challenges/hex-hunt/submit", body_base64 = "//57ACIAYQAiADoAMQB9AA==", content_type = "application/json; charset=utf-16", expect = 400, differs = { entry = "A JSON body in UTF-7, UTF-16 or UTF-32", node = { status = "400", body = '{"error":"Required"}' }, rust = { status = "415", body = '{"error":"unsupported charset \"UTF-16\""}' } } },
+]
