@@ -264,7 +264,9 @@ pub fn coverage(args: &Args) -> Result<bool> {
     let routes: Vec<_> = ledger
         .routes
         .iter()
-        .map(|r| serde_json::json!({ "path": r.path, "step": r.step, "source": r.source }))
+        .map(|r| {
+            serde_json::json!({ "method": r.method, "path": r.path, "step": r.step, "source": r.source })
+        })
         .collect();
     let mut report = Command::new(node_binary()?)
         .arg(root.join(CRATE_DIR).join("branches/report.mjs"))

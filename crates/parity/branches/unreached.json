@@ -385,12 +385,6 @@
   },
   {
     "file": "services/homeAccess.js",
-    "branch": "if",
-    "line": "if (lock) {",
-    "reason": "only a write endpoint passes the arguments that lead here"
-  },
-  {
-    "file": "services/homeAccess.js",
     "branch": ": no",
     "line": "return (_a = name.trim().split(/\\s+/)[0]) !== null && _a !== void 0 ? _a : \"\";",
     "reason": "String.split always returns at least one element"
@@ -511,12 +505,6 @@
   },
   {
     "file": "services/progress.js",
-    "branch": "if",
-    "line": "if (!advanced)",
-    "reason": "the caller passes the constants of the Reedlight lesson, which match"
-  },
-  {
-    "file": "services/progress.js",
     "branch": "|| left is true",
     "line": "if (activity.id !== advanced.activityId ||",
     "reason": "the caller passes the constants of the Reedlight lesson, which match"
@@ -525,24 +513,6 @@
     "file": "services/progress.js",
     "branch": "if",
     "line": "if (activity.id !== advanced.activityId ||",
-    "reason": "the caller passes the constants of the Reedlight lesson, which match"
-  },
-  {
-    "file": "services/progress.js",
-    "branch": "&& left is false",
-    "line": "if (\"prerequisite\" in advanced && !completedIds.has(advanced.prerequisite)) {",
-    "reason": "the caller passes the constants of the Reedlight lesson, which match"
-  },
-  {
-    "file": "services/progress.js",
-    "branch": "? yes",
-    "line": ": advanced.specialty === \"QUANTUM\"",
-    "reason": "the caller passes the constants of the Reedlight lesson, which match"
-  },
-  {
-    "file": "services/progress.js",
-    "branch": "? yes",
-    "line": "throw new ProgressWriteError(403, advanced.specialty === \"AI\"",
     "reason": "the caller passes the constants of the Reedlight lesson, which match"
   },
   {

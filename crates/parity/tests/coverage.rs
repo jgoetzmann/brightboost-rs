@@ -62,7 +62,7 @@ fn covered_by(dir: &Path, queries: &str, unreached: &str) -> Result<(bool, Strin
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;
-    let routes = r#"[{ "path": "/x", "step": 2, "source": "backend/src/server.ts" }]"#;
+    let routes = r#"[{ "method": "GET", "path": "/x", "step": 2, "source": "backend/src/server.ts" }]"#;
     report
         .stdin
         .take()
