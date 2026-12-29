@@ -1,0 +1,2 @@
+[alias]
+bright = "run --quiet --package brightboost-tools --"
