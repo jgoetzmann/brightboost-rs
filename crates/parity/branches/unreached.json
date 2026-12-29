@@ -18,10 +18,52 @@
     "reason": "the query asked only for assignments of the courses in this map"
   },
   {
+    "file": "routes/auth.js",
+    "branch": "if",
+    "line": "if (error instanceof zod_1.z.ZodError) {",
+    "reason": "the middleware before it has parsed the body with the same schema"
+  },
+  {
+    "file": "routes/auth.js",
+    "branch": "? yes",
+    "line": "if (!verified || !(user === null || user === void 0 ? void 0 : user.password) || !cohort) {",
+    "reason": "without a user the password was compared with a stand-in hash and refused"
+  },
+  {
+    "file": "routes/auth.js",
+    "branch": "? yes",
+    "line": "router.post(\"/auth/home-access/invite\", security_1.homeAccessProofLimiter, (req, res) => { var _a; return previewHomeAccessInvite((_a = req.body) === null || _a === void 0 ? void 0 : _a.token, res); });",
+    "reason": "the body parser leaves an object or refuses"
+  },
+  {
+    "file": "routes/avatar.js",
+    "branch": "? yes",
+    "line": "res.json({ currentXp: (avatar === null || avatar === void 0 ? void 0 : avatar.xp) || 0 });",
+    "reason": "the avatar is made if it is missing"
+  },
+  {
+    "file": "routes/avatar.js",
+    "branch": "else",
+    "line": "if (avatar) {",
+    "reason": "needs a row to vanish between two statements of one request"
+  },
+  {
+    "file": "routes/avatar.js",
+    "branch": "else",
+    "line": "if (newLevel > avatar.level || newXp > avatar.xp) {",
+    "reason": "something is completed here, so the expected XP is above the zero that led here"
+  },
+  {
     "file": "routes/benchmarks.js",
     "branch": "? yes",
     "line": "const avgPercent = completedCount > 0 && ((_a = a.attempts[0]) === null || _a === void 0 ? void 0 : _a.totalQuestions) > 0",
     "reason": "guarded by completedCount > 0, so there is a first attempt"
+  },
+  {
+    "file": "routes/benchmarks.js",
+    "branch": "? yes",
+    "line": "if ((err === null || err === void 0 ? void 0 : err.code) === \"P2002\") {",
+    "reason": "a caught error is never null"
   },
   {
     "file": "routes/courses.js",
@@ -52,6 +94,36 @@
     "branch": ": no",
     "line": "return (_a = name.trim().split(/\\s+/)[0]) !== null && _a !== void 0 ? _a : \"\";",
     "reason": "String.split always returns at least one element"
+  },
+  {
+    "file": "routes/feedback.js",
+    "branch": "? yes",
+    "line": "userId: (_b = (_a = req.user) === null || _a === void 0 ? void 0 : _a.id) !== null && _b !== void 0 ? _b : null,",
+    "reason": "the route or application middleware before it has already refused or set this"
+  },
+  {
+    "file": "routes/feedback.js",
+    "branch": ": no",
+    "line": "userId: (_b = (_a = req.user) === null || _a === void 0 ? void 0 : _a.id) !== null && _b !== void 0 ? _b : null,",
+    "reason": "the route or application middleware before it has already refused or set this"
+  },
+  {
+    "file": "routes/greatWorkMachines.js",
+    "branch": "? yes",
+    "line": "return (((_a = req.body) === null || _a === void 0 ? void 0 : _a.expectedRevision) === null",
+    "reason": "the body parser leaves an object or refuses"
+  },
+  {
+    "file": "routes/greatWorkMachines.js",
+    "branch": "&& left is false",
+    "line": "if (error &&",
+    "reason": "what is caught here is an error object with a code or one of our own"
+  },
+  {
+    "file": "routes/homeAccess.js",
+    "branch": "&& left is false",
+    "line": "const stepUpOk = !!teacher &&",
+    "reason": "the session check has just read this user as a teacher; a missing password has its case"
   },
   {
     "file": "routes/pathways.js",
@@ -294,6 +366,84 @@
     "reason": "the scope is missing only for a cohort id, and none is given"
   },
   {
+    "file": "routes/progress.js",
+    "branch": "&& left is false",
+    "line": "const unregisteredIssue = parse.error.issues.find((i) => typeof i.message === \"string\" &&",
+    "reason": "an issue always has a message"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": "? yes",
+    "line": "const avatarAfter = (_a = unlock === null || unlock === void 0 ? void 0 : unlock.avatar) !== null && _a !== void 0 ? _a : rewarded;",
+    "reason": "the caller gives the avatar, so there is always an answer with one"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": ": no",
+    "line": "const avatarAfter = (_a = unlock === null || unlock === void 0 ? void 0 : unlock.avatar) !== null && _a !== void 0 ? _a : rewarded;",
+    "reason": "the caller gives the avatar, so there is always an answer with one"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": "? yes",
+    "line": "newAbilities: (_b = unlock === null || unlock === void 0 ? void 0 : unlock.newAbilitiesCount) !== null && _b !== void 0 ? _b : 0,",
+    "reason": "the caller gives the avatar, so there is always an answer with one"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": ": no",
+    "line": "newAbilities: (_b = unlock === null || unlock === void 0 ? void 0 : unlock.newAbilitiesCount) !== null && _b !== void 0 ? _b : 0,",
+    "reason": "the caller gives the avatar, so there is always an answer with one"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": "if",
+    "line": "if (!row)",
+    "reason": "needs a row to vanish between two statements of one request"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": "|| right side",
+    "line": "const energyDelta = (avatarAfter.energy || 0) - (avatarLocked.energy || 0);",
+    "reason": "the reward adds to both, so they are above zero afterwards"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": "|| right side",
+    "line": "const hpDelta = (avatarAfter.hp || 0) - (avatarLocked.hp || 0);",
+    "reason": "the reward adds to both, so they are above zero afterwards"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": "if",
+    "line": "if (e instanceof errors_1.GameError) {",
+    "reason": "nothing this route calls raises a GameError"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": "? yes",
+    "line": "if ((e === null || e === void 0 ? void 0 : e.code) !== \"P2002\")",
+    "reason": "a caught error is never null"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": "? yes",
+    "line": "const code = e === null || e === void 0 ? void 0 : e.code;",
+    "reason": "a caught error is never null"
+  },
+  {
+    "file": "routes/progress.js",
+    "branch": "|| left is true",
+    "line": "if (code === \"P2024\" || code === \"P2028\") {",
+    "reason": "a full pool takes the same branch as the transaction that ran out of time, which has its case"
+  },
+  {
+    "file": "routes/userAvatar.js",
+    "branch": "|| right side",
+    "line": ".json({ error: err.message || \"Invalid file upload\" });",
+    "reason": "every error of the upload parser has a message"
+  },
+  {
     "file": "server.js",
     "branch": "if",
     "line": "if (res.headersSent)",
@@ -304,6 +454,96 @@
     "branch": "&& left is false",
     "line": "if (status >= 400 && status < 500) {",
     "reason": "no middleware raises an error with a status below 400, or after it began to answer"
+  },
+  {
+    "file": "server.js",
+    "branch": "called",
+    "line": "app.get(/(.*)/, (req, res) => {",
+    "reason": "SERVE_FRONTEND is off: the port takes over the client's files in Step 4"
+  },
+  {
+    "file": "services/analytics.js",
+    "branch": "default value",
+    "line": "function trackServer(userId, event, properties = {}) {",
+    "reason": "every caller passes the argument"
+  },
+  {
+    "file": "services/analytics.js",
+    "branch": "if",
+    "line": "if (!ph)",
+    "reason": "every server of a run has an analytics key and host; without a host events would go to the real one"
+  },
+  {
+    "file": "services/analytics.js",
+    "branch": "catch",
+    "line": "catch (err) {",
+    "reason": "the library queues an event and does not throw"
+  },
+  {
+    "file": "services/analytics.js",
+    "branch": "if",
+    "line": "if (!POSTHOG_KEY) {",
+    "reason": "every server of a run has an analytics key and host; without a host events would go to the real one"
+  },
+  {
+    "file": "services/analytics.js",
+    "branch": "|| right side",
+    "line": "const POSTHOG_HOST = process.env.POSTHOG_HOST || \"https://us.i.posthog.com\";",
+    "reason": "every server of a run has an analytics key and host; without a host events would go to the real one"
+  },
+  {
+    "file": "services/game.js",
+    "branch": "? yes",
+    "line": "if ((e === null || e === void 0 ? void 0 : e.code) !== \"P2002\")",
+    "reason": "a caught error is never null"
+  },
+  {
+    "file": "services/game.js",
+    "branch": "if",
+    "line": "if (!raced)",
+    "reason": "needs a row to vanish between two statements of one request"
+  },
+  {
+    "file": "services/game.js",
+    "branch": "? yes",
+    "line": "if ((result === null || result === void 0 ? void 0 : result.score) !== undefined && (result === null || result === void 0 ? void 0 : result.total) && result.total > 0) {",
+    "reason": "every caller passes the argument"
+  },
+  {
+    "file": "services/game.js",
+    "branch": "? yes",
+    "line": "if ((result === null || result === void 0 ? void 0 : result.timeSpentS) !== undefined) {",
+    "reason": "every caller passes the argument, and the schema gives the time a default"
+  },
+  {
+    "file": "services/game.js",
+    "branch": "else",
+    "line": "if ((result === null || result === void 0 ? void 0 : result.timeSpentS) !== undefined) {",
+    "reason": "every caller passes the argument, and the schema gives the time a default"
+  },
+  {
+    "file": "services/game.js",
+    "branch": "default value",
+    "line": "async function checkUnlocks(studentId, preloadedAvatar, db = prisma_1.default) {",
+    "reason": "every caller passes the argument"
+  },
+  {
+    "file": "services/game.js",
+    "branch": "if",
+    "line": "if (!avatar) {",
+    "reason": "the caller gives the locked avatar"
+  },
+  {
+    "file": "services/game.js",
+    "branch": "if",
+    "line": "if (!avatar)",
+    "reason": "the caller gives the locked avatar"
+  },
+  {
+    "file": "services/game.js",
+    "branch": "if",
+    "line": "if (claimed.count === 0) {",
+    "reason": "the avatar is locked, so nobody else moves its level"
   },
   {
     "file": "services/gamification.js",
@@ -384,10 +624,28 @@
     "reason": "the row was found or made at the start, and its columns are required in the database schema"
   },
   {
+    "file": "services/greatWorkMachines.js",
+    "branch": "if",
+    "line": "if (node_perf_hooks_1.performance.now() >= deadline)",
+    "reason": "an accepted machine is run in a small part of the 750 ms it may take"
+  },
+  {
+    "file": "services/greatWorkMachines.js",
+    "branch": "catch",
+    "line": "catch {",
+    "reason": "an accepted machine is run in a small part of the 750 ms it may take"
+  },
+  {
     "file": "services/homeAccess.js",
     "branch": ": no",
     "line": "return (_a = name.trim().split(/\\s+/)[0]) !== null && _a !== void 0 ? _a : \"\";",
     "reason": "String.split always returns at least one element"
+  },
+  {
+    "file": "services/homeAccess.js",
+    "branch": "|| left is true",
+    "line": "if (!user ||",
+    "reason": "the route has read this user as a student"
   },
   {
     "file": "services/module.js",
@@ -516,6 +774,96 @@
     "reason": "the caller passes the constants of the Reedlight lesson, which match"
   },
   {
+    "file": "services/progress.js",
+    "branch": "? yes",
+    "line": "const canonicalSlug = (_d = (_c = (_b = (_a = activity.Lesson) === null || _a === void 0 ? void 0 : _a.Unit) === null || _b === void 0 ? void 0 : _b.Module) === null || _c === void 0 ? void 0 : _c.slug) !== null && _d !== void 0 ? _d : null;",
+    "reason": "the column or relation is required in the database schema"
+  },
+  {
+    "file": "services/progress.js",
+    "branch": ": no",
+    "line": "const canonicalSlug = (_d = (_c = (_b = (_a = activity.Lesson) === null || _a === void 0 ? void 0 : _a.Unit) === null || _b === void 0 ? void 0 : _b.Module) === null || _c === void 0 ? void 0 : _c.slug) !== null && _d !== void 0 ? _d : null;",
+    "reason": "the column or relation is required in the database schema"
+  },
+  {
+    "file": "services/progress.js",
+    "branch": "|| left is true",
+    "line": "if (canonicalSlug === null ||",
+    "reason": "the column or relation is required in the database schema"
+  },
+  {
+    "file": "services/raceTrack.js",
+    "branch": "|| left is true",
+    "line": "if (typeof content !== \"object\" || content === null)",
+    "reason": "the content has passed the schema of its type before a title is taken from it"
+  },
+  {
+    "file": "services/raceTrack.js",
+    "branch": "if",
+    "line": "if (typeof content !== \"object\" || content === null)",
+    "reason": "the content has passed the schema of its type before a title is taken from it"
+  },
+  {
+    "file": "services/raceTrack.js",
+    "branch": "&& left is false",
+    "line": "return typeof name === \"string\" && name.trim() ? name.trim() : null;",
+    "reason": "the content has passed the schema of its type before a title is taken from it"
+  },
+  {
+    "file": "services/raceTrack.js",
+    "branch": "if",
+    "line": "if (visited.has(`${nx},${ny}`)) {",
+    "reason": "a piece has two ends, so a road never comes back to a cell it passed"
+  },
+  {
+    "file": "services/raceTrack.js",
+    "branch": "if",
+    "line": "if (!exit) {",
+    "reason": "every piece that is not a finish has two ends"
+  },
+  {
+    "file": "services/raceTrack.js",
+    "branch": "case \"finish\"",
+    "line": "case \"finish\":",
+    "reason": "the walk stops at a finish before it asks for its ends"
+  },
+  {
+    "file": "services/raceTrack.js",
+    "branch": "default",
+    "line": "}",
+    "reason": "the schema allows no other type"
+  },
+  {
+    "file": "services/soundDuet.js",
+    "branch": "|| left is true",
+    "line": "if (typeof content !== \"object\" || content === null)",
+    "reason": "the content has passed the schema of its type before a title is taken from it"
+  },
+  {
+    "file": "services/soundDuet.js",
+    "branch": "if",
+    "line": "if (typeof content !== \"object\" || content === null)",
+    "reason": "the content has passed the schema of its type before a title is taken from it"
+  },
+  {
+    "file": "services/soundDuet.js",
+    "branch": "&& left is false",
+    "line": "return typeof name === \"string\" && name.trim() ? name.trim() : null;",
+    "reason": "the content has passed the schema of its type before a title is taken from it"
+  },
+  {
+    "file": "services/soundDuet.js",
+    "branch": "catch",
+    "line": "catch {",
+    "reason": "a body that was read as JSON can be written as JSON"
+  },
+  {
+    "file": "utils/audit.js",
+    "branch": "|| right side",
+    "line": "meta: meta || {},",
+    "reason": "every caller passes the argument"
+  },
+  {
     "file": "utils/auth.js",
     "branch": "if",
     "line": "if (req.user)",
@@ -540,6 +888,12 @@
     "reason": "an Express path parameter is a text and not empty"
   },
   {
+    "file": "utils/mail.js",
+    "branch": "|| right side",
+    "line": "port: Number(process.env.SMTP_PORT) || 587,",
+    "reason": "every server of a run is told the port of its own mail server"
+  },
+  {
     "file": "utils/security.js",
     "branch": "else",
     "line": "if (req.query) {",
@@ -558,9 +912,39 @@
     "reason": "the route or application middleware before it has already refused or set this"
   },
   {
+    "file": "utils/security.js",
+    "branch": "? yes",
+    "line": "const courseId = typeof (body === null || body === void 0 ? void 0 : body.courseId) === \"string\" ? body.courseId : \"\";",
+    "reason": "the body parser leaves an object or refuses"
+  },
+  {
+    "file": "utils/security.js",
+    "branch": "? yes",
+    "line": "const studentId = typeof (body === null || body === void 0 ? void 0 : body.studentId) === \"string\" ? body.studentId : \"\";",
+    "reason": "the body parser leaves an object or refuses"
+  },
+  {
+    "file": "utils/security.js",
+    "branch": ": no",
+    "line": "return `addr:${(0, express_rate_limit_1.ipKeyGenerator)((_a = req.ip) !== null && _a !== void 0 ? _a : \"\")}`;",
+    "reason": "a request has an address"
+  },
+  {
+    "file": "utils/security.js",
+    "branch": "? yes",
+    "line": "limit: process.env.NODE_ENV === \"test\" ? 3 : productionLimit,",
+    "reason": "NODE_ENV=test is for the backend's own unit tests; no deployment runs with it"
+  },
+  {
     "file": "utils/staff.js",
     "branch": "if",
     "line": "if (!req.user)",
     "reason": "the route or application middleware before it has already refused or set this"
+  },
+  {
+    "file": "validation/schemas.js",
+    "branch": "catch",
+    "line": "catch {",
+    "reason": "a body that was read as JSON can be written as JSON"
   }
 ]

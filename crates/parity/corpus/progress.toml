@@ -84,7 +84,7 @@ as = "student"
 step = [
   # No key, a key without a schema, too large, and per game one value outside its bounds.
   { post = "/api/progress/complete-activity", expect = 400, json = { moduleSlug = "k2-stem-tank-trek", activityId = "tank-trek", result = { gameKey = "tank_trek" } }, but = [
-    { result = { gameKey = "<absent>", gameSpecific = {} } }, { result = { gameKey = "px_a", gameSpecific = {} } }, { result = { gameKey = "px_a", gameSpecific = "<null>" } }, { result = { gameKey = "to_string", gameSpecific = {} } }, { result = { gameKey = "constructor", gameSpecific = {} } },
+    { result = { gameKey = "<absent>", gameSpecific = {} } }, { result = { gameKey = "px_a", gameSpecific = {} } }, { result = { gameKey = "px_a", gameSpecific = "<null>" } }, { result = { gameKey = "to_string", gameSpecific = {} } }, { result = { gameKey = "constructor", gameSpecific = {} } }, { result = { gameKey = "a\"b", gameSpecific = {} } },
     { result = { gameSpecific = "<null>" } }, { result = { gameSpecific = [] } }, { result = { gameSpecific = "x" } }, { result = { gameSpecific = 1 } }, { result = { gameSpecific = "{{times:4100:x}}" } }, { result = { gameSpecific = { totalChips = 1, retries = 1, note = "{{times:1025:🦊}}" } } },
     { result = { gameSpecific = { totalChips = 1 } } }, { result = { gameSpecific = { totalChips = 1, retries = 1, x = 1 } } }, { result = { gameSpecific = { totalChips = 10001, retries = 1 } } }, { result = { gameSpecific = { totalChips = 1.5, retries = 1 } } },
     { result = { gameKey = "gotcha_gears_unity", gameSpecific = { correctCount = 3, attempts = 4, requiredRounds = 2 } } }, { result = { gameKey = "gotcha_gears_unity", gameSpecific = { correctCount = 3, attempts = 2, requiredRounds = 4 } } }, { result = { gameKey = "gotcha_gears_unity", gameSpecific = { v = 1, correctCount = 1, attempts = 2, requiredRounds = 4 } } }, { result = { gameKey = "gotcha_gears_unity", gameSpecific = { correctCount = 0, attempts = 2, requiredRounds = 0 } } },
@@ -135,6 +135,9 @@ step = [
   { post = "/api/progress/complete-activity", as = "student", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-b", timeSpentS = 30, result = { score = 10, total = 10 } } },
   { post = "/api/progress/complete-activity", as = { lonely = 200, class_code = 200, class_pin = 200, home = 200, s02 = 200, teacher = 200, admin = 200, learner = 200, almost = 200, behind = 200 }, json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 60, attemptId = "00000000-0000-4000-8000-0000000000b1", result = { gameKey = "px_a", score = 5, total = 10 } } },
   { get = ["/api/avatar/me", "/api/user/xp", "/api/progress", "/api/game/personal-bests"], as = { student = 200, almost = 200, lonely = 200 } },
+  # A replay by a learner whose avatar is gone makes it again and says what it is worth.
+  { sql = """DELETE FROM "Avatar" WHERE "studentId" = 'student-123'""" },
+  { post = "/api/progress/complete-activity", as = "student", repeat = 2, expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a" } },
 ]
 
 [[scenario]]
@@ -154,6 +157,9 @@ step = [
   # A specialist two levels behind gets the abilities of every level reached.
   { post = "/api/progress/complete-activity", as = "ai_ready", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a" }, but = [{}, { activityId = "px-play-b" }, { activityId = "px-play-c" }] },
   { get = "/api/avatar/me", as = { ai_ready = 200, quantum_ready = 200, fresh = 200, home = 200 } },
+  # Nothing left in the tank, and a level that has no ability.
+  { sql = """UPDATE "Avatar" SET energy = 0, hp = 0 WHERE "studentId" = 'px-ai-ready'; DELETE FROM "UnlockedAbility"; DELETE FROM "Ability"""" },
+  { post = "/api/progress/complete-activity", as = "ai_ready", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-d" }, but = [{}, { activityId = "px-play-rounds" }] },
 ]
 
 [[scenario]]
@@ -221,6 +227,10 @@ step = [
   # The band is that of the class the learner is in now.
   { sql = """UPDATE "Course" SET "gradeBand" = 'g3_5' WHERE id = 'px-theirs'""" },
   { get = "/api/progress/reedlight/journal", as = "bio_k2", expect = 200 },
+  # An adult is in no class either, whatever he finished.
+  { sql = """UPDATE "Avatar" SET "studentId" = 'px-owner' WHERE "studentId" = 'px-bio-upper'; UPDATE "Progress" SET "studentId" = 'px-owner' WHERE "studentId" = 'px-bio-upper'""" },
+  { post = "/api/progress/complete-activity", as = "teacher", expect = 403, json = { moduleSlug = "advanced-biotech-reedlight", activityId = "reedlight-expedition", attemptId = "00000000-0000-4000-8000-0000000000e5", gradeBand = "k2", result = { gameKey = "reedlight_expedition", reedlightReport = { conditionId = "normal", prediction = "reed", inflowMatched = true, intervalMatched = true, trials = [[5, 2]], controlAnswer = "<null>", claimAnswer = "reed" } } } },
+  { post = "/api/progress/checkpoint", as = "teacher", expect = 403, json = { studentId = "px-owner", moduleSlug = "advanced-biotech-reedlight", lessonId = "reedlight-siltglass-dock", activityId = "reedlight-expedition", timeSpentS = 1 } },
 ]
 
 [[scenario]]
@@ -296,10 +306,36 @@ step = [
   { sql = 'ALTER TABLE "ActivityFinishReceipt" RENAME TO "Receipt_off"' },
   { post = "/api/progress/complete-activity", expect = 500, json = { moduleSlug = "px-play", activityId = "px-play-b", attemptId = "00000000-0000-4000-8000-0000000000b1", result = { gameKey = "px_b", score = 1 } } },
   { sql = 'ALTER TABLE "Receipt_off" RENAME TO "ActivityFinishReceipt"' },
+  # The avatar goes while the finish waits for it.
+  { get = "/api/avatar/me", as = "home", expect = 200 },
+  { together = [{ post = "/api/progress/complete-activity", as = "home", json = { moduleSlug = "px-play", activityId = "px-play-a" } }], hold = """DELETE FROM "Avatar" WHERE "studentId" = 'px-home'""", keep = true, statuses = { 500 = 1 } },
+  # An avatar that cannot be made fails the finish before anything is written.
+  { sql = """CREATE FUNCTION px_no() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'not today'; END $$; CREATE TRIGGER px_no BEFORE INSERT ON "Avatar" FOR EACH ROW EXECUTE FUNCTION px_no()""" },
+  { post = "/api/progress/complete-activity", as = "home", expect = 500, json = { moduleSlug = "px-play", activityId = "px-play-a" } },
+  { get = ["/api/avatar/me", "/api/user/xp"], as = "home", expect = 500 },
+  { sql = 'DROP TRIGGER px_no ON "Avatar"' },
+  { post = "/api/progress/complete-activity", as = "home", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a" } },
   # The record of a game is no reward: losing it does not fail the finish.
   { sql = 'ALTER TABLE "GamePersonalBest" RENAME TO "Best_off"' },
   { post = "/api/progress/complete-activity", repeat = 2, expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-b", result = { gameKey = "px_b", score = 1 } } },
   { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-c", attemptId = "00000000-0000-4000-8000-0000000000c1", result = { gameKey = "px_c", score = 1 } } },
+]
+
+[[scenario]]
+name = "finishing: a record that takes too long"
+as = "home"
+step = [
+  # A first record that cannot be written is left out of the answer as well.
+  { sql = """CREATE FUNCTION px_no() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'not today'; END $$; CREATE TRIGGER px_no BEFORE INSERT ON "GamePersonalBest" FOR EACH ROW EXECUTE FUNCTION px_no()""" },
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a", result = { gameKey = "px_a", score = 5 } } },
+  { sql = 'DROP TRIGGER px_no ON "GamePersonalBest"' },
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a", result = { gameKey = "px_a", score = 5 } } },
+  # Another finish made the first record in the meantime, and this one adds to it.
+  { together = [{ post = "/api/progress/complete-activity", json = { moduleSlug = "px-play", activityId = "px-play-b", result = { gameKey = "px_b", score = 6 } } }], hold = """INSERT INTO "GamePersonalBest" (id, "studentId", "gameKey", "bestScore", "lastScore", "playCount", "firstPlayedAt", "lastPlayedAt") VALUES ('px-held', 'px-home', 'px_b', 7, 7, 1, '2026-05-05', '2026-05-05')""", keep = true, statuses = { 200 = 1 } },
+  # After five seconds the transaction is given up and the answer comes without the record.
+  { sql = """CREATE FUNCTION px_slow() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(5.5); RETURN NEW; END $$; CREATE TRIGGER px_slow BEFORE UPDATE ON "GamePersonalBest" FOR EACH ROW EXECUTE FUNCTION px_slow()""" },
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a", result = { gameKey = "px_a", score = 9 } } },
+  { get = "/api/game/personal-bests", expect = 200 },
 ]
 
 [[scenario]]

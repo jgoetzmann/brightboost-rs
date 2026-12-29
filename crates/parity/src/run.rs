@@ -28,7 +28,8 @@ const REFUSED: u16 = 400;
 /// One machine serves this many pairs without the server's 1.5 s limits being hit by chance.
 pub const DEFAULT_JOBS: usize = 6;
 
-async fn in_time<T>(at: &str, sent: impl Future<Output = Result<T>>) -> Result<T> {
+/// Fails when an answer takes longer than any limit of the servers.
+pub(crate) async fn in_time<T>(at: &str, sent: impl Future<Output = Result<T>>) -> Result<T> {
     tokio::time::timeout(REQUEST_LIMIT, sent)
         .await
         .map_err(|_| format!("{at}: no answer in {} s", REQUEST_LIMIT.as_secs()))?
@@ -79,16 +80,16 @@ impl Report {
     }
 }
 
-struct Pair {
-    left: Side,
-    right: Side,
+pub(crate) struct Pair {
+    pub left: Side,
+    pub right: Side,
     plant: Option<&'static Plant>,
     /// Kept alive while the pair runs.
     _rewriter: Option<Rewriter>,
 }
 
 impl Pair {
-    async fn start(
+    pub async fn start(
         world: &Arc<World>,
         options: &Options,
         env: &Env,
@@ -141,21 +142,30 @@ impl Pair {
         })
     }
 
-    async fn stop(self) -> Result<(Stopped, Stopped)> {
+    pub async fn stop(self) -> Result<(Stopped, Stopped)> {
         try_join!(self.left.stop(), self.right.stop())
     }
 }
 
 /// One scenario while it runs.
-struct Run<'a> {
+pub(crate) struct Run<'a> {
     ledger: &'a Ledger,
     show: bool,
     scenario: &'a Scenario,
-    report: Report,
+    pub report: Report,
 }
 
-impl Run<'_> {
-    fn differs(&mut self, at: &str, (what, left, right): (String, String, String)) {
+impl<'a> Run<'a> {
+    pub fn new(ledger: &'a Ledger, scenario: &'a Scenario) -> Self {
+        Self {
+            ledger,
+            show: false,
+            scenario,
+            report: Report::default(),
+        }
+    }
+
+    pub fn differs(&mut self, at: &str, (what, left, right): (String, String, String)) {
         self.report.differences.push(Difference {
             scenario: self.scenario.name.clone(),
             at: at.to_owned(),
@@ -176,7 +186,7 @@ impl Run<'_> {
         Ok(())
     }
 
-    fn broken(&mut self, at: &str, what: String) {
+    pub fn broken(&mut self, at: &str, what: String) {
         self.differs(at, (what, String::new(), String::new()));
     }
 
@@ -446,7 +456,7 @@ impl Run<'_> {
     }
 
     /// Compares what the two servers sent out and how they ended.
-    fn finish(&mut self, left: Stopped, right: Stopped) {
+    pub fn finish(&mut self, left: Stopped, right: Stopped) {
         const AT: &str = "after the server stopped";
         if left.status != right.status {
             self.differs(
@@ -508,17 +518,18 @@ fn as_set(
 }
 
 fn rendered(sent: &[Sent], kind: &str, canon: &mut Canon) -> Vec<String> {
+    let mut unnumbered = canon.unnumbered();
     let mut all: Vec<(String, &Sent)> = sent
         .iter()
         .filter(|s| s.kind() == kind)
-        .map(|s| (s.render(&mut canon.unnumbered()), s))
+        .map(|s| (s.render(&mut unnumbered), s))
         .collect();
     all.sort_by(|a, b| a.0.cmp(&b.0));
     all.into_iter().map(|(_, s)| s.render(canon)).collect()
 }
 
 /// An address no other scenario has, so limiters do not add up across scenarios.
-fn address(index: usize) -> String {
+pub(crate) fn address(index: usize) -> String {
     format!(
         "10.{}.{}.{}",
         index >> 16 & 255,

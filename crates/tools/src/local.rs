@@ -113,7 +113,7 @@ async fn database(
         Ok(()) => {
             println!("database {name}, new from {template}");
             if fixtures {
-                world::load_fixtures(&pg.url(&name), &root()?).await?;
+                world::load_fixtures(&pg.url(&name), &root()?, None).await?;
             }
         }
         Err(e) if e.to_string().contains("already exists") => {

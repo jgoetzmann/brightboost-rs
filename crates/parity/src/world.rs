@@ -103,6 +103,8 @@ pub struct Settings {
     pub shuffle: bool,
     /// Put a strict [`Pooler`](crate::pooler::Pooler) before Postgres and tell the servers so.
     pub pooler: bool,
+    /// SQL for people who are not in the fixtures.
+    pub people: Option<String>,
 }
 
 pub struct World {
@@ -158,7 +160,7 @@ impl World {
         .await
         .map_err(|e| format!("cloning {}: {e}", settings.base_template))?;
         let url = pg.url(&database);
-        load_fixtures(&url, &settings.root).await?;
+        load_fixtures(&url, &settings.root, settings.people.as_deref()).await?;
         settle(&url).await?;
         let shuffled = if settings.shuffle {
             let name = format!("{}parity_{pid}_shuffled_test", settings.prefix);
@@ -344,8 +346,8 @@ async fn drop_leftovers(settings: &Settings) -> Result<()> {
     Ok(())
 }
 
-/// Runs every fixture in one transaction, so `now()` is one moment for all of them.
-pub async fn load_fixtures(url: &str, root: &Path) -> Result<()> {
+/// Runs every fixture, and then `people`, in one transaction, so `now()` is one moment for all of them.
+pub async fn load_fixtures(url: &str, root: &Path, people: Option<&str>) -> Result<()> {
     let dir = root.join(CRATE_DIR).join("fixtures");
     let mut files: Vec<_> = std::fs::read_dir(dir)?
         .collect::<std::io::Result<Vec<_>>>()?
@@ -362,6 +364,12 @@ pub async fn load_fixtures(url: &str, root: &Path) -> Result<()> {
             .execute(&mut *tx)
             .await
             .map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    if let Some(people) = people {
+        sqlx::raw_sql(AssertSqlSafe(people.to_owned()))
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| format!("the people: {e}"))?;
     }
     tx.commit().await?;
     db.close().await?;

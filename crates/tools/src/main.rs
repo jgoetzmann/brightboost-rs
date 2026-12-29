@@ -13,6 +13,7 @@ mod finishes;
 mod local;
 mod parity;
 mod postgres;
+mod traffic;
 
 use args::Args;
 
@@ -29,7 +30,10 @@ cargo bright bench [name]       CPU, throughput and latency of both servers on t
     --every, one request for each ported read   --gate N, fail under N times or at a slower median
 cargo bright finishes           many learners finish activities at once, and every ledger must add up
     --count N   --node-count N, to compare   --clients N   --delay-ms N   --gate N
-cargo bright coverage           which branches of the read endpoints the corpus never takes
+cargo bright traffic            a made-up school, its answers and rows compared on both servers
+    --seed N   --minutes N   --pace N times the clock, without it as fast as they answer
+    --clients N at once   --right node|rust   --plant, a bug it must report
+cargo bright coverage           which branches of the endpoints the corpus never takes
 cargo bright ledger [--write]   compare port/routes.toml with the live router, or write it
 cargo bright sync               name the routes whose Node source changed since they were recorded
 
@@ -124,6 +128,7 @@ fn run() -> Result<bool> {
         "planted" => parity::planted(&Args::parse(raw, parity::OPTIONS)?),
         "bench" => bench::bench(&Args::parse(raw, bench::OPTIONS)?),
         "finishes" => finishes::finishes(&Args::parse(raw, finishes::OPTIONS)?),
+        "traffic" => traffic::traffic(&Args::parse(raw, traffic::OPTIONS)?),
         "coverage" => parity::coverage(&Args::parse(raw, parity::OPTIONS)?),
         "" | "help" | "--help" => {
             print!("{USAGE}");

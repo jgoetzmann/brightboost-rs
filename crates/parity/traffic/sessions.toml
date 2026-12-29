@@ -1,0 +1,377 @@
+# What people at the school do, one block per kind of session. `src/school.rs` draws from these with a seeded
+# generator; steps are written as in the corpus. On top of that a step has:
+#   sometimes = 30         left out in seventy of a hundred sessions
+#   again = 10             sent a second time in ten of a hundred: the answer was lost on its way
+#   draw = "activity"      takes one entry of that list and sets its values as names, also for later steps
+#   one_of = [[…], […]]    one of these runs of steps
+#   access = { … }         what the request reads or changes besides its own user; see `Access` in the code
+# {{int:1:9}}, {{pick:a|b}} and {{uuid}} are drawn, {{me}}, {{course}} and their like are the person's, and the rest
+# is what the session saved. A list sorted by time shows who came first, so what goes into one is a `change`.
+# `weight` is the share of the sessions, `once` lets a person do it once. A session ends when it is refused
+# something it wanted to save.
+
+[[list.activity]]
+module = "k2-stem-tank-trek"
+activity = "tank-trek"
+game = "tank_trek"
+[[list.activity]]
+module = "k2-stem-sequencing"
+activity = "lost-steps"
+game = "boost_path_planner"
+[[list.activity]]
+module = "k2-stem-rhyme-ride"
+activity = "rhyme-ride"
+game = "rhymo_rhyme_rocket"
+[[list.activity]]
+module = "k2-stem-maze-maps"
+activity = "maze-maps"
+game = "maze_maps"
+[[list.activity]]
+module = "k2-stem-move-measure"
+activity = "move-measure"
+game = "move_measure"
+[[list.activity]]
+module = "k2-stem-sky-shield"
+activity = "sky-shield"
+game = "sky_shield"
+[[list.activity]]
+module = "k2-stem-fast-lane"
+activity = "fast-lane"
+game = "fast_lane"
+[[list.activity]]
+module = "k2-stem-qualify-tune-race"
+activity = "qualify-tune-race"
+game = "qualify_tune_race"
+[[list.activity]]
+module = "k2-stem-track-maker"
+activity = "track-maker"
+game = "track_maker"
+[[list.activity]]
+module = "k2-stem-echo-avenue"
+activity = "echo-avenue"
+game = "echo_avenue"
+[[list.activity]]
+module = "k2-stem-waterworks"
+activity = "waterworks"
+game = "waterworks"
+[[list.activity]]
+module = "px-play"
+activity = "px-play-rounds"
+game = "px_rounds"
+
+[[list.challenge]]
+challenge = "hex-hunt"
+flag = "the flag is cipherspace."
+[[list.challenge]]
+challenge = "caesars-secret"
+flag = "theflagisautumnleaves"
+[[list.challenge]]
+challenge = "rsa-rookie"
+flag = "65"
+[[list.challenge]]
+challenge = "port-scan-read"
+flag = "6666"
+
+[[session]]
+name = "a pupil plays"
+who = "pupil"
+weight = 52
+start = [
+  { post = "/api/auth/lookup-code", as = "guest", json = { code = "{{code}}" }, access = { class = "read" } },
+  { get = "/api/classes/by-code/{{code}}", as = "guest", access = { class = "read" } },
+  { post = "/api/auth/class-login", as = "guest", sometimes = 5, json = { courseId = "{{course}}", studentId = "{{me}}", pin = "9999" } },
+  { post = "/api/auth/class-login", as = "guest", json = { courseId = "{{course}}", studentId = "{{me}}", pin = "1234" }, save = { token = "/token" } },
+  { get = ["/api/profile", "/api/progress"] },
+  { get = "/api/avatar/me", access = { work = "add" } },
+  { get = "/api/student/assigned-modules" },
+  { get = ["/api/student/courses", "/api/student/assignments", "/api/modules"], sometimes = 50 },
+]
+rounds = [2, 8]
+round = [
+  { get = "/api/module/{{module}}", draw = "activity" },
+  { get = "/api/get-progress", sometimes = 30 },
+  { post = "/api/progress/checkpoint", sometimes = 15, json = { studentId = "{{me}}", moduleSlug = "k2-stem-great-work", lessonId = "great-work-studio", activityId = "great-work", timeSpentS = "<raw:{{int:5:90}}>" } },
+  { post = "/api/progress/complete-activity", again = 12, json = { moduleSlug = "{{module}}", activityId = "{{activity}}", timeSpentS = "<raw:{{int:5:400}}>", attemptId = "{{uuid}}", result = { gameKey = "{{game}}", score = "<raw:{{int:0:10}}>", total = 10, streakMax = "<raw:{{int:0:10}}>", roundsCompleted = "<raw:{{int:0:6}}>" } } },
+  { get = "/api/avatar/me", access = { work = "add" } },
+  { get = "/api/game/personal-bests", sometimes = 40 },
+]
+end = [
+  { get = "/api/user/xp", access = { work = "add" } },
+  { get = "/api/student/stats" },
+  { get = "/api/avatar/specialty-status", sometimes = 50 },
+  { get = "/api/progress/reedlight/journal", sometimes = 10 },
+  { post = "/api/avatar/select-archetype", sometimes = 20, json = { archetype = "{{pick:AI|QUANTUM|BIOTECH}}" } },
+]
+
+[[session]]
+name = "a pupil makes things"
+who = "pupil"
+weight = 8
+once = true
+start = [
+  { post = "/api/auth/class-login", as = "guest", json = { courseId = "{{course}}", studentId = "{{me}}", pin = "1234" }, save = { token = "/token" } },
+  { get = "/api/creations?courseId={{course}}", access = { work = "read" } },
+  { post = "/api/creations", access = { work = "change" }, json = { courseId = "{{course}}", type = "sound_duet", content = { v = 1, name = "Duo {{int:1:99}}", band = "k2", pulses = 4, layers = { lead = [{ t = "<raw:{{int:4:7}}>", soundId = "clap" }, { t = "<raw:{{int:0:3}}>", soundId = "step" }], partner = [] }, spots = ["tunnel", "tunnel"], coverPose = "highFive" } }, save = { mine = "/id" } },
+  { post = "/api/creations", access = { work = "change" }, json = { courseId = "{{course}}", type = "coach_card", content = { v = 1, band = "k2", event = "{{pick:dash|jump|toss}}", power = "<raw:{{int:0:100}}>", setting = 1, thought = "{{pick:farther|shorter|same}}" } } },
+  { patch = "/api/creations/{{mine}}", json = { status = "SHARED" }, again = 30 },
+  { post = "/api/creations", access = { work = "change" }, json = { courseId = "{{course}}", type = "gear_pair", content = { v = 1, band = "g3_5", drive = 16, goal = 2, fault = 12, fix = "<null>" } }, save = { gears = "/id" } },
+  { get = "/api/creations/{{gears}}" },
+  { put = "/api/great-work/machines/{{uuid}}", json = { courseId = "{{course}}", expectedRevision = "<null>", content = { v = 1, mode = "open", levelKey = "<null>", program = { parts = [{ kind = "arm", id = 1, anchor = { q = 0, r = 0 }, facing = 0, reach = 1, grabbers = 1 }, { kind = "dispenser", id = 2, at = { q = 1, r = 0 }, element = "water" }, { kind = "acceptor", id = 3, at = { q = 0, r = 1 } }], tapes = [{ armId = 1, chips = ["GRAB", "ROTATE_CW", "DROP"] }] }, nameSeed = { adj1 = "a1.clever", adj2 = "a2.copper", noun = "n.wheel", poolLocale = "en" }, iterations = 0 } }, save = { machine = "/id" } },
+  { get = ["/api/great-work/machines?courseId={{course}}", "/api/great-work/machines/{{machine}}?courseId={{course}}"] },
+  { post = "/api/progress/complete-activity", json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", result = { greatWorkSave = { id = "{{machine}}", revision = 1 } } } },
+]
+
+[[session]]
+name = "a pupil checks what they know"
+who = "pupil"
+weight = 6
+once = true
+start = [
+  { post = "/api/auth/class-login", as = "guest", json = { courseId = "{{course}}", studentId = "{{me}}", pin = "1234" }, save = { token = "/token" } },
+  { get = "/api/student/courses/{{course}}/benchmarks" },
+  { get = "/api/student/benchmarks/tr-ba{{class}}-pre" },
+  { post = "/api/student/benchmarks/tr-ba{{class}}-pre/submit", again = 20, json = { answers = [{ questionId = "q1", selectedIndex = "<raw:{{int:0:1}}>" }, { questionId = "q2", selectedIndex = 0 }], timeSpentS = "<raw:{{int:20:300}}>" } },
+  { get = "/api/student/benchmarks/tr-ba{{class}}-post" },
+  { post = "/api/student/benchmarks/tr-ba{{class}}-post/submit", sometimes = 70, json = { answers = [{ questionId = "q1", selectedIndex = 1 }], timeSpentS = 40 } },
+  { post = "/api/pulse", json = { courseId = "{{course}}", kind = "{{pick:PRE|POST}}", score = "<raw:{{int:1:5}}>", answers = { a = 1 } } },
+  { get = "/api/experiments/px-running/variant" },
+  { post = "/api/experiments/px-running/event", json = { eventName = "finish", eventValue = "<raw:{{int:1:9}}>" }, access = { experiments = "change" } },
+]
+
+[[session]]
+name = "a pupil changes their picture"
+who = "pupil"
+weight = 3
+once = true
+start = [
+  { post = "/api/auth/class-login", as = "guest", json = { courseId = "{{course}}", studentId = "{{me}}", pin = "1234" }, save = { token = "/token" } },
+  { post = "/api/edit-profile", json = { name = "Pupil {{int:1:99}}" }, access = { class = "change", work = "change" } },
+  { patch = "/api/user/avatar", json = { avatarUrl = "/robots/a.png" }, access = { class = "change", work = "change" } },
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data; boundary=x", body = "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n", access = { class = "change", work = "change" } },
+  { get = "/api/profile" },
+  { delete = "/api/user/avatar", sometimes = 50, access = { class = "change", work = "change" } },
+  { post = "/api/feedback", json = { role = "student", liked = "{{pick:Everything|The robots}}", pilotInterest = "na" } },
+]
+
+[[session]]
+name = "a teacher watches the class"
+who = "teacher"
+weight = 9
+start = [
+  { post = "/api/login", as = "guest", json = { email = "{{email}}", password = "Password1" }, save = { token = "/token" } },
+  { get = ["/api/profile", "/api/teacher/courses", "/api/module-catalog/families"] },
+]
+rounds = [2, 6]
+round = [
+  { one_of = [
+    [{ get = ["/api/teacher/courses/{{course}}", "/api/teacher/courses/{{course}}/attention"] }],
+    [{ get = ["/api/progress/tr-p{{class}}-{{int:1:20}}?module=k2-stem-tank-trek", "/api/users/tr-p{{class}}-{{int:1:20}}"] }],
+    [{ get = ["/api/teacher/courses/{{course}}/weekly-evidence", "/api/teacher/reports/impact"] }],
+    [{ get = "/api/creations?courseId={{course}}" }, { post = "/api/creations/tr-cr{{class}}-{{int:1:20}}/encourage", again = 20 }],
+    [{ get = ["/api/teacher/courses/{{course}}/benchmarks", "/api/teacher/courses/{{course}}/benchmarks/growth"] }],
+    [{ get = ["/api/teacher/courses/{{course}}/pulse/summary", "/api/teacher/courses/{{course}}/login-cards"] }],
+    [{ get = ["/api/teacher/courses/{{course}}/module-assignments", "/api/teacher/courses/{{course}}/assignments"] }],
+  ] },
+]
+
+[[session]]
+name = "a teacher plans"
+who = "teacher"
+weight = 4
+start = [
+  { post = "/api/login", as = "guest", json = { email = "{{email}}", password = "Password1" }, save = { token = "/token" } },
+  { get = "/api/module-catalog/variants?band=g3_5" },
+  { post = "/api/teacher/courses/{{course}}/assignments", json = { title = "Try it", activityId = "{{activity}}", dueDate = "2027-01-01" }, draw = "activity" },
+  { put = "/api/teacher/courses/{{course}}/band", json = { gradeBand = "g3_5" } },
+  { post = "/api/teacher/courses/{{course}}/module-assignments", json = { moduleVariantId = "classroom-g35-{{pick:sky-shield|fast-lane|maze-maps}}" }, save = { given = "/id" } },
+  { post = "/api/teacher/courses/{{course}}/module-assignments/{{given}}/move", json = { direction = "up" } },
+  { put = "/api/teacher/courses/{{course}}/module-assignments/{{given}}", json = { isLocked = "<raw:{{pick:true|false}}>" } },
+  { delete = "/api/teacher/courses/{{course}}/module-assignments/{{given}}", sometimes = 60 },
+  { get = "/api/teacher/benchmark-templates" },
+  { post = "/api/teacher/courses/{{course}}/benchmarks", json = { templateId = "px-bt-3", kind = "PRE" }, save = { check = "/id" } },
+  { patch = "/api/teacher/courses/{{course}}/benchmarks/{{check}}", json = { status = "CLOSED" } },
+  { put = "/api/teacher/courses/{{course}}", json = { name = "Class {{int:1:99}}" } },
+]
+
+[[session]]
+name = "a teacher prepares and learns"
+who = "teacher"
+weight = 4
+start = [
+  { post = "/api/login", as = "guest", json = { email = "{{email}}", password = "Password1" }, save = { token = "/token" } },
+  { get = ["/api/teacher/prep", "/api/teacher/prep/{{module}}"], draw = "activity" },
+  { put = "/api/teacher/prep/{{module}}/checklist", json = { items = { read = true, play = "<raw:{{pick:true|false}}>" } } },
+  { get = ["/api/teacher/resources", "/api/teacher/resources/px-r-1", "/api/teacher/resources/px-r-1/print"] },
+  { post = "/api/teacher/pd-sessions", json = { date = "2026-12-2{{int:0:8}}", durationMinutes = "<raw:{{int:10:90}}>", topic = "Loops" }, save = { pd = "/id" } },
+  { put = "/api/teacher/pd-sessions/{{pd}}", json = { notes = "Changed" }, again = 20 },
+  { get = "/api/teacher/pd-sessions/hours" },
+  { post = "/api/teacher/pd-reflections", json = { pdSessionId = "{{pd}}", whatWorked = "Pairs" } },
+  { delete = "/api/teacher/pd-sessions/{{pd}}", sometimes = 30 },
+  { get = ["/api/teacher/pd-sessions?includeTemplates=true", "/api/teacher/pd-reflections"], sometimes = 50 },
+  { get = "/api/teacher/faculty-board", access = { board = "read" } },
+  { post = "/api/teacher/faculty-board", json = { title = "Idea", content = "Text {{int:1:999}}" }, access = { board = "change" }, save = { post = "/id" } },
+  { post = "/api/teacher/faculty-board/{{post}}/reply", json = { content = "Deeper" }, access = { board = "change" } },
+]
+
+[[session]]
+name = "a teacher opens another class"
+who = "teacher"
+weight = 3
+start = [
+  { post = "/api/login", as = "guest", json = { email = "{{email}}", password = "Password1" }, save = { token = "/token" } },
+  { post = "/api/teacher/courses", json = { name = "Club {{int:1:99}}", gradeBand = "k2" }, save = { club = "/id" } },
+  { post = "/api/teacher/courses/{{club}}/add-students", json = { students = [{ name = "Ana", icon = "🐶" }, { name = "Bo", icon = "🐱", pin = "1234" }] }, save = { ana = "/students/0/id" } },
+  { post = "/api/teacher/courses/{{club}}/setup-icons", json = { students = [{ studentId = "{{ana}}", icon = "🐢" }] } },
+  { get = "/api/teacher/courses/{{club}}/login-cards" },
+  { delete = "/api/teacher/courses/{{club}}", sometimes = 80 },
+]
+
+[[session]]
+name = "a family gets a home login"
+who = "teacher"
+with = "child"
+weight = 3
+once = true
+start = [
+  { post = "/api/login", as = "guest", json = { email = "{{email}}", password = "Password1" }, save = { token = "/token" } },
+  { post = "/api/teacher/courses/{{course}}/students/{{other}}/home-access/invite", json = { adultEmail = "adult-{{other}}@parity.example", currentPassword = "Password1" }, save_mail = { invite = "adult-{{other}}@[\\s\\S]*token=([0-9a-f]+)" } },
+  { post = "/api/auth/home-access/invite", as = "guest", json = { token = "{{invite}}" } },
+  { get = "/api/auth/home-access/invite/{{invite}}", as = "guest" },
+  { post = "/api/auth/home-access/accept", as = "guest", again = 30, json = { token = "{{invite}}", email = "home-{{other}}@parity.example", password = "Homework1" } },
+  { post = "/api/login", as = "guest", json = { email = "home-{{other}}@parity.example", password = "Homework1" }, save = { home = "/token" } },
+  { get = ["/api/profile", "/api/progress"], as = "raw:Bearer {{home}}" },
+  { post = "/api/auth/home-access/credentials", as = "raw:Bearer {{home}}", json = { currentPassword = "Homework1", email = "new-{{other}}@parity.example" } },
+  { post = "/api/auth/home-access/enable", as = "raw:Bearer {{home}}", json = { email = "x@parity.example", password = "Password1" } },
+]
+
+[[session]]
+name = "a new teacher"
+who = "visitor"
+weight = 2
+start = [
+  { get = ["/", "/health", "/api/ready"], as = "guest" },
+  { options = "/api/signup/teacher", as = "guest", headers = [["Access-Control-Request-Method", "POST"]] },
+  { post = "/api/signup/student", as = "guest", json = { name = "New", email = "pupil-{{me}}@parity.example", password = "Password1" } },
+  { post = "/api/signup/teacher", as = "guest", json = { name = "New {{me}}", email = "{{me}}@parity.example", password = "Password1", school = "Here" }, save = { token = "/token" } },
+  { post = "/api/teacher/courses", json = { name = "First class" }, save = { first = "/id" } },
+  { get = "/api/teacher/courses/{{first}}" },
+  { post = "/api/forgot-password", as = "guest", json = { email = "{{me}}@parity.example" }, save_mail = { reset = "{{me}}@[\\s\\S]*token=([0-9a-f]+)" } },
+  { post = "/api/reset-password", as = "guest", again = 30, json = { token = "{{reset}}", password = "Changed1" } },
+  { post = "/api/login", as = "guest", json = { email = "{{me}}@parity.example", password = "Changed1" }, save = { token = "/token" } },
+  { get = "/api/profile" },
+  # It counts the whole school and is kept for a minute.
+  { get = "/context", as = "guest", access = { everything = "read" } },
+]
+
+[[session]]
+name = "a learner works"
+who = "learner"
+weight = 14
+start = [
+  { get = "/api/auth/cohort-roster/{{code}}", as = "guest", access = { class = "read" } },
+  { post = "/api/auth/pathways-code-login", as = "guest", json = { cohortCode = "{{code}}", userId = "{{me}}", password = "Password1" }, save = { token = "/token" } },
+  { get = "/api/pathways/student/home", access = { work = "add" } },
+  { get = "/api/pathways/onboarding/me", access = { work = "add" } },
+  { patch = "/api/pathways/onboarding/me", json = { completedSteps = ["welcome"] }, sometimes = 40 },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/daily-goals"], access = { work = "add" } },
+]
+rounds = [2, 6]
+round = [
+  { patch = "/api/pathways/student/milestones/section", again = 10, json = { trackSlug = "cyber-launch", moduleSlug = "{{pick:cyber-foundations|digital-safety-sim|m1|m2}}", section = "{{pick:hook|reading|lesson|practice|quiz}}", completed = true, timeSpentMinutes = "<raw:{{int:1:30}}>" } },
+  { one_of = [
+    [{ post = "/api/pathways/student/labs/attempt", again = 20, json = { labSlug = "{{pick:password-strength|phishing-showdown|l1}}", score = "<raw:{{int:0:100}}>", hintsUsed = "<raw:{{int:0:3}}>" } }],
+    [{ draw = "challenge" }, { post = "/api/pathways/challenges/{{challenge}}/hint", sometimes = 50 }, { post = "/api/pathways/challenges/{{challenge}}/submit", json = { submittedFlag = "{{pick:no|{{flag}}}}" } }],
+    [{ post = "/api/pathways/glossary/view", json = { termSlug = "{{pick:firewall|phishing|malware}}" } }, { get = "/api/pathways/glossary/me/stats" }],
+    [{ post = "/api/pathways/student/milestones/homework", json = { trackSlug = "cyber-launch", moduleSlug = "{{pick:cyber-foundations|digital-safety-sim}}", response = "My answer {{int:1:99}}" } }],
+    [{ post = "/api/pathways/student/milestones", json = { trackSlug = "cyber-launch", moduleSlug = "{{pick:cyber-foundations|m3}}", status = "in_progress" } }],
+  ] },
+  { get = "/api/pathways/gamification/me/level", access = { work = "add" } },
+]
+end = [
+  { post = "/api/pathways/gamification/me/activity" },
+  { get = ["/api/pathways/gamification/me/badges", "/api/pathways/gamification/me/events", "/api/pathways/challenges", "/api/pathways/student/labs", "/api/pathways/student/milestones"] },
+  { post = ["/api/pathways/teams", "/api/pathways/teams/join"], json = { name = "Us", joinCode = "ABC234" }, sometimes = 20 },
+  { get = "/api/pathways/teams/me", sometimes = 30 },
+]
+
+[[session]]
+name = "a facilitator watches"
+who = "facilitator"
+weight = 4
+start = [
+  { post = "/api/login", as = "guest", json = { email = "{{email}}", password = "Password1" }, save = { token = "/token" } },
+  { get = "/api/pathways/cohorts" },
+]
+rounds = [2, 5]
+round = [
+  { one_of = [
+    [{ get = ["/api/pathways/cohorts/{{course}}", "/api/pathways/facilitator/cohort/{{course}}/progress"] }],
+    [{ get = ["/api/pathways/facilitator/cohorts/{{course}}/gamification", "/api/pathways/facilitator/cohorts/{{course}}/challenges"] }],
+    [{ get = ["/api/pathways/facilitator/learners", "/api/pathways/facilitator/tracks"] }],
+    [{ get = ["/api/pathways/facilitator/learners/tr-l{{class}}-{{int:1:10}}", "/api/pathways/facilitator/learners/tr-l{{class}}-{{int:1:10}}/gamification"], access = { work = "change" } }],
+    [{ get = ["/api/pathways/facilitator/reports/weekly", "/api/pathways/facilitator/reports/cohort/{{course}}"] }],
+    [{ get = ["/api/pathways/facilitator/reports/outcomes", "/api/pathways/facilitator/reports/engagement"] }],
+    [{ get = "/api/pathways/facilitator/cohorts/{{course}}/export" }],
+  ] },
+]
+
+[[session]]
+name = "a facilitator starts a cohort"
+who = "facilitator"
+with = "guest_learner"
+weight = 3
+once = true
+start = [
+  { post = "/api/login", as = "guest", json = { email = "{{email}}", password = "Password1" }, save = { token = "/token" } },
+  { post = "/api/pathways/cohorts", json = { name = "New {{int:1:99}}", band = "launch", trackIds = ["cyber-launch"] }, save = { new = "/id" } },
+  { put = "/api/pathways/facilitator/cohorts/{{new}}", json = { name = "Named" } },
+  { post = ["/api/pathways/facilitator/cohorts/{{new}}/start", "/api/pathways/facilitator/cohorts/{{new}}/pause"] },
+  { post = "/api/pathways/facilitator/cohorts/{{new}}/regenerate-code", save = { fresh = "/joinCode" } },
+  { post = "/api/pathways/facilitator/cohorts/{{new}}/notes", json = { text = "Day one" } },
+  { post = "/api/pathways/facilitator/cohorts/{{new}}/learners", json = { email = "nobody-{{new}}@parity.example" } },
+  { get = "/api/pathways/cohorts/{{new}}", save = { asked = "/pendingInvites/0/id" } },
+  { delete = "/api/pathways/facilitator/cohorts/{{new}}/invites/{{asked}}" },
+  { post = "/api/pathways/facilitator/cohorts/{{new}}/learners", json = { email = "{{other}}@parity.example" } },
+  { post = "/api/login", as = "guest", json = { email = "{{other}}@parity.example", password = "Password1" }, save = { guest = "/token" } },
+  { get = "/api/pathways/student/invitations", as = "raw:Bearer {{guest}}", save = { invitation = "/invitations/0/id" } },
+  { one_of = [
+    [{ post = "/api/pathways/student/invitations/{{invitation}}/decline", as = "raw:Bearer {{guest}}" }],
+    [{ post = "/api/pathways/student/invitations/{{invitation}}/accept", as = "raw:Bearer {{guest}}", again = 30 }],
+  ] },
+  { get = "/api/pathways/enroll/preview?joinCode={{code}}", as = "raw:Bearer {{guest}}", save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "raw:Bearer {{guest}}", json = { joinCode = "{{code}}", version = "{{version}}" }, again = 30 },
+  { delete = "/api/pathways/facilitator/cohorts/{{course}}/learners/{{other}}", sometimes = 40 },
+  { post = ["/api/pathways/facilitator/cohorts/{{new}}/end", "/api/pathways/facilitator/cohorts/{{new}}/archive"] },
+]
+
+[[session]]
+name = "a learner registers"
+who = "cohort_visitor"
+weight = 2
+start = [
+  { post = "/api/auth/lookup-code", as = "guest", json = { code = "{{code}}" }, access = { class = "read" } },
+  { post = "/api/auth/register-pathways", as = "guest", json = { cohortCode = "{{code}}", displayName = "New {{me}}", email = "{{me}}@parity.example", password = "Password1", birthYear = 2010 }, access = { class = "change", work = "change" }, save = { token = "/token" } },
+  { get = "/api/pathways/student/home", access = { work = "add" } },
+  { post = "/api/student/join-course", again = 30, json = { joinCode = "PXEMPT" }, access = { club = "add" } },
+]
+
+[[session]]
+name = "an admin looks around"
+who = "admin"
+weight = 1
+start = [
+  { get = "/api/admin/metrics", access = { everything = "read" } },
+  { get = "/api/experiments", access = { experiments = "read" } },
+  { post = "/api/experiments", json = { slug = "x-{{int:1:999999}}", name = "Try", hypothesis = "It helps", metric = "finish" }, access = { experiments = "change" }, save = { x = "/id" } },
+  { put = "/api/experiments/{{x}}", json = { status = "running" }, access = { experiments = "change" } },
+  { get = "/api/experiments/px-x-1/results", access = { experiments = "read" } },
+]
+
+[[session]]
+name = "donations arrive"
+who = "visitor"
+weight = 1
+start = [
+  { post = "/api/donations/receipts", as = "guest", again = 30, headers = [["Authorization", "Bearer parity-donation-sync-token-0123456789"]], json = { campaignId = "spring", paymentId = "tr-{{me}}", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00.123Z", paidCents = "<raw:{{int:100:9000}}>", refundedCents = 0 }, access = { donations = "change" } },
+  { get = "/api/donations/progress", as = "guest", access = { donations = "read" } },
+]

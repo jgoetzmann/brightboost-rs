@@ -96,7 +96,7 @@ jobs:
         if: matrix.run == 'corpus'
         run: cargo bright planted
 
-      - name: Branches of the read endpoints
+      - name: Branches of the endpoints
         if: matrix.run == 'coverage'
         run: cargo bright coverage
 
@@ -112,6 +112,20 @@ jobs:
       - name: Node against Rust
         if: matrix.run == 'rust'
         run: cargo bright parity --right rust --rust-bin target/debug/brightboost-server
+
+      # Ten minutes of a school for a pull request, an hour for main.
+      - name: Traffic of a made-up school
+        if: matrix.run == 'rust'
+        env:
+          MINUTES: ${{ github.event_name == 'pull_request' && 10 || 60 }}
+        run: |
+          cargo bright traffic --minutes "$MINUTES" --right rust --rust-bin target/debug/brightboost-server
+          cargo bright traffic --minutes 10 --plant
+
+      # Slower, and seldom different from the run without one: main only.
+      - name: Node against Rust, both behind a pooler in transaction mode
+        if: matrix.run == 'rust' && github.event_name != 'pull_request'
+        run: cargo bright parity --pooler --right rust --rust-bin target/debug/brightboost-server
 
       - name: Finishes at once give every learner what they earned
         if: matrix.run == 'rust'

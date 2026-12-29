@@ -164,6 +164,19 @@ pub struct Together {
     pub chance: bool,
 }
 
+impl Scenario {
+    /// Stands for something that is not in the corpus, in a report.
+    pub fn named(name: String) -> Self {
+        Self {
+            name,
+            own: true,
+            env: BTreeMap::new(),
+            unset: Vec::new(),
+            actions: Vec::new(),
+        }
+    }
+}
+
 impl Action {
     /// The requests in it, as a report names them.
     pub fn labels(&self) -> impl Iterator<Item = &str> {
@@ -376,6 +389,12 @@ impl RawStep {
             None => all.into_iter().map(Action::Request).collect(),
         })
     }
+}
+
+/// The requests of one step that is not in the corpus.
+pub fn specs(step: toml::Value, user: &str) -> Result<Vec<Spec>> {
+    let step: RawStep = step.try_into()?;
+    step.specs(user)
 }
 
 fn repeated(specs: Vec<Spec>, times: usize) -> Vec<Spec> {
