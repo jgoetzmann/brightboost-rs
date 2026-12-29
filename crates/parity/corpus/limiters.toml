@@ -16,6 +16,17 @@ step = [
   { get = "/api/ready", headers = [["X-Forwarded-For", "10.200.0.9, 10.200.0.1"]], expect = 200 },
 ]
 
+# An IPv4 address written as IPv6. Node counts everybody who arrives like that as one client.
+[[scenario]]
+name = "a client by its mapped address"
+own = true
+step = [
+  { get = "/api/ready", headers = [["X-Forwarded-For", "::ffff:10.200.0.1"]], expect = 200 },
+  { get = "/api/ready", headers = [["X-Forwarded-For", "::ffff:10.200.0.2"]], expect = 200, differs = { entry = "An IPv4 client is counted by its address, however it is written", node = { "header ratelimit-remaining" = "998" }, rust = { "header ratelimit-remaining" = "999" } } },
+  # The same client as the last one.
+  { get = "/api/ready", headers = [["X-Forwarded-For", "10.200.0.2"]], expect = 200, differs = { entry = "An IPv4 client is counted by its address, however it is written", node = { "header ratelimit-remaining" = "999" }, rust = { "header ratelimit-remaining" = "998" } } },
+]
+
 [[scenario]]
 name = "contextLimiter"
 own = true
