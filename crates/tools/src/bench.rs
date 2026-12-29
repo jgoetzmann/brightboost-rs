@@ -7,7 +7,7 @@ use std::{
     process::Stdio,
     sync::{
         Arc,
-        atomic::{AtomicBool, AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -67,6 +67,12 @@ const CASES: [(&str, &str, &str); 12] = [
 const READS: u8 = 2;
 /// Before counting starts: Node compiles its hot paths, both fill their caches and pools.
 const WARM_UP: Duration = Duration::from_millis(700);
+/// A round ends when this many requests of each client are answered, however long that takes: far from
+/// the database, a page that asks thirty questions one after another answers nobody within a second.
+const LEAST_ANSWERS: usize = 3;
+/// By then a server that still has not answered has a fault of another kind.
+const ROUND_LIMIT: Duration = Duration::from_secs(60);
+const LOOK_AGAIN: Duration = Duration::from_millis(50);
 const START_LIMIT: Duration = Duration::from_secs(30);
 /// Linux reports process time in hundredths of a second.
 const TICKS_PER_SECOND: f64 = 100.0;
@@ -265,11 +271,12 @@ async fn load(
         Arc::new(AtomicBool::new(false)),
         Arc::new(AtomicBool::new(false)),
     );
+    let answered = Arc::new(AtomicUsize::new(0));
     let mut running = Vec::new();
     for _ in 0..clients {
         let mut client = Client::new(&server.address);
         let (mut request, next) = (request.clone(), next.clone());
-        let (counting, stop) = (counting.clone(), stop.clone());
+        let (counting, stop, answered) = (counting.clone(), stop.clone(), answered.clone());
         running.push(tokio::spawn(async move {
             let mut times = Vec::new();
             while !stop.load(Ordering::Relaxed) {
@@ -282,6 +289,7 @@ async fn load(
                 }
                 if counting.load(Ordering::Relaxed) {
                     times.push(sent.elapsed());
+                    answered.fetch_add(1, Ordering::Relaxed);
                 }
             }
             Ok::<_, Box<dyn std::error::Error + Send + Sync>>(times)
@@ -291,6 +299,10 @@ async fn load(
     let (cpu, from) = (cpu_seconds(pid)?, Instant::now());
     counting.store(true, Ordering::Relaxed);
     tokio::time::sleep(time).await;
+    let least = clients as usize * LEAST_ANSWERS;
+    while answered.load(Ordering::Relaxed) < least && from.elapsed() < ROUND_LIMIT {
+        tokio::time::sleep(LOOK_AGAIN).await;
+    }
     counting.store(false, Ordering::Relaxed);
     let (cpu, elapsed) = (cpu_seconds(pid)? - cpu, from.elapsed());
     stop.store(true, Ordering::Relaxed);
@@ -463,7 +475,18 @@ pub fn bench(args: &Args) -> Result<bool> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Gate, Sample};
+    use std::{
+        process::Stdio,
+        sync::{Arc, atomic::AtomicU32},
+        time::Duration,
+    };
+
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+
+    use super::{Gate, Sample, Server, get, load};
 
     fn sample(cpu_us: f64, p50_us: f64) -> Sample {
         Sample {
@@ -494,5 +517,38 @@ mod tests {
         for wrong in ["", "x", "15,/health", "15,/healt=11", "15,/health=x"] {
             assert!(Gate::parse(wrong, &cases).is_err(), "{wrong}");
         }
+    }
+    /// Slower than the round it is measured in: 300 ms for an answer, 10 ms for a round.
+    #[tokio::test]
+    async fn a_round_waits_for_a_slow_server() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+        let address = listener.local_addr().expect("an address").to_string();
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let mut asked = [0; 1024];
+                    while socket.read(&mut asked).await.is_ok_and(|n| n > 0) {
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
+                        if socket.write_all(answer).await.is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+        let child = tokio::process::Command::new("sleep")
+            .arg("60")
+            .stdin(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .expect("a process whose CPU is read");
+        let server = Server { child, address };
+        let next = Arc::new(AtomicU32::new(0));
+        let time = Duration::from_millis(10);
+        let sample = load(&server, &get("/", None), 2, time, &next)
+            .await
+            .expect("a sample");
+        assert!(sample.p50_us >= 300_000.0, "{sample:?}");
     }
 }
