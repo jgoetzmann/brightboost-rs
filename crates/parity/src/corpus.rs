@@ -122,6 +122,10 @@ struct RawStep {
     /// For requests sent at once: who wins changes the answers and rows, so neither is compared.
     #[serde(default)]
     chance: bool,
+    /// With `hold`: the clients hang up while they wait. Nobody reads an answer, so only what the
+    /// servers do all the same is compared.
+    #[serde(default)]
+    gone: bool,
     /// A query that must return true on both databases.
     holds: Option<String>,
     /// What the mail server, Slack and the analytics host do from now on.
@@ -162,6 +166,7 @@ pub struct Together {
     pub hold: Option<String>,
     pub keep: bool,
     pub chance: bool,
+    pub gone: bool,
 }
 
 impl Scenario {
@@ -358,12 +363,18 @@ impl RawStep {
             .iter()
             .map(|(k, n)| Ok((k.parse()?, *n)))
             .collect::<Result<_>>()?;
+        if self.gone && (self.hold.is_none() || self.chance || !statuses.is_empty()) {
+            return Err(
+                format!("`gone` needs `hold`, and nobody to read a status: {self:?}").into(),
+            );
+        }
         let together = |specs| Together {
             specs,
             statuses: statuses.clone(),
             hold: self.hold.clone(),
             keep: self.keep,
             chance: self.chance,
+            gone: self.gone,
         };
         if !self.together.is_empty() {
             let mut all = Vec::new();

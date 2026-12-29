@@ -363,6 +363,19 @@ step = [
 ]
 
 [[scenario]]
+name = "a tab that is closed while its finish is saved"
+as = "almost"
+step = [
+  # What the server began it brings to its end: the reward, and the record that is written after it.
+  { together = [{ post = "/api/progress/complete-activity", json = { moduleSlug = "px-play", activityId = "px-play-b", attemptId = "00000000-0000-4000-8000-0000000000c1", result = { gameKey = "px_b", score = 4 } } }], hold = """SELECT 1 FROM "Avatar" WHERE "studentId" = 'px-almost' FOR UPDATE""", gone = true },
+  { holds = """SELECT count(*) = 1 FROM "ActivityFinishReceipt" WHERE "attemptId" = '00000000-0000-4000-8000-0000000000c1'""" },
+  { holds = """SELECT "playCount" = 1 AND "bestScore" = 4 FROM "GamePersonalBest" WHERE "studentId" = 'px-almost' AND "gameKey" = 'px_b'""" },
+  # The client asks again with the same attempt when it is back.
+  { post = "/api/progress/complete-activity", json = { moduleSlug = "px-play", activityId = "px-play-b", attemptId = "00000000-0000-4000-8000-0000000000c1", result = { gameKey = "px_b", score = 4 } }, expect = 200 },
+  { get = ["/api/avatar/me", "/api/game/personal-bests"], expect = 200 },
+]
+
+[[scenario]]
 name = "at once: two attempts at one finish"
 step = [
   { together = [

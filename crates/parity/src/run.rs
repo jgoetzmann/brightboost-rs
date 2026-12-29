@@ -397,8 +397,8 @@ impl<'a> Run<'a> {
         let (l, r) = if let Some(hold) = &all.hold {
             let sent = async {
                 try_join!(
-                    pair.left.send_queued(&left, hold, all.keep, !all.chance),
-                    pair.right.send_queued(&right, hold, all.keep, !all.chance)
+                    pair.left.send_queued(&left, hold, all),
+                    pair.right.send_queued(&right, hold, all)
                 )
             };
             let ((l, queued), (r, _)) = in_time(at, sent).await?;
