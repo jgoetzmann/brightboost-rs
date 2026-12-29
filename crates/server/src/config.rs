@@ -40,6 +40,8 @@ pub struct Config {
     pub port: u16,
     pub grace_ms: u64,
     pub database_url: String,
+    /// `DIRECT_URL`: past the pooler, for `release`. The same as the other where there is none.
+    pub direct_url: String,
     pub session_secret: String,
     pub origins: Vec<String>,
     /// `ALLOW_DEV_ROLE_HEADER=1`: `x-role` and `x-user-id` name the user.
@@ -104,6 +106,7 @@ impl Config {
         if mode == Mode::Production && session_secret == DEV_SECRET {
             return Err("SESSION_SECRET is missing or default in production".to_owned());
         }
+        let database_url = var("DATABASE_URL").ok_or("DATABASE_URL is missing")?;
         let extra = var("FRONTEND_ORIGINS")
             .or_else(|| var("FRONTEND_ORIGIN"))
             .or_else(|| var("ALLOWED_ORIGINS"))
@@ -119,7 +122,8 @@ impl Config {
                 .and_then(|p| p.parse().ok())
                 .unwrap_or(DEFAULT_PORT),
             grace_ms: grace_ms(var("SHUTDOWN_GRACE_MS").as_deref()),
-            database_url: var("DATABASE_URL").ok_or("DATABASE_URL is missing")?,
+            direct_url: var("DIRECT_URL").unwrap_or_else(|| database_url.clone()),
+            database_url,
             session_secret,
             origins,
             dev_role_header: var("ALLOW_DEV_ROLE_HEADER").as_deref() == Some("1"),

@@ -1,0 +1,703 @@
+column Ability.archetype: "Archetype" NOT NULL
+column Ability.config: jsonb NOT NULL
+column Ability.id: text NOT NULL
+column Ability.name: text NOT NULL
+column Ability.reqLevel: integer NOT NULL
+constraint Ability.Ability_pkey: PRIMARY KEY (id)
+enum AccountMode: CLASS_CODE_ONLY, EMAIL_ONLY, CLASS_CODE_PLUS_HOME_ACCESS
+column Activity.content: text
+column Activity.id: text NOT NULL
+column Activity.kind: "ActivityKind" NOT NULL
+column Activity.lessonId: text NOT NULL
+column Activity.order: integer NOT NULL
+column Activity.title: text NOT NULL
+column Activity.unitId: text
+constraint Activity.Activity_lessonId_fkey: FOREIGN KEY ("lessonId") REFERENCES "Lesson"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint Activity.Activity_pkey: PRIMARY KEY (id)
+constraint Activity.Activity_unitId_fkey: FOREIGN KEY ("unitId") REFERENCES "Unit"(id) ON UPDATE CASCADE ON DELETE SET NULL
+index Activity.Activity_lessonId_order_key: CREATE UNIQUE INDEX "Activity_lessonId_order_key" ON public."Activity" USING btree ("lessonId", "order")
+index Activity.Activity_unitId_idx: CREATE INDEX "Activity_unitId_idx" ON public."Activity" USING btree ("unitId")
+column ActivityFinishReceipt.attemptId: uuid NOT NULL
+column ActivityFinishReceipt.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column ActivityFinishReceipt.isReplay: boolean NOT NULL
+column ActivityFinishReceipt.progressId: text NOT NULL
+constraint ActivityFinishReceipt.ActivityFinishReceipt_pkey: PRIMARY KEY ("progressId", "attemptId")
+constraint ActivityFinishReceipt.ActivityFinishReceipt_progressId_fkey: FOREIGN KEY ("progressId") REFERENCES "Progress"(id) ON UPDATE CASCADE ON DELETE CASCADE
+enum ActivityKind: INFO, INTERACT
+enum Archetype: AI, QUANTUM, BIOTECH
+column Assignment.activityId: text
+column Assignment.courseId: text NOT NULL
+column Assignment.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column Assignment.description: text
+column Assignment.dueDate: text NOT NULL
+column Assignment.id: text NOT NULL
+column Assignment.status: text NOT NULL
+column Assignment.title: text NOT NULL
+column Assignment.updatedAt: timestamp(3) without time zone NOT NULL
+constraint Assignment.Assignment_courseId_fkey: FOREIGN KEY ("courseId") REFERENCES "Course"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint Assignment.Assignment_pkey: PRIMARY KEY (id)
+index Assignment.Assignment_courseId_idx: CREATE INDEX "Assignment_courseId_idx" ON public."Assignment" USING btree ("courseId")
+column AuditLog.action: text NOT NULL
+column AuditLog.actorId: text
+column AuditLog.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column AuditLog.id: text NOT NULL
+column AuditLog.meta: jsonb
+constraint AuditLog.AuditLog_pkey: PRIMARY KEY (id)
+column Avatar.archetype: "Archetype"
+column Avatar.control: integer NOT NULL DEFAULT 0
+column Avatar.energy: integer NOT NULL DEFAULT 100
+column Avatar.focus: integer NOT NULL DEFAULT 0
+column Avatar.hp: integer NOT NULL DEFAULT 100
+column Avatar.id: text NOT NULL
+column Avatar.level: integer NOT NULL DEFAULT 1
+column Avatar.speed: integer NOT NULL DEFAULT 0
+column Avatar.stage: "AvatarStage" NOT NULL DEFAULT 'GENERAL'::"AvatarStage"
+column Avatar.studentId: text NOT NULL
+column Avatar.xp: integer NOT NULL DEFAULT 0
+constraint Avatar.Avatar_pkey: PRIMARY KEY (id)
+constraint Avatar.Avatar_studentId_fkey: FOREIGN KEY ("studentId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE
+index Avatar.Avatar_studentId_key: CREATE UNIQUE INDEX "Avatar_studentId_key" ON public."Avatar" USING btree ("studentId")
+enum AvatarStage: GENERAL, SPECIALIZED
+column Badge.criteria: text NOT NULL
+column Badge.iconKey: text NOT NULL
+column Badge.id: text NOT NULL
+column Badge.moduleId: text NOT NULL
+column Badge.name: text NOT NULL
+column Badge.slug: text NOT NULL
+column Badge.xpBonus: integer NOT NULL DEFAULT 0
+constraint Badge.Badge_moduleId_fkey: FOREIGN KEY ("moduleId") REFERENCES "Module"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint Badge.Badge_pkey: PRIMARY KEY (id)
+index Badge.Badge_slug_key: CREATE UNIQUE INDEX "Badge_slug_key" ON public."Badge" USING btree (slug)
+column BenchmarkAssignment.courseId: text NOT NULL
+column BenchmarkAssignment.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column BenchmarkAssignment.id: text NOT NULL
+column BenchmarkAssignment.kind: "BenchmarkKind" NOT NULL
+column BenchmarkAssignment.status: "BenchmarkStatus" NOT NULL DEFAULT 'OPEN'::"BenchmarkStatus"
+column BenchmarkAssignment.templateId: text NOT NULL
+constraint BenchmarkAssignment.BenchmarkAssignment_courseId_fkey: FOREIGN KEY ("courseId") REFERENCES "Course"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint BenchmarkAssignment.BenchmarkAssignment_pkey: PRIMARY KEY (id)
+constraint BenchmarkAssignment.BenchmarkAssignment_templateId_fkey: FOREIGN KEY ("templateId") REFERENCES "BenchmarkTemplate"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index BenchmarkAssignment.BenchmarkAssignment_courseId_idx: CREATE INDEX "BenchmarkAssignment_courseId_idx" ON public."BenchmarkAssignment" USING btree ("courseId")
+index BenchmarkAssignment.BenchmarkAssignment_courseId_templateId_kind_key: CREATE UNIQUE INDEX "BenchmarkAssignment_courseId_templateId_kind_key" ON public."BenchmarkAssignment" USING btree ("courseId", "templateId", kind)
+column BenchmarkAttempt.answers: jsonb NOT NULL
+column BenchmarkAttempt.assignmentId: text NOT NULL
+column BenchmarkAttempt.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column BenchmarkAttempt.id: text NOT NULL
+column BenchmarkAttempt.score: integer NOT NULL
+column BenchmarkAttempt.studentId: text NOT NULL
+column BenchmarkAttempt.timeSpentS: integer NOT NULL
+column BenchmarkAttempt.totalQuestions: integer NOT NULL
+constraint BenchmarkAttempt.BenchmarkAttempt_assignmentId_fkey: FOREIGN KEY ("assignmentId") REFERENCES "BenchmarkAssignment"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint BenchmarkAttempt.BenchmarkAttempt_pkey: PRIMARY KEY (id)
+constraint BenchmarkAttempt.BenchmarkAttempt_studentId_fkey: FOREIGN KEY ("studentId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index BenchmarkAttempt.BenchmarkAttempt_assignmentId_idx: CREATE INDEX "BenchmarkAttempt_assignmentId_idx" ON public."BenchmarkAttempt" USING btree ("assignmentId")
+index BenchmarkAttempt.BenchmarkAttempt_assignmentId_studentId_key: CREATE UNIQUE INDEX "BenchmarkAttempt_assignmentId_studentId_key" ON public."BenchmarkAttempt" USING btree ("assignmentId", "studentId")
+index BenchmarkAttempt.BenchmarkAttempt_studentId_idx: CREATE INDEX "BenchmarkAttempt_studentId_idx" ON public."BenchmarkAttempt" USING btree ("studentId")
+enum BenchmarkKind: PRE, POST
+enum BenchmarkStatus: OPEN, CLOSED
+column BenchmarkTemplate.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column BenchmarkTemplate.gradeRange: text NOT NULL
+column BenchmarkTemplate.id: text NOT NULL
+column BenchmarkTemplate.questions: jsonb NOT NULL
+column BenchmarkTemplate.subject: text NOT NULL
+column BenchmarkTemplate.title: text NOT NULL
+constraint BenchmarkTemplate.BenchmarkTemplate_pkey: PRIMARY KEY (id)
+column ClassModuleAssignment.assignedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column ClassModuleAssignment.courseId: text NOT NULL
+column ClassModuleAssignment.dueAt: timestamp(3) without time zone
+column ClassModuleAssignment.id: text NOT NULL
+column ClassModuleAssignment.isLocked: boolean NOT NULL DEFAULT false
+column ClassModuleAssignment.moduleVariantId: text NOT NULL
+column ClassModuleAssignment.orderIndex: integer NOT NULL DEFAULT 0
+constraint ClassModuleAssignment.ClassModuleAssignment_courseId_fkey: FOREIGN KEY ("courseId") REFERENCES "Course"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint ClassModuleAssignment.ClassModuleAssignment_moduleVariantId_fkey: FOREIGN KEY ("moduleVariantId") REFERENCES "ModuleVariant"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint ClassModuleAssignment.ClassModuleAssignment_pkey: PRIMARY KEY (id)
+index ClassModuleAssignment.ClassModuleAssignment_courseId_idx: CREATE INDEX "ClassModuleAssignment_courseId_idx" ON public."ClassModuleAssignment" USING btree ("courseId")
+index ClassModuleAssignment.ClassModuleAssignment_courseId_moduleVariantId_key: CREATE UNIQUE INDEX "ClassModuleAssignment_courseId_moduleVariantId_key" ON public."ClassModuleAssignment" USING btree ("courseId", "moduleVariantId")
+column Course.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column Course.defaultLanguage: text NOT NULL DEFAULT 'en'::text
+column Course.gradeBand: text NOT NULL DEFAULT 'k2'::text
+column Course.id: text NOT NULL
+column Course.joinCode: text NOT NULL
+column Course.kind: text NOT NULL DEFAULT 'class'::text
+column Course.name: text NOT NULL
+column Course.teacherId: text NOT NULL
+column Course.updatedAt: timestamp(3) without time zone NOT NULL
+constraint Course.Course_pkey: PRIMARY KEY (id)
+constraint Course.Course_teacherId_fkey: FOREIGN KEY ("teacherId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index Course.Course_joinCode_key: CREATE UNIQUE INDEX "Course_joinCode_key" ON public."Course" USING btree ("joinCode")
+index Course.Course_teacherId_idx: CREATE INDEX "Course_teacherId_idx" ON public."Course" USING btree ("teacherId")
+column Creation.authorId: text NOT NULL
+column Creation.content: jsonb NOT NULL
+column Creation.courseId: text NOT NULL
+column Creation.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column Creation.encouragements: integer NOT NULL DEFAULT 0
+column Creation.id: text NOT NULL
+column Creation.status: "CreationStatus" NOT NULL DEFAULT 'IN_PROGRESS'::"CreationStatus"
+column Creation.title: text
+column Creation.type: text NOT NULL
+column Creation.updatedAt: timestamp(3) without time zone NOT NULL
+constraint Creation.Creation_authorId_fkey: FOREIGN KEY ("authorId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint Creation.Creation_courseId_fkey: FOREIGN KEY ("courseId") REFERENCES "Course"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint Creation.Creation_pkey: PRIMARY KEY (id)
+index Creation.Creation_authorId_idx: CREATE INDEX "Creation_authorId_idx" ON public."Creation" USING btree ("authorId")
+index Creation.Creation_courseId_status_idx: CREATE INDEX "Creation_courseId_status_idx" ON public."Creation" USING btree ("courseId", status)
+enum CreationStatus: IN_PROGRESS, SHARED, COMPLETE
+column DonationReceipt.campaignId: character varying(128) NOT NULL
+column DonationReceipt.paidAt: timestamp(3) with time zone NOT NULL
+column DonationReceipt.paidCents: integer NOT NULL
+column DonationReceipt.paymentId: character varying(128) NOT NULL
+column DonationReceipt.refundedCents: integer NOT NULL DEFAULT 0
+constraint DonationReceipt.DonationReceipt_check: CHECK ((("refundedCents" >= 0) AND ("refundedCents" <= "paidCents")))
+constraint DonationReceipt.DonationReceipt_paidCents_check: CHECK (("paidCents" > 0))
+constraint DonationReceipt.DonationReceipt_pkey: PRIMARY KEY ("campaignId", "paymentId")
+column Enrollment.courseId: text NOT NULL
+column Enrollment.enrolledAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column Enrollment.grade: text
+column Enrollment.id: text NOT NULL
+column Enrollment.studentId: text NOT NULL
+constraint Enrollment.Enrollment_courseId_fkey: FOREIGN KEY ("courseId") REFERENCES "Course"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint Enrollment.Enrollment_pkey: PRIMARY KEY (id)
+constraint Enrollment.Enrollment_studentId_fkey: FOREIGN KEY ("studentId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index Enrollment.Enrollment_courseId_idx: CREATE INDEX "Enrollment_courseId_idx" ON public."Enrollment" USING btree ("courseId")
+index Enrollment.Enrollment_studentId_courseId_key: CREATE UNIQUE INDEX "Enrollment_studentId_courseId_key" ON public."Enrollment" USING btree ("studentId", "courseId")
+column Experiment.completedAt: timestamp(3) without time zone
+column Experiment.conclusion: text
+column Experiment.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column Experiment.createdBy: text NOT NULL
+column Experiment.hypothesis: text NOT NULL
+column Experiment.id: text NOT NULL
+column Experiment.metric: text NOT NULL
+column Experiment.name: text NOT NULL
+column Experiment.slug: text NOT NULL
+column Experiment.status: text NOT NULL DEFAULT 'draft'::text
+column Experiment.trafficSplit: integer NOT NULL DEFAULT 50
+constraint Experiment.Experiment_pkey: PRIMARY KEY (id)
+index Experiment.Experiment_slug_key: CREATE UNIQUE INDEX "Experiment_slug_key" ON public."Experiment" USING btree (slug)
+index Experiment.Experiment_status_idx: CREATE INDEX "Experiment_status_idx" ON public."Experiment" USING btree (status)
+column ExperimentAssignment.assignedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column ExperimentAssignment.experimentId: text NOT NULL
+column ExperimentAssignment.id: text NOT NULL
+column ExperimentAssignment.userId: text NOT NULL
+column ExperimentAssignment.variant: text NOT NULL
+constraint ExperimentAssignment.ExperimentAssignment_experimentId_fkey: FOREIGN KEY ("experimentId") REFERENCES "Experiment"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint ExperimentAssignment.ExperimentAssignment_pkey: PRIMARY KEY (id)
+index ExperimentAssignment.ExperimentAssignment_experimentId_userId_key: CREATE UNIQUE INDEX "ExperimentAssignment_experimentId_userId_key" ON public."ExperimentAssignment" USING btree ("experimentId", "userId")
+index ExperimentAssignment.ExperimentAssignment_experimentId_variant_idx: CREATE INDEX "ExperimentAssignment_experimentId_variant_idx" ON public."ExperimentAssignment" USING btree ("experimentId", variant)
+column ExperimentEvent.eventName: text NOT NULL
+column ExperimentEvent.eventValue: double precision
+column ExperimentEvent.experimentId: text NOT NULL
+column ExperimentEvent.id: text NOT NULL
+column ExperimentEvent.metadata: jsonb
+column ExperimentEvent.timestamp: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column ExperimentEvent.userId: text NOT NULL
+column ExperimentEvent.variant: text NOT NULL
+constraint ExperimentEvent.ExperimentEvent_experimentId_fkey: FOREIGN KEY ("experimentId") REFERENCES "Experiment"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint ExperimentEvent.ExperimentEvent_pkey: PRIMARY KEY (id)
+index ExperimentEvent.ExperimentEvent_experimentId_eventName_idx: CREATE INDEX "ExperimentEvent_experimentId_eventName_idx" ON public."ExperimentEvent" USING btree ("experimentId", "eventName")
+index ExperimentEvent.ExperimentEvent_experimentId_variant_idx: CREATE INDEX "ExperimentEvent_experimentId_variant_idx" ON public."ExperimentEvent" USING btree ("experimentId", variant)
+column FacultyPost.authorId: text NOT NULL
+column FacultyPost.content: text NOT NULL
+column FacultyPost.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column FacultyPost.id: text NOT NULL
+column FacultyPost.isPinned: boolean NOT NULL DEFAULT false
+column FacultyPost.moduleSlug: text
+column FacultyPost.parentId: text
+column FacultyPost.title: text
+column FacultyPost.updatedAt: timestamp(3) without time zone NOT NULL
+constraint FacultyPost.FacultyPost_authorId_fkey: FOREIGN KEY ("authorId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint FacultyPost.FacultyPost_parentId_fkey: FOREIGN KEY ("parentId") REFERENCES "FacultyPost"(id) ON UPDATE CASCADE ON DELETE SET NULL
+constraint FacultyPost.FacultyPost_pkey: PRIMARY KEY (id)
+index FacultyPost.FacultyPost_authorId_idx: CREATE INDEX "FacultyPost_authorId_idx" ON public."FacultyPost" USING btree ("authorId")
+index FacultyPost.FacultyPost_moduleSlug_idx: CREATE INDEX "FacultyPost_moduleSlug_idx" ON public."FacultyPost" USING btree ("moduleSlug")
+index FacultyPost.FacultyPost_parentId_idx: CREATE INDEX "FacultyPost_parentId_idx" ON public."FacultyPost" USING btree ("parentId")
+column Feedback.confused: text
+column Feedback.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column Feedback.email: text
+column Feedback.id: text NOT NULL
+column Feedback.liked: text
+column Feedback.pilotInterest: text
+column Feedback.role: text
+column Feedback.strongest: text
+column Feedback.userId: text
+column Feedback.wantsFollowUp: boolean NOT NULL DEFAULT false
+constraint Feedback.Feedback_pkey: PRIMARY KEY (id)
+constraint Feedback.Feedback_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE SET NULL
+index Feedback.Feedback_userId_idx: CREATE INDEX "Feedback_userId_idx" ON public."Feedback" USING btree ("userId")
+column GamePersonalBest.bestRoundsCompleted: integer NOT NULL DEFAULT 0
+column GamePersonalBest.bestScore: integer NOT NULL DEFAULT 0
+column GamePersonalBest.bestStreak: integer NOT NULL DEFAULT 0
+column GamePersonalBest.firstPlayedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column GamePersonalBest.gameKey: text NOT NULL
+column GamePersonalBest.id: text NOT NULL
+column GamePersonalBest.lastPlayedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column GamePersonalBest.lastScore: integer NOT NULL DEFAULT 0
+column GamePersonalBest.meta: jsonb
+column GamePersonalBest.playCount: integer NOT NULL DEFAULT 0
+column GamePersonalBest.studentId: text NOT NULL
+constraint GamePersonalBest.GamePersonalBest_pkey: PRIMARY KEY (id)
+constraint GamePersonalBest.GamePersonalBest_studentId_fkey: FOREIGN KEY ("studentId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index GamePersonalBest.GamePersonalBest_studentId_gameKey_key: CREATE UNIQUE INDEX "GamePersonalBest_studentId_gameKey_key" ON public."GamePersonalBest" USING btree ("studentId", "gameKey")
+index GamePersonalBest.GamePersonalBest_studentId_idx: CREATE INDEX "GamePersonalBest_studentId_idx" ON public."GamePersonalBest" USING btree ("studentId")
+column HomeAccessInvite.adultEmail: text NOT NULL
+column HomeAccessInvite.courseId: text
+column HomeAccessInvite.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column HomeAccessInvite.enrollmentId: text
+column HomeAccessInvite.expiresAt: timestamp(3) without time zone NOT NULL
+column HomeAccessInvite.id: text NOT NULL
+column HomeAccessInvite.invitedById: text NOT NULL
+column HomeAccessInvite.revokedAt: timestamp(3) without time zone
+column HomeAccessInvite.studentId: text NOT NULL
+column HomeAccessInvite.tokenHash: text NOT NULL
+column HomeAccessInvite.usedAt: timestamp(3) without time zone
+constraint HomeAccessInvite.HomeAccessInvite_enrollmentId_fkey: FOREIGN KEY ("enrollmentId") REFERENCES "Enrollment"(id) ON UPDATE CASCADE ON DELETE SET NULL
+constraint HomeAccessInvite.HomeAccessInvite_invitedById_fkey: FOREIGN KEY ("invitedById") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint HomeAccessInvite.HomeAccessInvite_pkey: PRIMARY KEY (id)
+constraint HomeAccessInvite.HomeAccessInvite_studentId_fkey: FOREIGN KEY ("studentId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE
+index HomeAccessInvite.HomeAccessInvite_courseId_idx: CREATE INDEX "HomeAccessInvite_courseId_idx" ON public."HomeAccessInvite" USING btree ("courseId")
+index HomeAccessInvite.HomeAccessInvite_enrollmentId_idx: CREATE INDEX "HomeAccessInvite_enrollmentId_idx" ON public."HomeAccessInvite" USING btree ("enrollmentId")
+index HomeAccessInvite.HomeAccessInvite_expiresAt_idx: CREATE INDEX "HomeAccessInvite_expiresAt_idx" ON public."HomeAccessInvite" USING btree ("expiresAt")
+index HomeAccessInvite.HomeAccessInvite_studentId_idx: CREATE INDEX "HomeAccessInvite_studentId_idx" ON public."HomeAccessInvite" USING btree ("studentId")
+index HomeAccessInvite.HomeAccessInvite_tokenHash_key: CREATE UNIQUE INDEX "HomeAccessInvite_tokenHash_key" ON public."HomeAccessInvite" USING btree ("tokenHash")
+column Lesson.id: text NOT NULL
+column Lesson.order: integer NOT NULL
+column Lesson.title: text NOT NULL
+column Lesson.unitId: text NOT NULL
+constraint Lesson.Lesson_pkey: PRIMARY KEY (id)
+constraint Lesson.Lesson_unitId_fkey: FOREIGN KEY ("unitId") REFERENCES "Unit"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index Lesson.Lesson_unitId_idx: CREATE INDEX "Lesson_unitId_idx" ON public."Lesson" USING btree ("unitId")
+column Match.band: text NOT NULL
+column Match.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column Match.id: text NOT NULL
+column Match.player1Id: text NOT NULL
+column Match.player2Id: text
+column Match.status: "MatchStatus" NOT NULL DEFAULT 'PENDING'::"MatchStatus"
+column Match.updatedAt: timestamp(3) without time zone NOT NULL
+column Match.winnerId: text
+constraint Match.Match_pkey: PRIMARY KEY (id)
+constraint Match.Match_player1Id_fkey: FOREIGN KEY ("player1Id") REFERENCES "Avatar"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint Match.Match_player2Id_fkey: FOREIGN KEY ("player2Id") REFERENCES "Avatar"(id) ON UPDATE CASCADE ON DELETE SET NULL
+index Match.Match_player1Id_idx: CREATE INDEX "Match_player1Id_idx" ON public."Match" USING btree ("player1Id")
+index Match.Match_player2Id_idx: CREATE INDEX "Match_player2Id_idx" ON public."Match" USING btree ("player2Id")
+index Match.Match_status_band_idx: CREATE INDEX "Match_status_band_idx" ON public."Match" USING btree (status, band)
+enum MatchStatus: PENDING, ACTIVE, COMPLETED, FORFEIT
+column MatchTurn.action: jsonb NOT NULL
+column MatchTurn.actorId: text NOT NULL
+column MatchTurn.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column MatchTurn.id: text NOT NULL
+column MatchTurn.matchId: text NOT NULL
+column MatchTurn.round: integer NOT NULL
+constraint MatchTurn.MatchTurn_matchId_fkey: FOREIGN KEY ("matchId") REFERENCES "Match"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint MatchTurn.MatchTurn_pkey: PRIMARY KEY (id)
+index MatchTurn.MatchTurn_matchId_idx: CREATE INDEX "MatchTurn_matchId_idx" ON public."MatchTurn" USING btree ("matchId")
+column Module.description: text NOT NULL
+column Module.id: text NOT NULL
+column Module.level: text NOT NULL
+column Module.published: boolean NOT NULL DEFAULT false
+column Module.slug: text NOT NULL
+column Module.title: text NOT NULL
+constraint Module.Module_pkey: PRIMARY KEY (id)
+index Module.Module_slug_key: CREATE UNIQUE INDEX "Module_slug_key" ON public."Module" USING btree (slug)
+column ModuleFamily.iconEmoji: text NOT NULL DEFAULT '🔬'::text
+column ModuleFamily.id: text NOT NULL
+column ModuleFamily.key: text NOT NULL
+column ModuleFamily.title: text NOT NULL
+constraint ModuleFamily.ModuleFamily_pkey: PRIMARY KEY (id)
+index ModuleFamily.ModuleFamily_key_key: CREATE UNIQUE INDEX "ModuleFamily_key_key" ON public."ModuleFamily" USING btree (key)
+column ModuleVariant.band: text NOT NULL
+column ModuleVariant.contentConfig: jsonb
+column ModuleVariant.familyId: text NOT NULL
+column ModuleVariant.id: text NOT NULL
+column ModuleVariant.moduleSlug: text
+column ModuleVariant.status: text NOT NULL DEFAULT 'active'::text
+column ModuleVariant.subtitle: text
+column ModuleVariant.title: text NOT NULL
+column ModuleVariant.version: text NOT NULL DEFAULT '1.0'::text
+constraint ModuleVariant.ModuleVariant_familyId_fkey: FOREIGN KEY ("familyId") REFERENCES "ModuleFamily"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint ModuleVariant.ModuleVariant_pkey: PRIMARY KEY (id)
+index ModuleVariant.ModuleVariant_band_idx: CREATE INDEX "ModuleVariant_band_idx" ON public."ModuleVariant" USING btree (band)
+index ModuleVariant.ModuleVariant_familyId_band_version_key: CREATE UNIQUE INDEX "ModuleVariant_familyId_band_version_key" ON public."ModuleVariant" USING btree ("familyId", band, version)
+index ModuleVariant.ModuleVariant_familyId_idx: CREATE INDEX "ModuleVariant_familyId_idx" ON public."ModuleVariant" USING btree ("familyId")
+column PDReflection.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PDReflection.id: text NOT NULL
+column PDReflection.moduleSlug: text
+column PDReflection.pdSessionId: text NOT NULL
+column PDReflection.studentObservations: text
+column PDReflection.teacherId: text NOT NULL
+column PDReflection.updatedAt: timestamp(3) without time zone NOT NULL
+column PDReflection.whatToChange: text
+column PDReflection.whatWorked: text
+constraint PDReflection.PDReflection_pdSessionId_fkey: FOREIGN KEY ("pdSessionId") REFERENCES "PDSession"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint PDReflection.PDReflection_pkey: PRIMARY KEY (id)
+constraint PDReflection.PDReflection_teacherId_fkey: FOREIGN KEY ("teacherId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE
+index PDReflection.PDReflection_pdSessionId_idx: CREATE INDEX "PDReflection_pdSessionId_idx" ON public."PDReflection" USING btree ("pdSessionId")
+index PDReflection.PDReflection_teacherId_idx: CREATE INDEX "PDReflection_teacherId_idx" ON public."PDReflection" USING btree ("teacherId")
+column PDSession.actionItems: jsonb
+column PDSession.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PDSession.date: timestamp(3) without time zone NOT NULL
+column PDSession.durationMinutes: integer NOT NULL
+column PDSession.facilitator: text
+column PDSession.id: text NOT NULL
+column PDSession.isTemplate: boolean NOT NULL DEFAULT false
+column PDSession.notes: text
+column PDSession.relatedModuleSlugs: jsonb
+column PDSession.teacherId: text NOT NULL
+column PDSession.topic: text NOT NULL
+column PDSession.updatedAt: timestamp(3) without time zone NOT NULL
+constraint PDSession.PDSession_pkey: PRIMARY KEY (id)
+constraint PDSession.PDSession_teacherId_fkey: FOREIGN KEY ("teacherId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE
+index PDSession.PDSession_teacherId_idx: CREATE INDEX "PDSession_teacherId_idx" ON public."PDSession" USING btree ("teacherId")
+column PasswordResetToken.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PasswordResetToken.expiresAt: timestamp(3) without time zone NOT NULL
+column PasswordResetToken.id: text NOT NULL
+column PasswordResetToken.token: text NOT NULL
+column PasswordResetToken.usedAt: timestamp(3) without time zone
+column PasswordResetToken.userId: text NOT NULL
+constraint PasswordResetToken.PasswordResetToken_pkey: PRIMARY KEY (id)
+constraint PasswordResetToken.PasswordResetToken_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE
+index PasswordResetToken.PasswordResetToken_token_idx: CREATE INDEX "PasswordResetToken_token_idx" ON public."PasswordResetToken" USING btree (token)
+index PasswordResetToken.PasswordResetToken_token_key: CREATE UNIQUE INDEX "PasswordResetToken_token_key" ON public."PasswordResetToken" USING btree (token)
+index PasswordResetToken.PasswordResetToken_userId_idx: CREATE INDEX "PasswordResetToken_userId_idx" ON public."PasswordResetToken" USING btree ("userId")
+column PathwayBadge.earnedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayBadge.id: text NOT NULL
+column PathwayBadge.metadata: jsonb
+column PathwayBadge.slug: text NOT NULL
+column PathwayBadge.userId: text NOT NULL
+constraint PathwayBadge.PathwayBadge_pkey: PRIMARY KEY (id)
+constraint PathwayBadge.PathwayBadge_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PathwayBadge.PathwayBadge_userId_earnedAt_idx: CREATE INDEX "PathwayBadge_userId_earnedAt_idx" ON public."PathwayBadge" USING btree ("userId", "earnedAt")
+index PathwayBadge.PathwayBadge_userId_slug_key: CREATE UNIQUE INDEX "PathwayBadge_userId_slug_key" ON public."PathwayBadge" USING btree ("userId", slug)
+column PathwayCohort.band: text NOT NULL
+column PathwayCohort.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayCohort.description: text
+column PathwayCohort.endDate: timestamp(3) without time zone
+column PathwayCohort.facilitatorId: text NOT NULL
+column PathwayCohort.id: text NOT NULL
+column PathwayCohort.joinCode: text NOT NULL
+column PathwayCohort.maxEnrollment: integer DEFAULT 25
+column PathwayCohort.name: text NOT NULL
+column PathwayCohort.notes: jsonb
+column PathwayCohort.sitePartner: text
+column PathwayCohort.startDate: timestamp(3) without time zone
+column PathwayCohort.status: text NOT NULL DEFAULT 'draft'::text
+column PathwayCohort.trackIds: text[]
+column PathwayCohort.updatedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+constraint PathwayCohort.PathwayCohort_facilitatorId_fkey: FOREIGN KEY ("facilitatorId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint PathwayCohort.PathwayCohort_pkey: PRIMARY KEY (id)
+index PathwayCohort.PathwayCohort_facilitatorId_idx: CREATE INDEX "PathwayCohort_facilitatorId_idx" ON public."PathwayCohort" USING btree ("facilitatorId")
+index PathwayCohort.PathwayCohort_joinCode_key: CREATE UNIQUE INDEX "PathwayCohort_joinCode_key" ON public."PathwayCohort" USING btree ("joinCode")
+index PathwayCohort.PathwayCohort_status_idx: CREATE INDEX "PathwayCohort_status_idx" ON public."PathwayCohort" USING btree (status)
+column PathwayCtfAttempt.challengeSlug: text NOT NULL
+column PathwayCtfAttempt.hintsUsed: integer NOT NULL DEFAULT 0
+column PathwayCtfAttempt.id: text NOT NULL
+column PathwayCtfAttempt.isCorrect: boolean NOT NULL DEFAULT false
+column PathwayCtfAttempt.submittedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayCtfAttempt.submittedFlag: text NOT NULL
+column PathwayCtfAttempt.teamId: text
+column PathwayCtfAttempt.timeSpentSec: integer NOT NULL DEFAULT 0
+column PathwayCtfAttempt.userId: text NOT NULL
+constraint PathwayCtfAttempt.PathwayCtfAttempt_pkey: PRIMARY KEY (id)
+constraint PathwayCtfAttempt.PathwayCtfAttempt_teamId_fkey: FOREIGN KEY ("teamId") REFERENCES "PathwayCtfTeam"(id) ON UPDATE CASCADE ON DELETE SET NULL
+constraint PathwayCtfAttempt.PathwayCtfAttempt_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PathwayCtfAttempt.PathwayCtfAttempt_teamId_challengeSlug_idx: CREATE INDEX "PathwayCtfAttempt_teamId_challengeSlug_idx" ON public."PathwayCtfAttempt" USING btree ("teamId", "challengeSlug")
+index PathwayCtfAttempt.PathwayCtfAttempt_userId_challengeSlug_idx: CREATE INDEX "PathwayCtfAttempt_userId_challengeSlug_idx" ON public."PathwayCtfAttempt" USING btree ("userId", "challengeSlug")
+index PathwayCtfAttempt.PathwayCtfAttempt_userId_isCorrect_idx: CREATE INDEX "PathwayCtfAttempt_userId_isCorrect_idx" ON public."PathwayCtfAttempt" USING btree ("userId", "isCorrect")
+column PathwayCtfSolve.category: text NOT NULL
+column PathwayCtfSolve.challengeSlug: text NOT NULL
+column PathwayCtfSolve.difficulty: text NOT NULL
+column PathwayCtfSolve.hintsUsed: integer NOT NULL DEFAULT 0
+column PathwayCtfSolve.id: text NOT NULL
+column PathwayCtfSolve.solvedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayCtfSolve.teamId: text
+column PathwayCtfSolve.totalAttempts: integer NOT NULL DEFAULT 1
+column PathwayCtfSolve.userId: text NOT NULL
+constraint PathwayCtfSolve.PathwayCtfSolve_pkey: PRIMARY KEY (id)
+constraint PathwayCtfSolve.PathwayCtfSolve_teamId_fkey: FOREIGN KEY ("teamId") REFERENCES "PathwayCtfTeam"(id) ON UPDATE CASCADE ON DELETE SET NULL
+constraint PathwayCtfSolve.PathwayCtfSolve_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PathwayCtfSolve.PathwayCtfSolve_category_idx: CREATE INDEX "PathwayCtfSolve_category_idx" ON public."PathwayCtfSolve" USING btree (category)
+index PathwayCtfSolve.PathwayCtfSolve_userId_challengeSlug_key: CREATE UNIQUE INDEX "PathwayCtfSolve_userId_challengeSlug_key" ON public."PathwayCtfSolve" USING btree ("userId", "challengeSlug")
+index PathwayCtfSolve.PathwayCtfSolve_userId_solvedAt_idx: CREATE INDEX "PathwayCtfSolve_userId_solvedAt_idx" ON public."PathwayCtfSolve" USING btree ("userId", "solvedAt")
+column PathwayCtfTeam.cohortId: text
+column PathwayCtfTeam.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayCtfTeam.id: text NOT NULL
+column PathwayCtfTeam.inviteCode: text NOT NULL
+column PathwayCtfTeam.name: text NOT NULL
+constraint PathwayCtfTeam.PathwayCtfTeam_cohortId_fkey: FOREIGN KEY ("cohortId") REFERENCES "PathwayCohort"(id) ON UPDATE CASCADE ON DELETE SET NULL
+constraint PathwayCtfTeam.PathwayCtfTeam_pkey: PRIMARY KEY (id)
+index PathwayCtfTeam.PathwayCtfTeam_inviteCode_key: CREATE UNIQUE INDEX "PathwayCtfTeam_inviteCode_key" ON public."PathwayCtfTeam" USING btree ("inviteCode")
+column PathwayCtfTeamMember.id: text NOT NULL
+column PathwayCtfTeamMember.joinedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayCtfTeamMember.role: text NOT NULL
+column PathwayCtfTeamMember.teamId: text NOT NULL
+column PathwayCtfTeamMember.userId: text NOT NULL
+constraint PathwayCtfTeamMember.PathwayCtfTeamMember_pkey: PRIMARY KEY (id)
+constraint PathwayCtfTeamMember.PathwayCtfTeamMember_teamId_fkey: FOREIGN KEY ("teamId") REFERENCES "PathwayCtfTeam"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint PathwayCtfTeamMember.PathwayCtfTeamMember_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PathwayCtfTeamMember.PathwayCtfTeamMember_teamId_userId_key: CREATE UNIQUE INDEX "PathwayCtfTeamMember_teamId_userId_key" ON public."PathwayCtfTeamMember" USING btree ("teamId", "userId")
+column PathwayDailyGoal.allComplete: boolean NOT NULL DEFAULT false
+column PathwayDailyGoal.bonusAwarded: boolean NOT NULL DEFAULT false
+column PathwayDailyGoal.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayDailyGoal.date: date NOT NULL
+column PathwayDailyGoal.goals: jsonb NOT NULL
+column PathwayDailyGoal.id: text NOT NULL
+column PathwayDailyGoal.updatedAt: timestamp(3) without time zone NOT NULL
+column PathwayDailyGoal.userId: text NOT NULL
+constraint PathwayDailyGoal.PathwayDailyGoal_pkey: PRIMARY KEY (id)
+constraint PathwayDailyGoal.PathwayDailyGoal_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PathwayDailyGoal.PathwayDailyGoal_userId_date_idx: CREATE INDEX "PathwayDailyGoal_userId_date_idx" ON public."PathwayDailyGoal" USING btree ("userId", date)
+index PathwayDailyGoal.PathwayDailyGoal_userId_date_key: CREATE UNIQUE INDEX "PathwayDailyGoal_userId_date_key" ON public."PathwayDailyGoal" USING btree ("userId", date)
+column PathwayEnrollment.acceptedAt: timestamp(3) without time zone
+column PathwayEnrollment.cohortId: text NOT NULL
+column PathwayEnrollment.enrolledAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayEnrollment.id: text NOT NULL
+column PathwayEnrollment.invitedById: text
+column PathwayEnrollment.revokedAt: timestamp(3) without time zone
+column PathwayEnrollment.source: text NOT NULL DEFAULT 'legacy'::text
+column PathwayEnrollment.status: text NOT NULL DEFAULT 'active'::text
+column PathwayEnrollment.trackBoundaries: jsonb
+column PathwayEnrollment.userId: text NOT NULL
+constraint PathwayEnrollment.PathwayEnrollment_cohortId_fkey: FOREIGN KEY ("cohortId") REFERENCES "PathwayCohort"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint PathwayEnrollment.PathwayEnrollment_pkey: PRIMARY KEY (id)
+constraint PathwayEnrollment.PathwayEnrollment_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PathwayEnrollment.PathwayEnrollment_cohortId_idx: CREATE INDEX "PathwayEnrollment_cohortId_idx" ON public."PathwayEnrollment" USING btree ("cohortId")
+index PathwayEnrollment.PathwayEnrollment_userId_cohortId_key: CREATE UNIQUE INDEX "PathwayEnrollment_userId_cohortId_key" ON public."PathwayEnrollment" USING btree ("userId", "cohortId")
+index PathwayEnrollment.PathwayEnrollment_userId_idx: CREATE INDEX "PathwayEnrollment_userId_idx" ON public."PathwayEnrollment" USING btree ("userId")
+column PathwayGamification.currentLevel: integer NOT NULL DEFAULT 1
+column PathwayGamification.currentStreak: integer NOT NULL DEFAULT 0
+column PathwayGamification.lastActiveDate: timestamp(3) without time zone
+column PathwayGamification.lastFreezeRefresh: timestamp(3) without time zone
+column PathwayGamification.longestStreak: integer NOT NULL DEFAULT 0
+column PathwayGamification.streakFreezesAvailable: integer NOT NULL DEFAULT 1
+column PathwayGamification.streakFreezesUsedThisWeek: integer NOT NULL DEFAULT 0
+column PathwayGamification.totalXp: integer NOT NULL DEFAULT 0
+column PathwayGamification.updatedAt: timestamp(3) without time zone NOT NULL
+column PathwayGamification.userId: text NOT NULL
+constraint PathwayGamification.PathwayGamification_pkey: PRIMARY KEY ("userId")
+constraint PathwayGamification.PathwayGamification_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+column PathwayGlossaryView.id: text NOT NULL
+column PathwayGlossaryView.termSlug: text NOT NULL
+column PathwayGlossaryView.userId: text NOT NULL
+column PathwayGlossaryView.viewedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+constraint PathwayGlossaryView.PathwayGlossaryView_pkey: PRIMARY KEY (id)
+constraint PathwayGlossaryView.PathwayGlossaryView_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PathwayGlossaryView.PathwayGlossaryView_userId_idx: CREATE INDEX "PathwayGlossaryView_userId_idx" ON public."PathwayGlossaryView" USING btree ("userId")
+index PathwayGlossaryView.PathwayGlossaryView_userId_termSlug_key: CREATE UNIQUE INDEX "PathwayGlossaryView_userId_termSlug_key" ON public."PathwayGlossaryView" USING btree ("userId", "termSlug")
+column PathwayInvite.acceptedAt: timestamp(3) without time zone
+column PathwayInvite.acceptedById: text
+column PathwayInvite.cohortId: text NOT NULL
+column PathwayInvite.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayInvite.declinedAt: timestamp(3) without time zone
+column PathwayInvite.email: text NOT NULL
+column PathwayInvite.expiresAt: timestamp(3) without time zone NOT NULL
+column PathwayInvite.id: text NOT NULL
+column PathwayInvite.invitedById: text NOT NULL
+column PathwayInvite.revokedAt: timestamp(3) without time zone
+column PathwayInvite.status: text NOT NULL DEFAULT 'pending'::text
+constraint PathwayInvite.PathwayInvite_cohortId_fkey: FOREIGN KEY ("cohortId") REFERENCES "PathwayCohort"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint PathwayInvite.PathwayInvite_invitedById_fkey: FOREIGN KEY ("invitedById") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint PathwayInvite.PathwayInvite_pkey: PRIMARY KEY (id)
+index PathwayInvite.PathwayInvite_cohortId_email_key: CREATE UNIQUE INDEX "PathwayInvite_cohortId_email_key" ON public."PathwayInvite" USING btree ("cohortId", email)
+index PathwayInvite.PathwayInvite_email_status_idx: CREATE INDEX "PathwayInvite_email_status_idx" ON public."PathwayInvite" USING btree (email, status)
+column PathwayLabAttempt.completedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayLabAttempt.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayLabAttempt.hintsUsed: integer NOT NULL DEFAULT 0
+column PathwayLabAttempt.id: text NOT NULL
+column PathwayLabAttempt.labSlug: text NOT NULL
+column PathwayLabAttempt.mode: text
+column PathwayLabAttempt.output: jsonb
+column PathwayLabAttempt.score: integer NOT NULL DEFAULT 0
+column PathwayLabAttempt.userId: text NOT NULL
+constraint PathwayLabAttempt.PathwayLabAttempt_pkey: PRIMARY KEY (id)
+constraint PathwayLabAttempt.PathwayLabAttempt_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PathwayLabAttempt.PathwayLabAttempt_userId_idx: CREATE INDEX "PathwayLabAttempt_userId_idx" ON public."PathwayLabAttempt" USING btree ("userId")
+index PathwayLabAttempt.PathwayLabAttempt_userId_labSlug_idx: CREATE INDEX "PathwayLabAttempt_userId_labSlug_idx" ON public."PathwayLabAttempt" USING btree ("userId", "labSlug")
+column PathwayMilestone.artifacts: jsonb
+column PathwayMilestone.completedAt: timestamp(3) without time zone
+column PathwayMilestone.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayMilestone.homeworkResponse: text
+column PathwayMilestone.homeworkSubmitted: boolean NOT NULL DEFAULT false
+column PathwayMilestone.hookCompleted: boolean NOT NULL DEFAULT false
+column PathwayMilestone.id: text NOT NULL
+column PathwayMilestone.lessonCompleted: boolean NOT NULL DEFAULT false
+column PathwayMilestone.moduleSlug: text NOT NULL
+column PathwayMilestone.practiceCompleted: boolean NOT NULL DEFAULT false
+column PathwayMilestone.quizCompleted: boolean NOT NULL DEFAULT false
+column PathwayMilestone.quizScore: integer
+column PathwayMilestone.readingCompleted: boolean NOT NULL DEFAULT false
+column PathwayMilestone.score: integer
+column PathwayMilestone.status: text NOT NULL DEFAULT 'not_started'::text
+column PathwayMilestone.timeSpentMinutes: integer NOT NULL DEFAULT 0
+column PathwayMilestone.trackSlug: text NOT NULL
+column PathwayMilestone.updatedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayMilestone.userId: text NOT NULL
+constraint PathwayMilestone.PathwayMilestone_pkey: PRIMARY KEY (id)
+constraint PathwayMilestone.PathwayMilestone_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PathwayMilestone.PathwayMilestone_userId_idx: CREATE INDEX "PathwayMilestone_userId_idx" ON public."PathwayMilestone" USING btree ("userId")
+index PathwayMilestone.PathwayMilestone_userId_trackSlug_moduleSlug_key: CREATE UNIQUE INDEX "PathwayMilestone_userId_trackSlug_moduleSlug_key" ON public."PathwayMilestone" USING btree ("userId", "trackSlug", "moduleSlug")
+column PathwayOnboarding.avatarChosen: boolean NOT NULL DEFAULT false
+column PathwayOnboarding.avatarSlug: text
+column PathwayOnboarding.completedAt: timestamp(3) without time zone
+column PathwayOnboarding.dailyGoalLevel: text
+column PathwayOnboarding.missionStatement: text
+column PathwayOnboarding.skillsTourSkipped: boolean NOT NULL DEFAULT false
+column PathwayOnboarding.skillsTourViewed: boolean NOT NULL DEFAULT false
+column PathwayOnboarding.startedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayOnboarding.toolboxIntroSeen: boolean NOT NULL DEFAULT false
+column PathwayOnboarding.userId: text NOT NULL
+constraint PathwayOnboarding.PathwayOnboarding_pkey: PRIMARY KEY ("userId")
+constraint PathwayOnboarding.PathwayOnboarding_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+column PathwayXpEvent.amount: integer NOT NULL
+column PathwayXpEvent.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PathwayXpEvent.id: text NOT NULL
+column PathwayXpEvent.metadata: jsonb
+column PathwayXpEvent.source: text NOT NULL
+column PathwayXpEvent.sourceRefId: text
+column PathwayXpEvent.userId: text NOT NULL
+constraint PathwayXpEvent.PathwayXpEvent_pkey: PRIMARY KEY (id)
+constraint PathwayXpEvent.PathwayXpEvent_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PathwayXpEvent.PathwayXpEvent_userId_createdAt_idx: CREATE INDEX "PathwayXpEvent_userId_createdAt_idx" ON public."PathwayXpEvent" USING btree ("userId", "createdAt")
+index PathwayXpEvent.PathwayXpEvent_userId_source_idx: CREATE INDEX "PathwayXpEvent_userId_source_idx" ON public."PathwayXpEvent" USING btree ("userId", source)
+index PathwayXpEvent.PathwayXpEvent_userId_source_sourceRefId_idx: CREATE INDEX "PathwayXpEvent_userId_source_sourceRefId_idx" ON public."PathwayXpEvent" USING btree ("userId", source, "sourceRefId")
+column Progress.activityId: text NOT NULL
+column Progress.gameSpecific: jsonb
+column Progress.id: text NOT NULL
+column Progress.lessonId: text
+column Progress.moduleSlug: text NOT NULL
+column Progress.status: "ProgressStatus" NOT NULL
+column Progress.studentId: text NOT NULL
+column Progress.timeSpentS: integer NOT NULL DEFAULT 0
+column Progress.updatedAt: timestamp(3) without time zone NOT NULL
+constraint Progress.Progress_pkey: PRIMARY KEY (id)
+constraint Progress.Progress_studentId_fkey: FOREIGN KEY ("studentId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE
+index Progress.Progress_studentId_activityId_key: CREATE UNIQUE INDEX "Progress_studentId_activityId_key" ON public."Progress" USING btree ("studentId", "activityId")
+index Progress.Progress_studentId_moduleSlug_idx: CREATE INDEX "Progress_studentId_moduleSlug_idx" ON public."Progress" USING btree ("studentId", "moduleSlug")
+index Progress.Progress_studentId_status_idx: CREATE INDEX "Progress_studentId_status_idx" ON public."Progress" USING btree ("studentId", status)
+enum ProgressStatus: IN_PROGRESS, COMPLETED
+column PulseResponse.answers: jsonb
+column PulseResponse.courseId: text NOT NULL
+column PulseResponse.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column PulseResponse.id: text NOT NULL
+column PulseResponse.kind: text NOT NULL
+column PulseResponse.respondentId: text NOT NULL
+column PulseResponse.score: integer NOT NULL
+constraint PulseResponse.PulseResponse_courseId_fkey: FOREIGN KEY ("courseId") REFERENCES "Course"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint PulseResponse.PulseResponse_pkey: PRIMARY KEY (id)
+constraint PulseResponse.PulseResponse_respondentId_fkey: FOREIGN KEY ("respondentId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index PulseResponse.PulseResponse_courseId_idx: CREATE INDEX "PulseResponse_courseId_idx" ON public."PulseResponse" USING btree ("courseId")
+index PulseResponse.PulseResponse_respondentId_idx: CREATE INDEX "PulseResponse_respondentId_idx" ON public."PulseResponse" USING btree ("respondentId")
+column ReedlightFinding.completedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column ReedlightFinding.conditionId: text NOT NULL
+column ReedlightFinding.gradeBand: text NOT NULL
+column ReedlightFinding.progressId: text NOT NULL
+column ReedlightFinding.report: jsonb NOT NULL
+constraint ReedlightFinding.ReedlightFinding_pkey: PRIMARY KEY ("progressId", "gradeBand", "conditionId")
+constraint ReedlightFinding.ReedlightFinding_progressId_fkey: FOREIGN KEY ("progressId") REFERENCES "Progress"(id) ON UPDATE CASCADE ON DELETE CASCADE
+column Resource.category: text NOT NULL
+column Resource.contentHtml: text
+column Resource.contentHtmlEs: text
+column Resource.contentUrl: text
+column Resource.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column Resource.description: text NOT NULL
+column Resource.descriptionEs: text
+column Resource.id: text NOT NULL
+column Resource.moduleSlug: text
+column Resource.printable: boolean NOT NULL DEFAULT false
+column Resource.title: text NOT NULL
+column Resource.titleEs: text
+column Resource.type: text NOT NULL
+column Resource.updatedAt: timestamp(3) without time zone NOT NULL
+constraint Resource.Resource_pkey: PRIMARY KEY (id)
+index Resource.Resource_category_idx: CREATE INDEX "Resource_category_idx" ON public."Resource" USING btree (category)
+index Resource.Resource_moduleSlug_idx: CREATE INDEX "Resource_moduleSlug_idx" ON public."Resource" USING btree ("moduleSlug")
+index Resource.Resource_type_idx: CREATE INDEX "Resource_type_idx" ON public."Resource" USING btree (type)
+column TeacherPrepChecklist.completedAt: timestamp(3) without time zone
+column TeacherPrepChecklist.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column TeacherPrepChecklist.id: text NOT NULL
+column TeacherPrepChecklist.items: jsonb NOT NULL
+column TeacherPrepChecklist.moduleSlug: text NOT NULL
+column TeacherPrepChecklist.teacherId: text NOT NULL
+column TeacherPrepChecklist.updatedAt: timestamp(3) without time zone NOT NULL
+constraint TeacherPrepChecklist.TeacherPrepChecklist_pkey: PRIMARY KEY (id)
+constraint TeacherPrepChecklist.TeacherPrepChecklist_teacherId_fkey: FOREIGN KEY ("teacherId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE
+index TeacherPrepChecklist.TeacherPrepChecklist_teacherId_moduleSlug_key: CREATE UNIQUE INDEX "TeacherPrepChecklist_teacherId_moduleSlug_key" ON public."TeacherPrepChecklist" USING btree ("teacherId", "moduleSlug")
+column Unit.id: text NOT NULL
+column Unit.moduleId: text NOT NULL
+column Unit.order: integer NOT NULL
+column Unit.teacherId: text NOT NULL
+column Unit.title: text NOT NULL
+constraint Unit.Unit_moduleId_fkey: FOREIGN KEY ("moduleId") REFERENCES "Module"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint Unit.Unit_pkey: PRIMARY KEY (id)
+constraint Unit.Unit_teacherId_fkey: FOREIGN KEY ("teacherId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index Unit.Unit_moduleId_idx: CREATE INDEX "Unit_moduleId_idx" ON public."Unit" USING btree ("moduleId")
+index Unit.Unit_teacherId_idx: CREATE INDEX "Unit_teacherId_idx" ON public."Unit" USING btree ("teacherId")
+column UnlockedAbility.abilityId: text NOT NULL
+column UnlockedAbility.avatarId: text NOT NULL
+column UnlockedAbility.equipped: boolean NOT NULL DEFAULT false
+column UnlockedAbility.id: text NOT NULL
+constraint UnlockedAbility.UnlockedAbility_abilityId_fkey: FOREIGN KEY ("abilityId") REFERENCES "Ability"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint UnlockedAbility.UnlockedAbility_avatarId_fkey: FOREIGN KEY ("avatarId") REFERENCES "Avatar"(id) ON UPDATE CASCADE ON DELETE CASCADE
+constraint UnlockedAbility.UnlockedAbility_pkey: PRIMARY KEY (id)
+index UnlockedAbility.UnlockedAbility_abilityId_idx: CREATE INDEX "UnlockedAbility_abilityId_idx" ON public."UnlockedAbility" USING btree ("abilityId")
+index UnlockedAbility.UnlockedAbility_avatarId_abilityId_key: CREATE UNIQUE INDEX "UnlockedAbility_avatarId_abilityId_key" ON public."UnlockedAbility" USING btree ("avatarId", "abilityId")
+column User.accountMode: "AccountMode" NOT NULL DEFAULT 'CLASS_CODE_ONLY'::"AccountMode"
+column User.ageBand: text
+column User.avatarUrl: text DEFAULT '/robots/robot_default.png'::text
+column User.bio: text NOT NULL DEFAULT 'No bio added'::text
+column User.birthYear: integer
+column User.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column User.email: text
+column User.grade: integer
+column User.homeAccessEnabled: boolean NOT NULL DEFAULT false
+column User.id: text NOT NULL
+column User.level: text NOT NULL DEFAULT 'Explorer'::text
+column User.loginIcon: text
+column User.loginPin: text
+column User.managedByParent: boolean NOT NULL DEFAULT false
+column User.name: text NOT NULL
+column User.parentEmail: text
+column User.password: text
+column User.preferredLanguage: text
+column User.role: text NOT NULL
+column User.school: text
+column User.sessionVersion: integer NOT NULL DEFAULT 0
+column User.streak: integer NOT NULL DEFAULT 0
+column User.subject: text
+column User.updatedAt: timestamp(3) without time zone NOT NULL
+column User.userType: text NOT NULL DEFAULT 'k8'::text
+column User.xp: integer NOT NULL DEFAULT 0
+constraint User.User_pkey: PRIMARY KEY (id)
+index User.User_email_key: CREATE UNIQUE INDEX "User_email_key" ON public."User" USING btree (email)
+trigger User.user_session_version_before_update: CREATE TRIGGER user_session_version_before_update BEFORE UPDATE OF password, email, role, "loginPin", "homeAccessEnabled", "accountMode", "parentEmail", "managedByParent" ON public."User" FOR EACH ROW EXECUTE FUNCTION bump_user_session_version()
+column UserBadge.awardedAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column UserBadge.badgeId: text NOT NULL
+column UserBadge.id: text NOT NULL
+column UserBadge.userId: text NOT NULL
+constraint UserBadge.UserBadge_badgeId_fkey: FOREIGN KEY ("badgeId") REFERENCES "Badge"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+constraint UserBadge.UserBadge_pkey: PRIMARY KEY (id)
+constraint UserBadge.UserBadge_userId_fkey: FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE RESTRICT
+index UserBadge.UserBadge_badgeId_idx: CREATE INDEX "UserBadge_badgeId_idx" ON public."UserBadge" USING btree ("badgeId")
+index UserBadge.UserBadge_userId_badgeId_key: CREATE UNIQUE INDEX "UserBadge_userId_badgeId_key" ON public."UserBadge" USING btree ("userId", "badgeId")
+column WeeklySnapshot.createdAt: timestamp(3) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+column WeeklySnapshot.data: jsonb NOT NULL
+column WeeklySnapshot.id: text NOT NULL
+column WeeklySnapshot.studentId: text NOT NULL
+column WeeklySnapshot.updatedAt: timestamp(3) without time zone NOT NULL
+column WeeklySnapshot.weekStart: timestamp(3) without time zone NOT NULL
+constraint WeeklySnapshot.WeeklySnapshot_pkey: PRIMARY KEY (id)
+constraint WeeklySnapshot.WeeklySnapshot_studentId_fkey: FOREIGN KEY ("studentId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE
+index WeeklySnapshot.WeeklySnapshot_studentId_weekStart_key: CREATE UNIQUE INDEX "WeeklySnapshot_studentId_weekStart_key" ON public."WeeklySnapshot" USING btree ("studentId", "weekStart")
+function bump_user_session_version(): CREATE OR REPLACE FUNCTION public.bump_user_session_version()
+	 RETURNS trigger
+	 LANGUAGE plpgsql
+	AS $function$
+	BEGIN
+	  IF ROW(NEW."password", NEW."email", NEW."role", NEW."loginPin", NEW."homeAccessEnabled",
+	         NEW."accountMode", NEW."parentEmail", NEW."managedByParent")
+	     IS DISTINCT FROM
+	     ROW(OLD."password", OLD."email", OLD."role", OLD."loginPin", OLD."homeAccessEnabled",
+	         OLD."accountMode", OLD."parentEmail", OLD."managedByParent") THEN
+	    NEW."sessionVersion" := OLD."sessionVersion" + 1;
+	  END IF;
+	  RETURN NEW;
+	END;
+	$function$

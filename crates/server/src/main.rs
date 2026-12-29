@@ -1,4 +1,4 @@
-//! The server's process. See `serve` for how it stops.
+//! The server's process. See `release` for what a deploy does first, and `serve` for how it stops.
 
 use std::process::ExitCode;
 
@@ -6,9 +6,14 @@ use brightboost_server::app::App;
 use brightboost_server::config::Config;
 use brightboost_server::db::{self, Db};
 use brightboost_server::js::{STACK, slice_utf16};
+use brightboost_server::release::{Mode, release};
 use brightboost_server::serve;
 use brightboost_server::services::slack;
 
+const USAGE: &str = "\
+brightboost-server                   serve
+brightboost-server release           bring the database up to date, then serve
+brightboost-server release --check   say what that would do, and change nothing";
 const SHORT_SHA: usize = 7;
 
 #[global_allocator]
@@ -19,9 +24,11 @@ fn main() -> ExitCode {
         .enable_all()
         .thread_stack_size(STACK)
         .build();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let ended = runtime
         .map_err(|e| format!("no threads: {e}"))
-        .and_then(|runtime| runtime.block_on(run()));
+        .and_then(|runtime| runtime.block_on(run(&args)));
     match ended {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => {
@@ -35,8 +42,22 @@ fn main() -> ExitCode {
     }
 }
 
-async fn run() -> Result<bool, String> {
+async fn run(args: &[&str]) -> Result<bool, String> {
     let config = Config::from_env()?;
+    let first = match args {
+        [] => None,
+        ["release"] => Some(Mode::Apply),
+        ["release", "--check"] => Some(Mode::Check),
+        _ => return Err(format!("unknown arguments\n{USAGE}")),
+    };
+    if let Some(mode) = first {
+        for line in release(&config.direct_url, mode).await? {
+            println!("[release] {line}");
+        }
+        if mode == Mode::Check {
+            return Ok(true);
+        }
+    }
     let port = config.port;
     let pool = Db::new(&config.database_url, db::WAIT).map_err(|e| format!("DATABASE_URL: {e}"))?;
     let app = App::new(config, pool)?;

@@ -60,6 +60,7 @@ Public by design: anything named `VITE_*` ships to the browser. `VITE_API_BASE`,
 
 None is needed and none is secret. `BB_NODE`, `BB_NODE_ROOT`, `BB_PG_URL`, `BB_TEMPLATE`, `BB_DB_PREFIX`, `BB_PORTS`
 and `BB_RUST_BIN` are defaults for `cargo bright` options ([crates/tools](../crates/tools/README.md)).
+With `BB_WRITE_SCHEMA` a test writes `migrations/schema.txt` instead of comparing it.
 `BB_BASH` and `GIT_BASH` say where bash is on Windows. `BB_TEST_SERIAL`,
 `CI_STEP_PRESENCE_MANIFEST` and `CI_STEP_PRESENCE_WORKFLOW` steer the repository's own tests. `POSTGRES_URL` is an
 older name for the database, still read by `scripts/dbHealth.js` and `prisma/migrate-prod.sh`.

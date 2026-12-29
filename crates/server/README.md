@@ -20,6 +20,8 @@ Answers as the Express app did, byte for byte where a client can tell. The parit
 | `routes/*`      | One file per file of `backend/src/routes`, with its queries; a folder for Pathways, the largest            |
 | `services/*`    | What several routes use. Mail, Slack and analytics leave through here, never inside a transaction          |
 
+| `release` | What a deploy does first: the migrations, then `schema` compares the database with `migrations/schema.txt` |
+
 ## Rules
 
 - **A route is refused by default.** `tests/http.rs` walks the table: a guest, a forged token and a posing header
@@ -51,6 +53,25 @@ if the handler never asked, the pipeline asks before the answer goes out.
   (`db::Db`).
 - Inside a transaction, use only its connection. A second one from the pool can wait for ever.
 - Lock `Progress`, then `Avatar`, then abilities.
+
+## Migrations
+
+`brightboost-server release` brings the database up to date and then serves. All of it happens in one transaction, or
+nothing does, and the server does not start. `release --check` says what it would do and changes nothing.
+
+It takes a database over from Prisma by Prisma's own list, on every start, and adds to that list what it runs itself. So
+Node can come back at any time. Then it compares every table, column, index, constraint, trigger, enum and function with
+`migrations/schema.txt`. A difference that a query could notice stops the deploy and is printed with the statement that
+repairs it.
+
+To add a migration:
+
+1. Write `migrations/<yyyymmddhhmmss>_<name>.sql`. It only adds: the release before it still runs while it is applied.
+2. Until Prisma goes, copy it to `prisma/migrations/<the same name>/migration.sql` and to the same place in `backend/`. A
+   test compares the three.
+3. `BB_WRITE_SCHEMA=1 cargo test -p brightboost-server --test release` writes `schema.txt` anew. Read its diff.
+
+A released file never changes. Each database keeps its checksum and refuses another text.
 
 ## Queries
 
