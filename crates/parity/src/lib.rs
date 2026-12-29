@@ -6,6 +6,7 @@ pub mod compare;
 pub mod corpus;
 pub mod http;
 pub mod ledger;
+pub mod order;
 pub mod pgproxy;
 pub mod plant;
 pub mod pooler;

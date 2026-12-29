@@ -128,7 +128,7 @@ jobs:
         env:
           MINUTES: ${{ github.event_name == 'pull_request' && 10 || 60 }}
         run: |
-          cargo bright traffic --minutes "$MINUTES" --right rust --rust-bin target/debug/brightboost-server
+          cargo bright traffic --minutes "$MINUTES" --shuffle --right rust --rust-bin target/debug/brightboost-server
           cargo bright traffic --minutes 10 --plant
 
       # Slower, and seldom different from the run without one: main only.

@@ -206,6 +206,11 @@ impl World {
         self.drop_database(&self.database).await
     }
 
+    /// Stores the rows of a database in another order while nobody uses it.
+    pub async fn shuffle(&self, database: &str) -> Result<()> {
+        shuffle(&self.settings.postgres.url(database)).await
+    }
+
     /// A fresh copy of the template.
     pub async fn clone_database(&self, shuffled: bool) -> Result<String> {
         let template = self
