@@ -14,9 +14,10 @@ permissions:
   contents: read
 
 # A new push makes the running checks of a pull request worthless. Runs on main
-# are kept: each one is the record of a merge.
+# are kept: each one is the record of a merge, which a run started by hand on the
+# same commit leaves alone.
 concurrency:
-  group: parity-${{ github.event.pull_request.number || github.sha }}
+  group: parity-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -151,6 +152,7 @@ jobs:
           cargo bright undo --plant --count 1000 --rust-bin target/debug/brightboost-server
 
       - name: Build the server as it is released, against the schema
+        id: release
         if: matrix.run == 'timed'
         env:
           DATABASE_URL: ${{ env.BB_PG_URL }}/schema
@@ -159,6 +161,7 @@ jobs:
           npx prisma migrate deploy --schema prisma/schema.prisma
           cargo build --release --package brightboost-server
 
+      # Each measurement runs whatever the one before it said: a night has them all.
       - name: Node in our place misses the gate
         if: matrix.run == 'timed'
         run: |
@@ -169,18 +172,18 @@ jobs:
       # same question to Postgres, came to 17 to 22 times less than Node; ours to
       # 13.8 to 15.3. What is left to save is not worth a flaky night.
       - name: Reads take a fifteenth of the CPU, and no median is slower
-        if: matrix.run == 'timed'
+        if: ${{ !cancelled() && matrix.run == 'timed' && steps.release.outcome == 'success' }}
         run: cargo bright bench --every --rounds 3 --gate 15,/api/ready=13
 
       # With `--gate 0` only the medians count.
       - name: No median is slower with the database further away
-        if: matrix.run == 'timed'
+        if: ${{ !cancelled() && matrix.run == 'timed' && steps.release.outcome == 'success' }}
         run: |
-          cargo bright bench --every --delay-ms 1 --gate 0
-          cargo bright bench --every --delay-ms 5 --gate 0
+          for ms in 1 5; do cargo bright bench --every --delay-ms "$ms" --gate 0 || failed=1; done
+          [ -z "${failed:-}" ]
 
       - name: A reward takes a twenty-fifth of the CPU
-        if: matrix.run == 'timed'
+        if: ${{ !cancelled() && matrix.run == 'timed' && steps.release.outcome == 'success' }}
         run: cargo bright finishes --count 4000 --node-count 1000 --gate 25
 
       - name: Keep the server logs of a failure
