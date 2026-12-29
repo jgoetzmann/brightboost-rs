@@ -12,6 +12,7 @@ use axum::response::Response;
 use crate::auth;
 use crate::config::{Config, Mode};
 use crate::db::{self, Db};
+use crate::http::files::Files;
 use crate::http::limit::{Limiter, Limits, client_ip, ip_key};
 use crate::http::proxy::Upstream;
 use crate::http::reply::{Reply, Stop, withhold_credentials};
@@ -40,16 +41,25 @@ pub struct App {
     public: Table,
     private: Table,
     upstream: Option<Upstream>,
+    client: Option<Files>,
 }
 
 impl App {
     pub fn new(config: Config, db: Db) -> Result<Arc<Self>, String> {
         let upstream = config.upstream.as_deref().map(Upstream::new).transpose()?;
+        let client = config.client.as_deref().map(Files::open).transpose()?;
+        let client = client.flatten();
+        if config.client.is_some() && client.is_none() {
+            eprintln!("[WARN] SERVE_FRONTEND=true but dist/index.html missing; running API-only.");
+        }
         let ours = |route: &Route| {
-            !config
-                .node_routes
-                .iter()
-                .any(|r| *r == format!("{} {}", route.method, route.path))
+            // The client's first page is at the address that says "ok" without it.
+            let hidden = client.is_some() && route.path == "/";
+            !hidden
+                && !config
+                    .node_routes
+                    .iter()
+                    .any(|r| *r == format!("{} {}", route.method, route.path))
         };
         let outbound = Outbound::new()?;
         let (key, host) = (config.posthog_key.clone(), &config.posthog_host);
@@ -64,6 +74,7 @@ impl App {
             public: Table::new(routes::public().into_iter().filter(ours)),
             private: Table::new(routes::private().into_iter().filter(ours)),
             upstream,
+            client,
             db,
             config,
         }))
@@ -261,7 +272,12 @@ async fn respond(
             req.params = params;
             run(route, req, out).await
         }
-        None => Err(Reply::not_found(method.as_str(), path).into()),
+        None => match &app.client {
+            Some(client) if *method == Method::GET || *method == Method::HEAD => {
+                client.answer(path, parts.uri.query(), &parts.headers, out)
+            }
+            _ => Err(Reply::not_found(method.as_str(), path).into()),
+        },
     };
     let reply = answer.unwrap_or_else(Reply::from);
     let classroom = user.is_some_and(|u| u.is_classroom_session());

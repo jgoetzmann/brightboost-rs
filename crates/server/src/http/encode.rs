@@ -14,6 +14,7 @@ use bytes::Bytes;
 use hyper::body::Frame;
 use serde::Serialize;
 
+use super::files::Sent;
 use super::reply::{Content, JSON, Reply};
 use crate::js;
 
@@ -30,9 +31,28 @@ const BROTLI_BUFFER: usize = 4096;
 const GZIP_LEVEL: u32 = 6;
 /// A stored body is compressed once and sent many times.
 const STORED_BROTLI_QUALITY: u32 = 9;
+/// For files, which are compressed when the image is built.
+const BEST_BROTLI_QUALITY: u32 = 11;
+const BEST_BROTLI_WINDOW: u32 = 24;
+const BEST_GZIP_LEVEL: u32 = 9;
+/// What compresses, besides text.
+const COMPRESSIBLE: [&str; 12] = [
+    "application/javascript",
+    "application/json",
+    "application/manifest+json",
+    "application/vnd.ms-fontobject",
+    "application/wasm",
+    "application/xhtml+xml",
+    "application/xml",
+    "font/otf",
+    "font/ttf",
+    "image/bmp",
+    "image/svg+xml",
+    "image/x-icon",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Encoding {
+pub enum Encoding {
     Brotli,
     Gzip,
     Deflate,
@@ -47,6 +67,14 @@ impl Encoding {
         (Self::Deflate, "deflate"),
         (Self::Identity, "identity"),
     ];
+
+    /// What `Content-Encoding` calls it; nothing for a body as it is.
+    fn name(self) -> Option<&'static str> {
+        let offered = Self::OFFERED.iter().find(|(encoding, _)| *encoding == self);
+        offered
+            .map(|(_, name)| *name)
+            .filter(|_| self != Self::Identity)
+    }
 }
 
 /// `Accept-Encoding` as negotiator 0.6.4 ranks it.
@@ -91,6 +119,11 @@ fn negotiate(accept: Option<&str>) -> Encoding {
         }
     }
     best.0
+}
+
+fn accepted(request: &HeaderMap) -> Encoding {
+    let accept = request.get(header::ACCEPT_ENCODING);
+    negotiate(accept.and_then(|v| v.to_str().ok()))
 }
 
 /// A JSON body kept in memory. Its ETag and compressed forms are made once.
@@ -176,6 +209,32 @@ fn compress(encoding: Encoding, quality: u32, body: &[u8]) -> std::io::Result<Ve
     }
 }
 
+/// As small as it gets, whatever time it takes.
+pub fn smallest(encoding: Encoding, body: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut out = Vec::new();
+    match encoding {
+        Encoding::Brotli => {
+            let (quality, window) = (BEST_BROTLI_QUALITY, BEST_BROTLI_WINDOW);
+            let mut writer =
+                brotli::CompressorWriter::new(&mut out, BROTLI_BUFFER, quality, window);
+            writer.write_all(body)?;
+        }
+        Encoding::Gzip => {
+            let level = flate2::Compression::new(BEST_GZIP_LEVEL);
+            let mut writer = flate2::write::GzEncoder::new(&mut out, level);
+            writer.write_all(body)?;
+            writer.finish()?;
+        }
+        Encoding::Deflate | Encoding::Identity => out.extend_from_slice(body),
+    }
+    Ok(out)
+}
+
+/// Whether Node would compress a body of this type and length.
+pub fn is_worth_it(kind: &HeaderValue, length: u64) -> bool {
+    compressible(kind) && length >= THRESHOLD as u64
+}
+
 /// Express's weak ETag: the length in hex and 27 characters of the SHA-1.
 fn etag(body: &[u8]) -> Option<HeaderValue> {
     const DIGEST_CHARS: usize = 27;
@@ -198,25 +257,28 @@ fn is_fresh(request: &HeaderMap, etag: &HeaderValue) -> bool {
     let Some(known) = get(header::IF_NONE_MATCH).filter(|k| !k.is_empty()) else {
         return false;
     };
-    let reload =
-        get(header::CACHE_CONTROL).is_some_and(|c| c.split(',').any(|d| d.trim() == "no-cache"));
-    if reload {
-        return false;
-    }
-    let tag = etag.to_str().unwrap_or_default();
-    let strong = tag.strip_prefix("W/").unwrap_or(tag);
-    known == "*"
-        || known
-            .split(',')
-            .map(|k| k.trim_matches(' '))
-            .any(|k| k.strip_prefix("W/").unwrap_or(k) == strong)
+    !reloads(request) && (known == "*" || names(known, etag.to_str().unwrap_or_default()))
+}
+
+/// The reader pressed reload: nothing the client has counts.
+pub fn reloads(request: &HeaderMap) -> bool {
+    let wishes = request.get(header::CACHE_CONTROL);
+    wishes
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|c| c.split(',').any(|d| d.trim() == "no-cache"))
+}
+
+/// Whether a list of ETags has this one. Weak and strong ones are the same here.
+pub fn names(list: &str, etag: &str) -> bool {
+    let strong = |tag: &str| tag.strip_prefix("W/").unwrap_or(tag).to_owned();
+    list.split(',')
+        .any(|tag| strong(tag.trim_matches(' ')) == strong(etag))
 }
 
 fn compressible(kind: &HeaderValue) -> bool {
-    kind.to_str().is_ok_and(|k| {
-        k.starts_with("text/")
-            || k.starts_with("application/json")
-            || k.starts_with("image/svg+xml")
+    kind.to_str().is_ok_and(|kind| {
+        let kind = kind.split(';').next().unwrap_or(kind);
+        kind.starts_with("text/") || COMPRESSIBLE.contains(&kind)
     })
 }
 
@@ -246,15 +308,18 @@ pub fn finish(method: &Method, request: &HeaderMap, mut out: HeaderMap, reply: R
     let (kind, body) = match reply.content {
         Content::Empty => {
             apply(&mut out, reply.headers);
-            if status != StatusCode::NO_CONTENT {
+            if status != StatusCode::NO_CONTENT && status != StatusCode::NOT_MODIFIED {
                 out.insert(header::CONTENT_LENGTH, HeaderValue::from_static("0"));
             }
             return respond(status, out, Bytes::new());
         }
-        Content::ErrorPage(message) => {
+        Content::File(file) => {
+            return send_file(method, request, (status, out), file, reply.headers);
+        }
+        Content::Page(title, message) => {
             let page = format!(
                 "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
-                 <title>Error</title>\n</head>\n<body>\n<pre>{message}</pre>\n</body>\n</html>\n"
+                 <title>{title}</title>\n</head>\n<body>\n<pre>{message}</pre>\n</body>\n</html>\n"
             );
             out.insert(
                 header::CONTENT_SECURITY_POLICY,
@@ -287,10 +352,8 @@ pub fn finish(method: &Method, request: &HeaderMap, mut out: HeaderMap, reply: R
     if compress_kind {
         vary_on_encoding(&mut out);
         if body.len() >= THRESHOLD && *method != Method::HEAD {
-            let accept = request.get(header::ACCEPT_ENCODING);
-            let encoding = negotiate(accept.and_then(|v| v.to_str().ok()));
-            if let Some((_, name)) = Encoding::OFFERED.iter().find(|(e, _)| *e == encoding)
-                && encoding != Encoding::Identity
+            let encoding = accepted(request);
+            if let Some(name) = encoding.name()
                 && let Some(small) = match &stored {
                     Some(kept) => kept.compressed(encoding),
                     None => compress(encoding, BROTLI_QUALITY, &body)
@@ -310,7 +373,41 @@ pub fn finish(method: &Method, request: &HeaderMap, mut out: HeaderMap, reply: R
     respond(status, out, body)
 }
 
-fn apply(out: &mut HeaderMap, changes: Vec<(axum::http::HeaderName, Option<HeaderValue>)>) {
+/// A file, in the packed form the client prefers. A part of one, or a file that
+/// was not packed, travels as it is.
+fn send_file(
+    method: &Method,
+    request: &HeaderMap,
+    (status, mut out): (StatusCode, HeaderMap),
+    mut file: Sent,
+    headers: Changes,
+) -> Response {
+    let varies = compressible(&file.kind());
+    out.insert(header::CONTENT_TYPE, file.kind());
+    apply(&mut out, headers);
+    if varies {
+        vary_on_encoding(&mut out);
+    }
+    if *method == Method::HEAD {
+        out.insert(header::CONTENT_LENGTH, file.length.into());
+        return respond(status, out, Bytes::new());
+    }
+    let encoding = accepted(request);
+    match (encoding.name(), file.packed(encoding)) {
+        (Some(name), Some(packed)) => {
+            file = packed;
+            out.insert(header::CONTENT_ENCODING, HeaderValue::from_static(name));
+        }
+        _ => {
+            out.insert(header::CONTENT_LENGTH, file.length.into());
+        }
+    }
+    respond(status, out, Body::new(file.body()))
+}
+
+type Changes = Vec<(axum::http::HeaderName, Option<HeaderValue>)>;
+
+fn apply(out: &mut HeaderMap, changes: Changes) {
     for (name, value) in changes {
         match value {
             Some(value) => {

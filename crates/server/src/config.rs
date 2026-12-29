@@ -1,8 +1,10 @@
 //! Everything the environment decides, read once at start.
 
 use std::env;
+use std::path::PathBuf;
 
 use crate::db::Date;
+use crate::http::files::FOLDER;
 use crate::js;
 use crate::routes::schemas;
 use crate::services::{analytics::DEFAULT_HOST, mail};
@@ -52,6 +54,9 @@ pub struct Config {
     pub node_routes: Vec<String>,
     pub donations: Donations,
     pub mail: mail::Settings,
+    /// The built client, if this server also answers with it: `SERVE_FRONTEND=true`,
+    /// in production.
+    pub client: Option<PathBuf>,
     /// Where the links in mails lead.
     pub frontend_url: String,
     pub slack_webhook: Option<String>,
@@ -137,6 +142,9 @@ impl Config {
                 password: var("SMTP_PASS"),
                 from: var("MAIL_FROM"),
             },
+            client: var("SERVE_FRONTEND")
+                .filter(|serve| serve == "true" && mode == Mode::Production)
+                .map(|_| PathBuf::from(FOLDER)),
             frontend_url: var("FRONTEND_URL").unwrap_or_else(|| DEV_FRONTEND.to_owned()),
             slack_webhook: var("SLACK_WEBHOOK_URL"),
             posthog_key: var("POSTHOG_KEY"),
