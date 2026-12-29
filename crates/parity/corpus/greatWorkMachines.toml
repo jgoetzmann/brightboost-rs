@@ -2,7 +2,7 @@
 name = "shelf"
 step = [
   { get = "/api/great-work/machines?courseId=px-full", as = { home = 200, student = 200, lonely = 403, class_code = 403, class_pin = 403, admin = 200 } },
-  { get = "/api/great-work/machines?courseId=px-small", as = { home = 500, class_pin = 200 } },
+  { get = "/api/great-work/machines?courseId=px-small", as = "class_pin", expect = 200 },
   { get = ["/api/great-work/machines", "/api/great-work/machines?courseId=", "/api/great-work/machines?courseId=px-full&x=1", "/api/great-work/machines?courseId={{long200}}", "/api/great-work/machines?courseId[a]=1"], as = "home", expect = 400 },
   { get = "/api/great-work/machines/", as = "home", expect = 400 },
   { get = "/api/great-work/machines/?courseId=a&courseId=px-full", as = "home", expect = 200 },
@@ -16,6 +16,18 @@ step = [
   { get = ["/api/great-work/machines/11111111-1111-4111-8111-111111111111?courseId=px-small", "/api/great-work/machines/11111111-1111-4111-8111-111111111112?courseId=px-full"], as = "home", expect = 404 },
   { get = ["/api/great-work/machines/11111111-1111-4111-8111-111111111111", "/api/great-work/machines/nope?courseId=px-full", "/api/great-work/machines/11111111-1111-4111-8111-111111111111?courseId=px-full&x=1", "/api/great-work/machines/11111111-1111-4111-8111-11111111111G?courseId=px-full"], as = "home", expect = 400 },
   { get = "/api/great-work/machines/11111111-1111-4111-8111-11111111111A?courseId=px-full", as = "home", expect = 404 },
+]
+
+[[scenario]]
+name = "a damaged machine on the shelf"
+as = "home"
+step = [
+  { get = "/api/great-work/machines?courseId=px-small", expect = 500, differs = { entry = "One damaged machine no longer hides the shelf", node = { status = "500", body = '{"error":"Internal server error"}' }, rust = { status = "200", body = '{"machines":[]}' } } },
+  # A good one beside it.
+  { sql = """INSERT INTO "Creation" SELECT (c).* FROM (SELECT jsonb_populate_record(c, '{"id":"44444444-4444-4444-8444-444444444444","courseId":"px-small","updatedAt":"2026-05-01T00:00:00"}') AS c FROM "Creation" c WHERE id = '11111111-1111-4111-8111-111111111111') one""" },
+  { get = "/api/great-work/machines?courseId=px-small", expect = 500, differs = { entry = "One damaged machine no longer hides the shelf", node = { status = "500", body = '{"error":"Internal server error"}' }, rust = { status = "200", body = '{"machines":[{"id":"44444444-4444-4444-8444-444444444444","courseId":"px-small","updatedAt":"2026-05-01T00:00:00.000Z","revision":2,"parentCreationId":null,"content":{"v":1,"mode":"open","program":{"parts":[{"id":1,"kind":"arm","reach":1,"anchor":{"q":0,"r":0},"facing":0,"grabbers":1},{"at":{"q":1,"r":0},"id":2,"kind":"dispenser","element":"water"},{"at":{"q":0,"r":1},"id":3,"kind":"acceptor"}],"tapes":[{"armId":1,"chips":["GRAB","ROTATE_CW","DROP"]}]},"levelKey":null,"nameSeed":{"adj1":"a1.clever","adj2":"a2.copper","noun":"n.wheel","poolLocale":"en"},"iterations":0},"lastRun":{"solved":true,"cycles":3,"cost":10,"area":3,"instructions":3,"produced":[{"canonical":"water","count":1,"firstTick":2}],"mirrored":false,"engineVersion":"1","verifiedAt":"2026-05-01T00:00:00.000Z"}}]}' } } },
+  # Asked for alone, it is the error it was.
+  { get = "/api/great-work/machines/33333333-3333-4333-8333-333333333333?courseId=px-small", expect = 500 },
 ]
 
 [[scenario]]

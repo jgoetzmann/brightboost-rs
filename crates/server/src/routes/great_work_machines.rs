@@ -96,7 +96,12 @@ async fn shelf(req: Req) -> Answer {
     let mut machines = Vec::new();
     for row in rows {
         if let (Some(id), Some(content), Some(updated)) = (row.id, row.content, row.updatedAt) {
-            machines.push(Machine::read(id, course.to_owned(), updated, &content)?);
+            // The client drops the whole list for one machine that it cannot read, so a damaged one
+            // is left out here (`port/differences.md`).
+            match Machine::read(id.clone(), course.to_owned(), updated, &content) {
+                Ok(machine) => machines.push(machine),
+                Err(_) => eprintln!("[great-work] machine {id} is damaged and left off the shelf"),
+            }
         }
     }
     Ok(Reply::ok(&Shelf { machines }))
