@@ -1,0 +1,118 @@
+# Reads before sign-in: auth.ts, classLogin.ts, donations.ts, context.ts.
+
+[[scenario]]
+name = "cohort roster"
+step = [
+  { get = ["/api/auth/cohort-roster/PXMAIN", "/api/auth/cohort-roster/pxmain", "/api/auth/cohort-roster/PXENDE", "/api/auth/cohort-roster/PXNONE", "/api/auth/cohort-roster/ETO2026"], expect = 200 },
+  { get = ["/api/auth/cohort-roster/NOPE", "/api/auth/cohort-roster/%20PXMAIN", "/api/auth/cohort-roster/%C3%9F"], expect = 404 },
+]
+
+[[scenario]]
+name = "cohort roster without its table"
+step = [
+  { sql = 'ALTER TABLE "PathwayCohort" RENAME TO "PathwayCohort_off"' },
+  { get = "/api/auth/cohort-roster/PXMAIN", expect = 500 },
+]
+
+[[scenario]]
+name = "home access invitation"
+step = [
+  { get = "/api/auth/home-access/invite/px-i-open", expect = 200 },
+  { get = ["/api/auth/home-access/invite/px-i-used"], expect = 409 },
+  { get = ["/api/auth/home-access/invite/px-i-revoked", "/api/auth/home-access/invite/px-i-expired", "/api/auth/home-access/invite/px-i-loose", "/api/auth/home-access/invite/px-i-nowhere", "/api/auth/home-access/invite/px-i-moved"], expect = 410 },
+  { get = ["/api/auth/home-access/invite/nope", "/api/auth/home-access/invite/%20"], expect = 404 },
+  # 200 characters are looked up, 201 are not.
+  { get = "/api/auth/home-access/invite/{{long200}}", expect = 404 },
+  { get = "/api/auth/home-access/invite/{{long200}}x", expect = 400 },
+]
+
+[[scenario]]
+name = "home access invitation of an account that lost its role"
+step = [
+  { sql = '''UPDATE "User" SET role = 'student' WHERE id = 'px-owner' ''' },
+  { get = "/api/auth/home-access/invite/px-i-open", expect = 410 },
+  { sql = '''UPDATE "User" SET name = '   ', role = CASE WHEN id = 'px-owner' THEN 'teacher' ELSE role END WHERE id IN ('px-pin', 'px-owner')''' },
+  { get = "/api/auth/home-access/invite/px-i-open", expect = 200 },
+  { sql = '''UPDATE "User" SET name = '' WHERE id = 'px-pin' ''' },
+  { get = "/api/auth/home-access/invite/px-i-open", expect = 200 },
+  { sql = 'ALTER TABLE "HomeAccessInvite" RENAME TO "HomeAccessInvite_off"' },
+  { get = "/api/auth/home-access/invite/px-i-open", expect = 500 },
+]
+
+[[scenario]]
+name = "class by code"
+step = [
+  { get = ["/api/classes/by-code/PXFULL", "/api/classes/by-code/pxfull", "/api/classes/by-code/%20stars1%20", "/api/classes/by-code/PXEMPT", "/api/classes/by-code/PXSMAL"], expect = 200 },
+  { get = ["/api/classes/by-code/NOPE", "/api/classes/by-code/%20", "/api/classes/by-code/PXFUL%25"], expect = 404 },
+  { get = "/api/classes/by-code/", expect = 404 },
+]
+
+[[scenario]]
+name = "class by code without its table"
+step = [
+  { sql = 'ALTER TABLE "Course" RENAME TO "Course_off"' },
+  { get = "/api/classes/by-code/PXFULL", expect = 500 },
+]
+
+[[scenario]]
+name = "donations"
+step = [{ get = ["/api/donations/progress", "/api/donations/progress/", "/api/donations/progress?x=1"], expect = 200 }]
+
+[[scenario]]
+name = "donations without a campaign"
+unset = ["DONATION_CAMPAIGN_ID", "DONATION_CHECKOUT_URL"]
+step = [{ get = "/api/donations/progress", expect = 200 }]
+
+[[scenario]]
+name = "donations with a blank campaign and a plain link"
+env = { DONATION_CAMPAIGN_ID = "  ", DONATION_CHECKOUT_URL = "http://give.example/" }
+step = [{ get = "/api/donations/progress", expect = 200 }]
+
+[[scenario]]
+name = "donations with a start that is not a time and a link with a user"
+env = { DONATION_SYNC_START = "2026-01-01", DONATION_CHECKOUT_URL = "https://user@give.example/" }
+step = [{ get = "/api/donations/progress", expect = 200 }]
+
+[[scenario]]
+name = "donations with a password in the link and no gifts"
+env = { DONATION_CAMPAIGN_ID = " winter ", DONATION_CHECKOUT_URL = "https://:pw@give.example/" }
+step = [{ get = "/api/donations/progress", expect = 200 }]
+
+[[scenario]]
+name = "donations beyond 32 bits, a start with an offset, a link to normalise"
+env = { DONATION_CAMPAIGN_ID = "huge", DONATION_SYNC_START = "2026-01-31T19:00:00-05:00", DONATION_CHECKOUT_URL = "HTTPS://Give.Example:443/a/../b?q=é#h" }
+step = [{ get = "/api/donations/progress", expect = 200 }]
+
+[[scenario]]
+name = "donations without the table"
+step = [
+  { sql = 'ALTER TABLE "DonationReceipt" RENAME TO "DonationReceipt_off"' },
+  { get = "/api/donations/progress", expect = 200 },
+]
+
+[[scenario]]
+name = "context"
+own = true
+step = [
+  { get = "/context", as = { guest = 200, student = 200, "bad:garbage" = 200 } },
+  # The answer is kept for a minute.
+  { sql = '''DELETE FROM "Progress" WHERE "studentId" = 'px-s01' ''' },
+  { get = ["/context", "/context/"], expect = 200 },
+]
+
+[[scenario]]
+name = "context of an empty school"
+step = [
+  { sql = '''TRUNCATE "User" CASCADE''' },
+  { get = "/context", expect = 200 },
+]
+
+[[scenario]]
+name = "context without the table, then with it"
+step = [
+  { sql = 'ALTER TABLE "Progress" RENAME TO "Progress_off"' },
+  { get = "/context", expect = 500 },
+  { sql = 'ALTER TABLE "Progress_off" RENAME TO "Progress"' },
+  # A failure is kept for five seconds.
+  { get = "/context", expect = 500 },
+]

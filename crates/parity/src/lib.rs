@@ -1,1 +1,17 @@
-//! See README.md for this crate's contract.
+//! Replays one corpus against two servers and reports every difference. `README.md` is the
+//! contract.
+pub mod auth;
+pub mod canon;
+pub mod compare;
+pub mod corpus;
+pub mod http;
+pub mod ledger;
+pub mod pgproxy;
+pub mod plant;
+pub mod recorder;
+pub mod rows;
+pub mod run;
+pub mod server;
+pub mod world;
+
+pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;

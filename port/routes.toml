@@ -1,0 +1,575 @@
+# Every endpoint of the backend, in the order Express tries them.
+#
+# Written by `cargo bright ledger --write` from the live router, so nothing here is typed by hand
+# except `state`: "node" or "rust", the server that owns the route.
+#
+# step         2: a GET that only reads. 3: everything else, and the 8 GETs that write on first use.
+# auth         what the middleware demands: none, optional (a bad token is still refused), session,
+#              teacher or student (an admin passes both), admin, staff (admin, re-read from the
+#              database). A handler may refuse more; the corpus holds those cases.
+# statements   the most SQL statements a request took on Node to be answered below 400 (BEGIN and COMMIT
+#              count, the session check too), and the case that took them. A budget: never raised
+#              without a reason in the pull request. Absent while the corpus only gets refusals
+#              from the route.
+# blob         git's hash of the source the route was ported from. `cargo bright sync` compares it,
+#              and every file in [imports], with the tree.
+
+upstream = "f3d473c"
+
+routes = [
+  { method = "OPTIONS", path = "*", step = 3, state = "node", auth = "none", limiters = [], statements = 0, measured_by = "http/preflight: OPTIONS /api/profile as bad:garbage", source = "backend/src/server.ts", blob = "591bcef96b7e02f5d102c9862c8e0aafe22ebe4d" },
+  { method = "GET", path = "/health", step = 2, state = "node", auth = "none", limiters = [], statements = 0, measured_by = "development/the mock token: GET /health as guest", source = "backend/src/server.ts", blob = "591bcef96b7e02f5d102c9862c8e0aafe22ebe4d" },
+  { method = "GET", path = "/api/ready", step = 2, state = "node", auth = "none", limiters = ["apiLimiter"], statements = 1, measured_by = "http/methods: HEAD /api/ready as guest", source = "backend/src/server.ts", blob = "591bcef96b7e02f5d102c9862c8e0aafe22ebe4d" },
+  { method = "POST", path = "/api/signup/student", step = 3, state = "node", auth = "none", limiters = ["apiLimiter", "authLimiter"], source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "POST", path = "/api/signup/teacher", step = 3, state = "node", auth = "none", limiters = ["apiLimiter", "authLimiter"], statements = 3, measured_by = "planted/a signup: POST /api/signup/teacher as guest", source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "POST", path = "/api/login", step = 3, state = "node", auth = "none", limiters = ["apiLimiter", "authLimiter"], source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "POST", path = "/api/auth/lookup-code", step = 3, state = "node", auth = "none", limiters = ["apiLimiter"], source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "POST", path = "/api/auth/register-pathways", step = 3, state = "node", auth = "none", limiters = ["apiLimiter", "pathwaysRegisterIpLimiter", "pathwaysRegisterCodeLimiter"], source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "POST", path = "/api/auth/pathways-code-login", step = 3, state = "node", auth = "none", limiters = ["apiLimiter", "pathwaysLoginIpLimiter", "pathwaysLoginAccountLimiter"], source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "GET", path = "/api/auth/cohort-roster/:code", step = 2, state = "node", auth = "none", limiters = ["apiLimiter"], statements = 3, measured_by = "public/cohort roster: GET /api/auth/cohort-roster/ETO2026 as guest", source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "POST", path = "/api/auth/home-access/invite", step = 3, state = "node", auth = "none", limiters = ["apiLimiter", "homeAccessProofLimiter"], source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "GET", path = "/api/auth/home-access/invite/:token", step = 2, state = "node", auth = "none", limiters = ["apiLimiter", "homeAccessProofLimiter"], statements = 3, measured_by = "limiters/homeAccessProofLimiter counts refusals only: GET /api/auth/home-access/invite/px-i-open as guest", source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "POST", path = "/api/auth/home-access/accept", step = 3, state = "node", auth = "none", limiters = ["apiLimiter", "homeAccessProofLimiter"], source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "POST", path = "/api/forgot-password", step = 3, state = "node", auth = "none", limiters = ["apiLimiter", "authLimiter"], statements = 3, measured_by = "planted/a password reset: POST /api/forgot-password as guest", source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "POST", path = "/api/reset-password", step = 3, state = "node", auth = "none", limiters = ["apiLimiter", "authLimiter"], source = "backend/src/routes/auth.ts", blob = "45541df3cfb005282d80c4dd934e93847cc9a40f" },
+  { method = "GET", path = "/api/classes/by-code/:code", step = 2, state = "node", auth = "none", limiters = ["apiLimiter", "classDiscoveryLimiter"], statements = 4, measured_by = "limiters/classDiscoveryLimiter counts refusals only: GET /api/classes/by-code/PXFULL as guest", source = "backend/src/routes/classLogin.ts", blob = "3e8050ed91da75c66fb1abdd3bc8920ce591fe27" },
+  { method = "POST", path = "/api/auth/class-login", step = 3, state = "node", auth = "none", limiters = ["apiLimiter", "classLoginIpLimiter", "classLoginAccountLimiter"], source = "backend/src/routes/classLogin.ts", blob = "3e8050ed91da75c66fb1abdd3bc8920ce591fe27" },
+  { method = "GET", path = "/api/donations/progress", step = 2, state = "node", auth = "none", limiters = ["apiLimiter"], statements = 1, measured_by = "public/donations beyond 32 bits, a start with an offset, a link to normalise: GET /api/donations/progress as guest", source = "backend/src/routes/donations.ts", blob = "df97f3b57ba4e4628a53ad5ac8d62252f8839833" },
+  { method = "POST", path = "/api/donations/receipts", step = 3, state = "node", auth = "none", limiters = ["apiLimiter"], source = "backend/src/routes/donations.ts", blob = "df97f3b57ba4e4628a53ad5ac8d62252f8839833" },
+  { method = "GET", path = "/context", step = 2, state = "node", auth = "none", limiters = ["contextLimiter"], statements = 6, measured_by = "http/methods: HEAD /context as guest", source = "backend/src/routes/context.ts", blob = "fe826ea8aeca865aed908ecc6b11647d46cee968" },
+  { method = "GET", path = "/api/modules", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 2, measured_by = "http/methods: HEAD /api/modules as student", source = "backend/src/routes/modules.ts", blob = "5694284b3bf10ffb8cbf0a81c2266f80a931c1c3" },
+  { method = "GET", path = "/api/module/:slug", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 6, measured_by = "modules/more modules than the cache holds: GET /api/module/px-odd?structure=true as student", source = "backend/src/routes/modules.ts", blob = "5694284b3bf10ffb8cbf0a81c2266f80a931c1c3" },
+  { method = "GET", path = "/api/progress/reedlight/journal", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 6, measured_by = "progress/reedlight journal: GET /api/progress/reedlight/journal as bio_k2", source = "backend/src/routes/progress.ts", blob = "5777397f07649ebeb18660048638cd5acefd8742" },
+  { method = "GET", path = "/api/progress", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 2, measured_by = "progress/own progress: GET /api/progress as admin", source = "backend/src/routes/progress.ts", blob = "5777397f07649ebeb18660048638cd5acefd8742" },
+  { method = "GET", path = "/api/get-progress", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 3, measured_by = "planted/a small answer: GET /api/get-progress as home", source = "backend/src/routes/progress.ts", blob = "5777397f07649ebeb18660048638cd5acefd8742" },
+  { method = "POST", path = "/api/progress/complete-activity", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "gameActionLimiter"], source = "backend/src/routes/progress.ts", blob = "5777397f07649ebeb18660048638cd5acefd8742" },
+  { method = "GET", path = "/api/progress/:studentId", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 8, measured_by = "progress/progress of a student in a module: GET /api/progress/px-s01?module=k2-stem-maze-maps as other_teacher", source = "backend/src/routes/progress.ts", blob = "5777397f07649ebeb18660048638cd5acefd8742" },
+  { method = "POST", path = "/api/progress/checkpoint", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "gameActionLimiter"], source = "backend/src/routes/progress.ts", blob = "5777397f07649ebeb18660048638cd5acefd8742" },
+  { method = "GET", path = "/api/game/personal-bests", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 2, measured_by = "progress/own progress: GET /api/game/personal-bests as class_pin", source = "backend/src/routes/progress.ts", blob = "5777397f07649ebeb18660048638cd5acefd8742" },
+  { method = "GET", path = "/api/avatar/specialty-status", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 3, measured_by = "avatar/specialty status: GET /api/avatar/specialty-status as admin", source = "backend/src/routes/avatar.ts", blob = "1ee17c238d06e365f7b9449add9bd977bf738c17" },
+  { method = "GET", path = "/api/user/xp", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/avatar.ts", blob = "1ee17c238d06e365f7b9449add9bd977bf738c17" },
+  { method = "GET", path = "/api/avatar/me", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/avatar.ts", blob = "1ee17c238d06e365f7b9449add9bd977bf738c17" },
+  { method = "POST", path = "/api/avatar/select-archetype", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "sensitiveOpsLimiter"], source = "backend/src/routes/avatar.ts", blob = "1ee17c238d06e365f7b9449add9bd977bf738c17" },
+  { method = "GET", path = "/api/profile", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 2, measured_by = "development/the mock token: GET /api/profile as student", source = "backend/src/routes/profile.ts", blob = "32d83adb3629e70fb4e4458941b9e73ffb5906dc" },
+  { method = "GET", path = "/api/users/:id", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 3, measured_by = "profile/someone's profile: GET /api/users/px-pin as teacher", source = "backend/src/routes/profile.ts", blob = "32d83adb3629e70fb4e4458941b9e73ffb5906dc" },
+  { method = "POST", path = "/api/edit-profile", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "sensitiveOpsLimiter"], source = "backend/src/routes/profile.ts", blob = "32d83adb3629e70fb4e4458941b9e73ffb5906dc" },
+  { method = "POST", path = "/api/user/avatar/upload", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "sensitiveOpsLimiter"], source = "backend/src/routes/userAvatar.ts", blob = "66931b246c37b8c0a68a1f2a1c2acb1c5a238688" },
+  { method = "PATCH", path = "/api/user/avatar", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "sensitiveOpsLimiter"], source = "backend/src/routes/userAvatar.ts", blob = "66931b246c37b8c0a68a1f2a1c2acb1c5a238688" },
+  { method = "DELETE", path = "/api/user/avatar", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "sensitiveOpsLimiter"], source = "backend/src/routes/userAvatar.ts", blob = "66931b246c37b8c0a68a1f2a1c2acb1c5a238688" },
+  { method = "GET", path = "/api/teacher/courses", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 2, measured_by = "courses/a teacher's classes: GET /api/teacher/courses as admin", source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "POST", path = "/api/teacher/courses", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "GET", path = "/api/teacher/courses/:courseId", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 4, measured_by = "courses/a teacher's classes: GET /api/teacher/courses/px-full as teacher", source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "GET", path = "/api/teacher/courses/:courseId/attention", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 5, measured_by = "courses/who needs attention: GET /api/teacher/courses/px-full/attention as teacher", source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "PUT", path = "/api/teacher/courses/:courseId", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "DELETE", path = "/api/teacher/courses/:courseId", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "POST", path = "/api/student/join-course", step = 3, state = "node", auth = "student", limiters = ["apiLimiter"], source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "GET", path = "/api/student/courses", step = 2, state = "node", auth = "student", limiters = ["apiLimiter"], statements = 3, measured_by = "courses/a student's classes: GET /api/student/courses as admin", source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "POST", path = "/api/teacher/courses/:courseId/add-students", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "POST", path = "/api/teacher/courses/:courseId/setup-icons", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "GET", path = "/api/teacher/courses/:courseId/login-cards", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 4, measured_by = "courses/login cards: GET /api/teacher/courses/px-full/login-cards as teacher", source = "backend/src/routes/courses.ts", blob = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02" },
+  { method = "GET", path = "/api/module-catalog/families", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 3, measured_by = "moduleCatalog/catalog: GET /api/module-catalog/families as admin", source = "backend/src/routes/moduleCatalog.ts", blob = "58b1b7b04bd0cb41f0266c76068109c8a616c0ca" },
+  { method = "GET", path = "/api/module-catalog/variants", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 4, measured_by = "moduleCatalog/catalog: GET /api/module-catalog/variants?band=k2&band=g3_5&playable=true as class_code", source = "backend/src/routes/moduleCatalog.ts", blob = "58b1b7b04bd0cb41f0266c76068109c8a616c0ca" },
+  { method = "PUT", path = "/api/teacher/courses/:courseId/band", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/moduleCatalog.ts", blob = "58b1b7b04bd0cb41f0266c76068109c8a616c0ca" },
+  { method = "GET", path = "/api/teacher/courses/:courseId/module-assignments", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 5, measured_by = "moduleCatalog/modules assigned to a class: GET /api/teacher/courses/px-full/module-assignments as teacher", source = "backend/src/routes/moduleCatalog.ts", blob = "58b1b7b04bd0cb41f0266c76068109c8a616c0ca" },
+  { method = "POST", path = "/api/teacher/courses/:courseId/module-assignments", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/moduleCatalog.ts", blob = "58b1b7b04bd0cb41f0266c76068109c8a616c0ca" },
+  { method = "POST", path = "/api/teacher/courses/:courseId/module-assignments/:assignmentId/move", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/moduleCatalog.ts", blob = "58b1b7b04bd0cb41f0266c76068109c8a616c0ca" },
+  { method = "PUT", path = "/api/teacher/courses/:courseId/module-assignments/:assignmentId", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/moduleCatalog.ts", blob = "58b1b7b04bd0cb41f0266c76068109c8a616c0ca" },
+  { method = "DELETE", path = "/api/teacher/courses/:courseId/module-assignments/:assignmentId", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/moduleCatalog.ts", blob = "58b1b7b04bd0cb41f0266c76068109c8a616c0ca" },
+  { method = "GET", path = "/api/student/assigned-modules", step = 2, state = "node", auth = "student", limiters = ["apiLimiter"], statements = 6, measured_by = "moduleCatalog/modules assigned to a class: GET /api/student/assigned-modules as admin", source = "backend/src/routes/moduleCatalog.ts", blob = "58b1b7b04bd0cb41f0266c76068109c8a616c0ca" },
+  { method = "POST", path = "/api/pathways/cohorts", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/cohorts", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 2, measured_by = "pathways/cohorts: GET /api/pathways/cohorts as admin", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/cohorts/:id", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 6, measured_by = "pathways/cohorts: GET /api/pathways/cohorts/px-co-ended as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/cohort/:id/progress", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 7, measured_by = "pathways/a cohort's progress, export, play and challenges: GET /api/pathways/facilitator/cohort/px-co-ended/progress as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/enroll/preview", step = 2, state = "node", auth = "session", limiters = ["apiLimiter", "consentPreviewLimiter"], statements = 5, measured_by = "pathways/consent preview: GET /api/pathways/enroll/preview?cohortId=px-co-main as learner", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/enroll", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "consentPreviewLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/student/invitations", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 5, measured_by = "pathways/invitations: GET /api/pathways/student/invitations as home", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/student/invitations/:id/accept", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/student/invitations/:id/decline", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/student/home", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 5, measured_by = "pathways/a learner's pages: GET /api/pathways/student/home as class_pin", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/student/milestones", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/student/milestones", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 2, measured_by = "pathways/a learner's pages: GET /api/pathways/student/milestones as admin", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "PATCH", path = "/api/pathways/student/milestones/section", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/student/milestones/homework", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/student/labs/attempt", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/student/labs", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 2, measured_by = "pathways/a learner's pages: GET /api/pathways/student/labs as admin", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/gamification/me", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/gamification/me/badges", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 2, measured_by = "pathways/a learner's pages: GET /api/pathways/gamification/me/badges as admin", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/gamification/me/daily-goals", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/gamification/me/level", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/gamification/me/events", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 2, measured_by = "pathways/a learner's pages: GET /api/pathways/gamification/me/events as admin", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/gamification/me/activity", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/challenges", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 3, measured_by = "pathways/a learner's pages: GET /api/pathways/challenges as admin", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/challenges/:slug/submit", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/challenges/:slug/hint", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/teams", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/teams/join", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/teams/me", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 1, measured_by = "pathways/a learner's pages: GET /api/pathways/teams/me as admin", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/onboarding/me", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "PATCH", path = "/api/pathways/onboarding/me", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/glossary/view", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/glossary/me/stats", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 2, measured_by = "pathways/a learner's pages: GET /api/pathways/glossary/me/stats as admin", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "PUT", path = "/api/pathways/facilitator/cohorts/:id", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/facilitator/cohorts/:id/start", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/facilitator/cohorts/:id/pause", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/facilitator/cohorts/:id/end", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/facilitator/cohorts/:id/archive", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/facilitator/cohorts/:id/regenerate-code", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/facilitator/cohorts/:id/notes", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/pathways/facilitator/cohorts/:id/learners", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "DELETE", path = "/api/pathways/facilitator/cohorts/:id/invites/:inviteId", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "DELETE", path = "/api/pathways/facilitator/cohorts/:id/learners/:userId", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/cohorts/:id/export", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 6, measured_by = "http/compression: GET /api/pathways/facilitator/cohorts/px-co-main/export as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/learners", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 6, measured_by = "pathways/a facilitator's learners: GET /api/pathways/facilitator/learners as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/learners/:userId", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 7, measured_by = "pathways/a facilitator's learners: GET /api/pathways/facilitator/learners/px-l01 as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/cohorts/:id/gamification", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 9, measured_by = "pathways/a cohort's progress, export, play and challenges: GET /api/pathways/facilitator/cohorts/px-co-ended/gamification as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/cohorts/:id/challenges", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 6, measured_by = "pathways/a cohort's progress, export, play and challenges: GET /api/pathways/facilitator/cohorts/px-co-ended/challenges as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/learners/:userId/gamification", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/tracks", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 6, measured_by = "pathways/a facilitator's learners: GET /api/pathways/facilitator/tracks as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/reports/weekly", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 6, measured_by = "pathways/a facilitator's learners: GET /api/pathways/facilitator/reports/weekly as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/reports/cohort/:id", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 7, measured_by = "pathways/a cohort's progress, export, play and challenges: GET /api/pathways/facilitator/reports/cohort/px-co-ended as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/reports/outcomes", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 6, measured_by = "pathways/a facilitator's learners: GET /api/pathways/facilitator/reports/outcomes as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "GET", path = "/api/pathways/facilitator/reports/engagement", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 6, measured_by = "pathways/a facilitator's learners: GET /api/pathways/facilitator/reports/engagement as facilitator", source = "backend/src/routes/pathways.ts", blob = "33a3af6249c5cc584b998e638252e8eb6f9c32fe" },
+  { method = "POST", path = "/api/teacher/courses/:courseId/assignments", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/assignments.ts", blob = "da5e0f974da4d3ab96769c1bf9df6b7f12fbe910" },
+  { method = "GET", path = "/api/teacher/courses/:courseId/assignments", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 9, measured_by = "assignments/assignments: GET /api/teacher/courses/px-full/assignments as teacher", source = "backend/src/routes/assignments.ts", blob = "da5e0f974da4d3ab96769c1bf9df6b7f12fbe910" },
+  { method = "GET", path = "/api/student/assignments", step = 2, state = "node", auth = "student", limiters = ["apiLimiter"], statements = 9, measured_by = "assignments/assignments: GET /api/student/assignments as admin", source = "backend/src/routes/assignments.ts", blob = "da5e0f974da4d3ab96769c1bf9df6b7f12fbe910" },
+  { method = "POST", path = "/api/pulse", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/pulse.ts", blob = "d4ce00c3bea8dc0d8af1ba42edbb7b389647146c" },
+  { method = "GET", path = "/api/teacher/courses/:courseId/pulse/summary", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 4, measured_by = "pulse/summary: GET /api/teacher/courses/px-empty/pulse/summary as teacher", source = "backend/src/routes/pulse.ts", blob = "d4ce00c3bea8dc0d8af1ba42edbb7b389647146c" },
+  { method = "GET", path = "/api/teacher/prep/:moduleSlug", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 2, measured_by = "teacherPrep/one guide: GET /api/teacher/prep/k2-stem-biome-buddy as admin", source = "backend/src/routes/teacherPrep.ts", blob = "620a22ea539c7091f61f0bde16673b2cd4fa5e87" },
+  { method = "PUT", path = "/api/teacher/prep/:moduleSlug/checklist", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/teacherPrep.ts", blob = "620a22ea539c7091f61f0bde16673b2cd4fa5e87" },
+  { method = "GET", path = "/api/teacher/prep", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 2, measured_by = "teacherPrep/every guide: GET /api/teacher/prep as admin", source = "backend/src/routes/teacherPrep.ts", blob = "620a22ea539c7091f61f0bde16673b2cd4fa5e87" },
+  { method = "GET", path = "/api/teacher/resources", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 2, measured_by = "resources/list: GET /api/teacher/resources as admin", source = "backend/src/routes/resources.ts", blob = "0c872572f29e13ab761d29f89fc6c4e866eaa39f" },
+  { method = "GET", path = "/api/teacher/resources/:id", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 2, measured_by = "resources/one: GET /api/teacher/resources/px-r-1 as teacher", source = "backend/src/routes/resources.ts", blob = "0c872572f29e13ab761d29f89fc6c4e866eaa39f" },
+  { method = "GET", path = "/api/teacher/resources/:id/print", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 2, measured_by = "http/compression: GET /api/teacher/resources/px-r-1/print as teacher", source = "backend/src/routes/resources.ts", blob = "0c872572f29e13ab761d29f89fc6c4e866eaa39f" },
+  { method = "GET", path = "/api/teacher/pd-sessions", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 3, measured_by = "pd/professional development: GET /api/teacher/pd-sessions as other_teacher", source = "backend/src/routes/pd.ts", blob = "4e935068010086e19be28867af66cc54250319c1" },
+  { method = "POST", path = "/api/teacher/pd-sessions", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pd.ts", blob = "4e935068010086e19be28867af66cc54250319c1" },
+  { method = "PUT", path = "/api/teacher/pd-sessions/:id", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pd.ts", blob = "4e935068010086e19be28867af66cc54250319c1" },
+  { method = "DELETE", path = "/api/teacher/pd-sessions/:id", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pd.ts", blob = "4e935068010086e19be28867af66cc54250319c1" },
+  { method = "GET", path = "/api/teacher/pd-sessions/hours", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 2, measured_by = "pd/professional development: GET /api/teacher/pd-sessions/hours as admin", source = "backend/src/routes/pd.ts", blob = "4e935068010086e19be28867af66cc54250319c1" },
+  { method = "GET", path = "/api/teacher/pd-reflections", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 3, measured_by = "http/the compression threshold: GET /api/teacher/pd-reflections as other_teacher", source = "backend/src/routes/pd.ts", blob = "4e935068010086e19be28867af66cc54250319c1" },
+  { method = "POST", path = "/api/teacher/pd-reflections", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pd.ts", blob = "4e935068010086e19be28867af66cc54250319c1" },
+  { method = "GET", path = "/api/teacher/faculty-board", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 5, measured_by = "pd/professional development: GET /api/teacher/faculty-board as admin", source = "backend/src/routes/pd.ts", blob = "4e935068010086e19be28867af66cc54250319c1" },
+  { method = "POST", path = "/api/teacher/faculty-board", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pd.ts", blob = "4e935068010086e19be28867af66cc54250319c1" },
+  { method = "POST", path = "/api/teacher/faculty-board/:id/reply", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/pd.ts", blob = "4e935068010086e19be28867af66cc54250319c1" },
+  { method = "GET", path = "/api/teacher/courses/:courseId/weekly-evidence", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 7, measured_by = "reports/weekly evidence of finishes without a game: GET /api/teacher/courses/px-full/weekly-evidence as teacher", source = "backend/src/routes/reports.ts", blob = "de5160e73cbda5f8dc8c3b7c26d02a6f1c6e1b44" },
+  { method = "GET", path = "/api/teacher/reports/impact", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 7, measured_by = "reports/impact: GET /api/teacher/reports/impact as other_teacher", source = "backend/src/routes/reports.ts", blob = "de5160e73cbda5f8dc8c3b7c26d02a6f1c6e1b44" },
+  { method = "GET", path = "/api/student/stats", step = 2, state = "node", auth = "student", limiters = ["apiLimiter"], statements = 30, measured_by = "studentStats/stats by the day of another time zone: GET /api/student/stats as s01", source = "backend/src/routes/studentStats.ts", blob = "129303b373db50fef69013ddad38754c0229092a" },
+  { method = "POST", path = "/api/feedback", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/feedback.ts", blob = "4114d4a98be4f363cd00e1d2227c8f84edc9dac9" },
+  { method = "GET", path = "/api/teacher/benchmark-templates", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 2, measured_by = "benchmarks/a teacher's view: GET /api/teacher/benchmark-templates as admin", source = "backend/src/routes/benchmarks.ts", blob = "ea4ff2e1dab86c170a1fe38417c606f2196c74fd" },
+  { method = "POST", path = "/api/teacher/courses/:courseId/benchmarks", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/benchmarks.ts", blob = "ea4ff2e1dab86c170a1fe38417c606f2196c74fd" },
+  { method = "GET", path = "/api/teacher/courses/:courseId/benchmarks", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 6, measured_by = "benchmarks/a teacher's view: GET /api/teacher/courses/px-full/benchmarks as teacher", source = "backend/src/routes/benchmarks.ts", blob = "ea4ff2e1dab86c170a1fe38417c606f2196c74fd" },
+  { method = "PATCH", path = "/api/teacher/courses/:courseId/benchmarks/:id", step = 3, state = "node", auth = "teacher", limiters = ["apiLimiter"], source = "backend/src/routes/benchmarks.ts", blob = "ea4ff2e1dab86c170a1fe38417c606f2196c74fd" },
+  { method = "GET", path = "/api/teacher/courses/:courseId/benchmarks/growth", step = 2, state = "node", auth = "teacher", limiters = ["apiLimiter"], statements = 9, measured_by = "benchmarks/a teacher's view: GET /api/teacher/courses/px-full/benchmarks/growth as teacher", source = "backend/src/routes/benchmarks.ts", blob = "ea4ff2e1dab86c170a1fe38417c606f2196c74fd" },
+  { method = "GET", path = "/api/student/courses/:courseId/benchmarks", step = 2, state = "node", auth = "student", limiters = ["apiLimiter"], statements = 7, measured_by = "benchmarks/a student's view: GET /api/student/courses/px-full/benchmarks as home", source = "backend/src/routes/benchmarks.ts", blob = "ea4ff2e1dab86c170a1fe38417c606f2196c74fd" },
+  { method = "GET", path = "/api/student/benchmarks/:assignmentId", step = 2, state = "node", auth = "student", limiters = ["apiLimiter"], statements = 8, measured_by = "benchmarks/a student's view: GET /api/student/benchmarks/px-ba-post as home", source = "backend/src/routes/benchmarks.ts", blob = "ea4ff2e1dab86c170a1fe38417c606f2196c74fd" },
+  { method = "POST", path = "/api/student/benchmarks/:assignmentId/submit", step = 3, state = "node", auth = "student", limiters = ["apiLimiter"], source = "backend/src/routes/benchmarks.ts", blob = "ea4ff2e1dab86c170a1fe38417c606f2196c74fd" },
+  { method = "POST", path = "/api/auth/home-access/enable", step = 3, state = "node", auth = "optional", limiters = ["apiLimiter"], source = "backend/src/routes/homeAccess.ts", blob = "f4e0aa3d9445f576f8771e9a46ef37cac7229c97" },
+  { method = "POST", path = "/api/teacher/courses/:courseId/students/:studentId/home-access/invite", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "sensitiveOpsLimiter"], source = "backend/src/routes/homeAccess.ts", blob = "f4e0aa3d9445f576f8771e9a46ef37cac7229c97" },
+  { method = "POST", path = "/api/auth/home-access/credentials", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "sensitiveOpsLimiter"], source = "backend/src/routes/homeAccess.ts", blob = "f4e0aa3d9445f576f8771e9a46ef37cac7229c97" },
+  { method = "POST", path = "/api/creations", step = 3, state = "node", auth = "student", limiters = ["apiLimiter", "creationCreateLimiter"], source = "backend/src/routes/creations.ts", blob = "52a58afb4d36cebe5cb08004f2be4915054ab95b" },
+  { method = "PATCH", path = "/api/creations/:id", step = 3, state = "node", auth = "student", limiters = ["apiLimiter", "creationUpdateLimiter"], source = "backend/src/routes/creations.ts", blob = "52a58afb4d36cebe5cb08004f2be4915054ab95b" },
+  { method = "GET", path = "/api/creations", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 4, measured_by = "creations/an author without a name: GET /api/creations?courseId=px-full as teacher", source = "backend/src/routes/creations.ts", blob = "52a58afb4d36cebe5cb08004f2be4915054ab95b" },
+  { method = "GET", path = "/api/creations/:id", step = 2, state = "node", auth = "session", limiters = ["apiLimiter"], statements = 4, measured_by = "creations/one creation: GET /api/creations/px-c-array as s01", source = "backend/src/routes/creations.ts", blob = "52a58afb4d36cebe5cb08004f2be4915054ab95b" },
+  { method = "POST", path = "/api/creations/:id/encourage", step = 3, state = "node", auth = "session", limiters = ["apiLimiter", "creationEncouragementLimiter"], source = "backend/src/routes/creations.ts", blob = "52a58afb4d36cebe5cb08004f2be4915054ab95b" },
+  { method = "GET", path = "/api/great-work/machines", step = 2, state = "node", auth = "student", limiters = ["apiLimiter"], statements = 3, measured_by = "greatWorkMachines/shelf: GET /api/great-work/machines/?courseId=a&courseId=px-full as home", source = "backend/src/routes/greatWorkMachines.ts", blob = "4cdfa3ae599c6157ef8fbb44f1ddf11168ad9bb0" },
+  { method = "GET", path = "/api/great-work/machines/:id", step = 2, state = "node", auth = "student", limiters = ["apiLimiter"], statements = 2, measured_by = "greatWorkMachines/one machine: GET /api/great-work/machines/11111111-1111-4111-8111-111111111111?courseId=px-full as home", source = "backend/src/routes/greatWorkMachines.ts", blob = "4cdfa3ae599c6157ef8fbb44f1ddf11168ad9bb0" },
+  { method = "PUT", path = "/api/great-work/machines/:id", step = 3, state = "node", auth = "student", limiters = ["apiLimiter", "creationCreateLimiter", "creationUpdateLimiter"], source = "backend/src/routes/greatWorkMachines.ts", blob = "4cdfa3ae599c6157ef8fbb44f1ddf11168ad9bb0" },
+  { method = "GET", path = "/api/experiments", step = 2, state = "node", auth = "staff", limiters = ["apiLimiter"], statements = 3, measured_by = "experiments/for staff: GET /api/experiments as admin", source = "backend/src/routes/experiments.ts", blob = "6aeb8e5c8c731ed42f366fc890a722a88e8c33a8" },
+  { method = "POST", path = "/api/experiments", step = 3, state = "node", auth = "staff", limiters = ["apiLimiter"], source = "backend/src/routes/experiments.ts", blob = "6aeb8e5c8c731ed42f366fc890a722a88e8c33a8" },
+  { method = "PUT", path = "/api/experiments/:id", step = 3, state = "node", auth = "staff", limiters = ["apiLimiter"], source = "backend/src/routes/experiments.ts", blob = "6aeb8e5c8c731ed42f366fc890a722a88e8c33a8" },
+  { method = "GET", path = "/api/experiments/:slug/variant", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/experiments.ts", blob = "6aeb8e5c8c731ed42f366fc890a722a88e8c33a8" },
+  { method = "POST", path = "/api/experiments/:slug/event", step = 3, state = "node", auth = "session", limiters = ["apiLimiter"], source = "backend/src/routes/experiments.ts", blob = "6aeb8e5c8c731ed42f366fc890a722a88e8c33a8" },
+  { method = "GET", path = "/api/experiments/:id/results", step = 2, state = "node", auth = "staff", limiters = ["apiLimiter"], statements = 5, measured_by = "experiments/for staff: GET /api/experiments/px-x-1/results as admin", source = "backend/src/routes/experiments.ts", blob = "6aeb8e5c8c731ed42f366fc890a722a88e8c33a8" },
+  { method = "GET", path = "/api/admin/metrics", step = 2, state = "node", auth = "admin", limiters = ["apiLimiter"], statements = 11, measured_by = "adminMetrics/metrics of an empty school: GET /api/admin/metrics as admin", source = "backend/src/routes/adminMetrics.ts", blob = "4989b61edd69fa2b7502538847ec5851fa9edba5" },
+  { method = "GET", path = "/", step = 2, state = "node", auth = "optional", limiters = [], statements = 1, measured_by = "server/health and root: GET / as admin", source = "backend/src/server.ts", blob = "591bcef96b7e02f5d102c9862c8e0aafe22ebe4d" },
+]
+
+limiters = [
+  { name = "authLimiter", limit = 20, window_s = 900, keyed = false, skips_success = false, source = "backend/src/utils/security.ts" },
+  { name = "pathwaysRegisterIpLimiter", limit = 60, window_s = 900, keyed = false, skips_success = false, source = "backend/src/utils/security.ts" },
+  { name = "pathwaysRegisterCodeLimiter", limit = 90, window_s = 900, keyed = true, skips_success = false, source = "backend/src/utils/security.ts" },
+  { name = "pathwaysLoginIpLimiter", limit = 60, window_s = 900, keyed = false, skips_success = true, source = "backend/src/utils/security.ts" },
+  { name = "pathwaysLoginAccountLimiter", limit = 8, window_s = 900, keyed = true, skips_success = true, source = "backend/src/utils/security.ts" },
+  { name = "homeAccessProofLimiter", limit = 20, window_s = 900, keyed = false, skips_success = true, source = "backend/src/utils/security.ts" },
+  { name = "classDiscoveryLimiter", limit = 60, window_s = 900, keyed = false, skips_success = true, source = "backend/src/utils/security.ts" },
+  { name = "classLoginIpLimiter", limit = 60, window_s = 900, keyed = false, skips_success = true, source = "backend/src/utils/security.ts" },
+  { name = "classLoginAccountLimiter", limit = 8, window_s = 900, keyed = true, skips_success = true, source = "backend/src/utils/security.ts" },
+  { name = "sensitiveOpsLimiter", limit = 50, window_s = 900, keyed = false, skips_success = false, source = "backend/src/utils/security.ts" },
+  { name = "consentPreviewLimiter", limit = 30, window_s = 900, keyed = true, skips_success = false, source = "backend/src/utils/security.ts" },
+  { name = "creationCreateLimiter", limit = 10, window_s = 900, keyed = true, skips_success = false, source = "backend/src/utils/security.ts" },
+  { name = "creationUpdateLimiter", limit = 120, window_s = 900, keyed = true, skips_success = false, source = "backend/src/utils/security.ts" },
+  { name = "creationEncouragementLimiter", limit = 60, window_s = 900, keyed = true, skips_success = false, source = "backend/src/utils/security.ts" },
+  { name = "gameActionLimiter", limit = 200, window_s = 900, keyed = false, skips_success = false, source = "backend/src/utils/security.ts" },
+  { name = "contextLimiter", limit = 60, window_s = 60, keyed = false, skips_success = false, source = "backend/src/routes/context.ts" },
+  { name = "apiLimiter", limit = 1000, window_s = 900, keyed = false, skips_success = false, source = "backend/src/server.ts" },
+]
+
+[blobs]
+"backend/src/data/ctfChallenges.ts" = "1469d7cbd7eeb279375142f9b631e7f01f2c9c15"
+"backend/src/data/teacherPrepEn.ts" = "5402204d58a31e5e3626609a4c5d22ee4bdcdadf"
+"backend/src/data/teacherPrepEs.ts" = "138ec8703d09e9f234301cc385fcffd79fba5718"
+"backend/src/data/teacherPrepTypes.ts" = "4b7092a462aa49327f99861c326fd8c852bd4fbe"
+"backend/src/routes/adminMetrics.ts" = "4989b61edd69fa2b7502538847ec5851fa9edba5"
+"backend/src/routes/assignments.ts" = "da5e0f974da4d3ab96769c1bf9df6b7f12fbe910"
+"backend/src/routes/auth.ts" = "45541df3cfb005282d80c4dd934e93847cc9a40f"
+"backend/src/routes/avatar.ts" = "1ee17c238d06e365f7b9449add9bd977bf738c17"
+"backend/src/routes/benchmarks.ts" = "ea4ff2e1dab86c170a1fe38417c606f2196c74fd"
+"backend/src/routes/classLogin.ts" = "3e8050ed91da75c66fb1abdd3bc8920ce591fe27"
+"backend/src/routes/context.ts" = "fe826ea8aeca865aed908ecc6b11647d46cee968"
+"backend/src/routes/courses.ts" = "ae9c7fdc1137b29dfdd55953bdd2db152372ee02"
+"backend/src/routes/creations.ts" = "52a58afb4d36cebe5cb08004f2be4915054ab95b"
+"backend/src/routes/donations.ts" = "df97f3b57ba4e4628a53ad5ac8d62252f8839833"
+"backend/src/routes/experiments.ts" = "6aeb8e5c8c731ed42f366fc890a722a88e8c33a8"
+"backend/src/routes/feedback.ts" = "4114d4a98be4f363cd00e1d2227c8f84edc9dac9"
+"backend/src/routes/greatWorkMachines.ts" = "4cdfa3ae599c6157ef8fbb44f1ddf11168ad9bb0"
+"backend/src/routes/homeAccess.ts" = "f4e0aa3d9445f576f8771e9a46ef37cac7229c97"
+"backend/src/routes/moduleCatalog.ts" = "58b1b7b04bd0cb41f0266c76068109c8a616c0ca"
+"backend/src/routes/modules.ts" = "5694284b3bf10ffb8cbf0a81c2266f80a931c1c3"
+"backend/src/routes/pathways.ts" = "33a3af6249c5cc584b998e638252e8eb6f9c32fe"
+"backend/src/routes/pd.ts" = "4e935068010086e19be28867af66cc54250319c1"
+"backend/src/routes/profile.ts" = "32d83adb3629e70fb4e4458941b9e73ffb5906dc"
+"backend/src/routes/progress.ts" = "5777397f07649ebeb18660048638cd5acefd8742"
+"backend/src/routes/pulse.ts" = "d4ce00c3bea8dc0d8af1ba42edbb7b389647146c"
+"backend/src/routes/reports.ts" = "de5160e73cbda5f8dc8c3b7c26d02a6f1c6e1b44"
+"backend/src/routes/resources.ts" = "0c872572f29e13ab761d29f89fc6c4e866eaa39f"
+"backend/src/routes/studentStats.ts" = "129303b373db50fef69013ddad38754c0229092a"
+"backend/src/routes/teacherPrep.ts" = "620a22ea539c7091f61f0bde16673b2cd4fa5e87"
+"backend/src/routes/userAvatar.ts" = "66931b246c37b8c0a68a1f2a1c2acb1c5a238688"
+"backend/src/server.ts" = "591bcef96b7e02f5d102c9862c8e0aafe22ebe4d"
+"backend/src/services/analytics.ts" = "44453e60f1884c4367d134114a711f5608e3cbb2"
+"backend/src/services/benchmarkPrerequisites.ts" = "647c4bf7686e6e2a22262b633356eb4991e8c04d"
+"backend/src/services/benchmarkScoring.ts" = "6f6648aca071dcf5b224fdda4c74e62ad27da9ec"
+"backend/src/services/creationContent.ts" = "edb2fd831f9a75f66f81e3d9430b223caa5cfe6e"
+"backend/src/services/creationContentSerializer.ts" = "de536c1e0d67b5055e8c2902ffabae113034ea93"
+"backend/src/services/game.ts" = "faec134e2d3c18ea13f3749cd1b30db94e8a0381"
+"backend/src/services/gamification.ts" = "dba57636b11aa3eec9fb459d4fa7f8b968b3f7d5"
+"backend/src/services/greatWorkCompletion.ts" = "eababce58bbb8f20f82f436d7ad656a387494ffd"
+"backend/src/services/greatWorkMachines.ts" = "b234572cdc1b53209bbbf73241b18aa9e8d2896d"
+"backend/src/services/homeAccess.ts" = "4ae2571406ce4456702cfaeeea998398a4db95ad"
+"backend/src/services/httpLifecycle.ts" = "3d9e745d4ff86b94d9a543b1f8a8e4c739193ff6"
+"backend/src/services/module.ts" = "054f480dbc21a3b7fd4bef89e31c6e81b014179f"
+"backend/src/services/pathwaysAccess.ts" = "2f6a5f21cc1ccefe757138e5f753489dc84fd3d3"
+"backend/src/services/progress.ts" = "88009e0b718ba32eb3ab00916d63791210a5493e"
+"backend/src/services/raceTrack.ts" = "e51a4715e92986d10e246dd55f600abc45f25c2d"
+"backend/src/services/readiness.ts" = "b3a2836ec44da14a1146dfce567a7c57c6325309"
+"backend/src/services/reedlight.ts" = "e86a6b39eedd856f3a1eaa1d78bc70af01877791"
+"backend/src/services/soundDuet.ts" = "d8a45d75acdf952f158e38e99ad1bfebaeb55bd7"
+"backend/src/services/weeklyClassEvidence.ts" = "b3570fc68c616b0affd089b7f144dad06e03bd24"
+"backend/src/sharedEngineProbe.ts" = "2e0f989d8dd34f690f49b6d9a0b299fcab1cfcbe"
+"backend/src/utils/audit.ts" = "953f48a77145c6bf435a74386654909ef13d6d51"
+"backend/src/utils/auth.ts" = "33e53d2487caf522174235738bb7f66e726a9085"
+"backend/src/utils/authorization.ts" = "42d83f591b472f754d317d7a5e20cae903fbe509"
+"backend/src/utils/classroomResponseGuard.ts" = "93c9e60211af8d6c9caf5b1a62ff9289a19840d9"
+"backend/src/utils/errors.ts" = "9a124139ab02a35cd06d54527e08d6e91f35f6c6"
+"backend/src/utils/mail.ts" = "1fe913823702e9a1981d5486d062af1ce103a1e8"
+"backend/src/utils/prisma.ts" = "1c689cd7353b67d5638de9e043dfeeeb5a3d8605"
+"backend/src/utils/security.ts" = "2393b989b3ff170e175b337528a13caf3f37d3f6"
+"backend/src/utils/slack.ts" = "9890be0b93f951d71bf9cc13de30a3503f2125e6"
+"backend/src/utils/spreadsheetCsv.ts" = "7bb3593e041383bfed146300a8aa9312bf38b8fb"
+"backend/src/utils/staff.ts" = "41f095c82a7672789ab278ff96a6f5677158ffc1"
+"backend/src/utils/token.ts" = "bee86fcd0e6c5486a88297d3d68616a550420f8a"
+"backend/src/validation/gameSpecific.ts" = "a50db71421043aac744fcc5e3715460399a1202b"
+"backend/src/validation/schemas.ts" = "769e03b9c5aca21afe0b8146f8fb616447ae243f"
+"shared/greatwork-engine/board.ts" = "8b52a811e3d03f6dd30ffce751e5cbe985fc9c20"
+"shared/greatwork-engine/index.ts" = "9acc83f700447cdec78a03c1b71de8f0bbeca274"
+"shared/greatwork-engine/matching.ts" = "d3b34680b894fabea89908431ed849fea7715049"
+"shared/greatwork-engine/reactions.ts" = "b163d160d28c487f0c0f0373717949d3194328f6"
+"shared/greatwork-engine/scoring.ts" = "5614792b8b60019fb08bb15660437fcc475b16e9"
+"shared/greatwork-engine/studio.ts" = "ec178a438a64cf119e27edaff2aeeada7fb32725"
+"shared/greatwork-engine/studioNames.ts" = "70501d83de0d979a4bccb3e973465ed35b0f924a"
+"shared/greatwork-engine/tick.ts" = "58e8117fcf32eac509d52cc737ed5d242c8840bf"
+"shared/greatwork-engine/types.ts" = "48fc91af709d87fab72965a03a1dacbb4444c96a"
+"shared/greatwork-engine/validation.ts" = "aad723951091468bd377eead004744c5058f3585"
+"shared/progression/advanced.ts" = "39a64e5774f34d2560212ad5f8db8e238b68b8f3"
+"shared/progression/lagoon.ts" = "6f779b933f88f6226b8caa144ece9f75ff3d03c0"
+"shared/progression/reedlight.ts" = "4cdb35bda3c020822f93b4ed7bbf510682940424"
+"shared/progression/stemSetIds.ts" = "a46031462f6fc40060b9a4403e335889cb0a8166"
+"shared/progression/workshop.ts" = "e2c244b34dfce45d2ff05adaca8989239c14d94a"
+
+[imports]
+"backend/src/routes/adminMetrics.ts" = [
+  "backend/src/routes/adminMetrics.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/assignments.ts" = [
+  "backend/src/routes/assignments.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+  "shared/progression/stemSetIds.ts",
+]
+"backend/src/routes/auth.ts" = [
+  "backend/src/routes/auth.ts",
+  "backend/src/routes/homeAccess.ts",
+  "backend/src/services/analytics.ts",
+  "backend/src/services/homeAccess.ts",
+  "backend/src/services/pathwaysAccess.ts",
+  "backend/src/utils/audit.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/mail.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/token.ts",
+  "backend/src/validation/gameSpecific.ts",
+  "backend/src/validation/schemas.ts",
+  "shared/progression/reedlight.ts",
+]
+"backend/src/routes/avatar.ts" = [
+  "backend/src/routes/avatar.ts",
+  "backend/src/services/game.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/token.ts",
+  "backend/src/validation/gameSpecific.ts",
+  "backend/src/validation/schemas.ts",
+  "shared/progression/advanced.ts",
+  "shared/progression/reedlight.ts",
+  "shared/progression/stemSetIds.ts",
+]
+"backend/src/routes/benchmarks.ts" = [
+  "backend/src/routes/benchmarks.ts",
+  "backend/src/services/benchmarkPrerequisites.ts",
+  "backend/src/services/benchmarkScoring.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+  "backend/src/validation/gameSpecific.ts",
+  "backend/src/validation/schemas.ts",
+  "shared/progression/reedlight.ts",
+]
+"backend/src/routes/classLogin.ts" = [
+  "backend/src/routes/classLogin.ts",
+  "backend/src/utils/audit.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/context.ts" = [
+  "backend/src/routes/context.ts",
+  "backend/src/utils/prisma.ts",
+]
+"backend/src/routes/courses.ts" = [
+  "backend/src/routes/courses.ts",
+  "backend/src/services/analytics.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/creations.ts" = [
+  "backend/src/routes/creations.ts",
+  "backend/src/services/creationContent.ts",
+  "backend/src/services/creationContentSerializer.ts",
+  "backend/src/services/greatWorkMachines.ts",
+  "backend/src/services/raceTrack.ts",
+  "backend/src/services/soundDuet.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/token.ts",
+  "shared/greatwork-engine/board.ts",
+  "shared/greatwork-engine/index.ts",
+  "shared/greatwork-engine/matching.ts",
+  "shared/greatwork-engine/reactions.ts",
+  "shared/greatwork-engine/scoring.ts",
+  "shared/greatwork-engine/studio.ts",
+  "shared/greatwork-engine/studioNames.ts",
+  "shared/greatwork-engine/tick.ts",
+  "shared/greatwork-engine/types.ts",
+  "shared/greatwork-engine/validation.ts",
+  "shared/progression/workshop.ts",
+]
+"backend/src/routes/donations.ts" = [
+  "backend/src/routes/donations.ts",
+  "backend/src/utils/prisma.ts",
+]
+"backend/src/routes/experiments.ts" = [
+  "backend/src/routes/experiments.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/slack.ts",
+  "backend/src/utils/staff.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/feedback.ts" = [
+  "backend/src/routes/feedback.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/greatWorkMachines.ts" = [
+  "backend/src/routes/greatWorkMachines.ts",
+  "backend/src/services/greatWorkMachines.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/token.ts",
+  "shared/greatwork-engine/board.ts",
+  "shared/greatwork-engine/index.ts",
+  "shared/greatwork-engine/matching.ts",
+  "shared/greatwork-engine/reactions.ts",
+  "shared/greatwork-engine/scoring.ts",
+  "shared/greatwork-engine/studio.ts",
+  "shared/greatwork-engine/studioNames.ts",
+  "shared/greatwork-engine/tick.ts",
+  "shared/greatwork-engine/types.ts",
+  "shared/greatwork-engine/validation.ts",
+]
+"backend/src/routes/homeAccess.ts" = [
+  "backend/src/routes/homeAccess.ts",
+  "backend/src/services/homeAccess.ts",
+  "backend/src/utils/audit.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/mail.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/token.ts",
+  "backend/src/validation/gameSpecific.ts",
+  "backend/src/validation/schemas.ts",
+  "shared/progression/reedlight.ts",
+]
+"backend/src/routes/moduleCatalog.ts" = [
+  "backend/src/routes/moduleCatalog.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/modules.ts" = [
+  "backend/src/routes/modules.ts",
+  "backend/src/services/module.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+  "backend/src/validation/gameSpecific.ts",
+  "backend/src/validation/schemas.ts",
+  "shared/progression/reedlight.ts",
+]
+"backend/src/routes/pathways.ts" = [
+  "backend/src/data/ctfChallenges.ts",
+  "backend/src/routes/pathways.ts",
+  "backend/src/services/gamification.ts",
+  "backend/src/services/pathwaysAccess.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/spreadsheetCsv.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/pd.ts" = [
+  "backend/src/routes/pd.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/profile.ts" = [
+  "backend/src/routes/profile.ts",
+  "backend/src/utils/audit.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/authorization.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/token.ts",
+  "backend/src/validation/gameSpecific.ts",
+  "backend/src/validation/schemas.ts",
+  "shared/progression/reedlight.ts",
+]
+"backend/src/routes/progress.ts" = [
+  "backend/src/routes/progress.ts",
+  "backend/src/services/analytics.ts",
+  "backend/src/services/game.ts",
+  "backend/src/services/greatWorkCompletion.ts",
+  "backend/src/services/greatWorkMachines.ts",
+  "backend/src/services/module.ts",
+  "backend/src/services/progress.ts",
+  "backend/src/services/reedlight.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/authorization.ts",
+  "backend/src/utils/errors.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/token.ts",
+  "backend/src/validation/gameSpecific.ts",
+  "backend/src/validation/schemas.ts",
+  "shared/greatwork-engine/board.ts",
+  "shared/greatwork-engine/index.ts",
+  "shared/greatwork-engine/matching.ts",
+  "shared/greatwork-engine/reactions.ts",
+  "shared/greatwork-engine/scoring.ts",
+  "shared/greatwork-engine/studio.ts",
+  "shared/greatwork-engine/studioNames.ts",
+  "shared/greatwork-engine/tick.ts",
+  "shared/greatwork-engine/types.ts",
+  "shared/greatwork-engine/validation.ts",
+  "shared/progression/advanced.ts",
+  "shared/progression/lagoon.ts",
+  "shared/progression/reedlight.ts",
+  "shared/progression/stemSetIds.ts",
+]
+"backend/src/routes/pulse.ts" = [
+  "backend/src/routes/pulse.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/reports.ts" = [
+  "backend/src/routes/reports.ts",
+  "backend/src/services/weeklyClassEvidence.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+  "backend/src/validation/gameSpecific.ts",
+]
+"backend/src/routes/resources.ts" = [
+  "backend/src/routes/resources.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/studentStats.ts" = [
+  "backend/src/routes/studentStats.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+  "shared/progression/stemSetIds.ts",
+]
+"backend/src/routes/teacherPrep.ts" = [
+  "backend/src/data/teacherPrepEn.ts",
+  "backend/src/data/teacherPrepEs.ts",
+  "backend/src/data/teacherPrepTypes.ts",
+  "backend/src/routes/teacherPrep.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/routes/userAvatar.ts" = [
+  "backend/src/routes/userAvatar.ts",
+  "backend/src/utils/audit.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/token.ts",
+]
+"backend/src/server.ts" = [
+  "backend/src/server.ts",
+  "backend/src/services/analytics.ts",
+  "backend/src/services/httpLifecycle.ts",
+  "backend/src/services/readiness.ts",
+  "backend/src/sharedEngineProbe.ts",
+  "backend/src/utils/auth.ts",
+  "backend/src/utils/classroomResponseGuard.ts",
+  "backend/src/utils/prisma.ts",
+  "backend/src/utils/security.ts",
+  "backend/src/utils/slack.ts",
+  "backend/src/utils/token.ts",
+  "shared/greatwork-engine/board.ts",
+  "shared/greatwork-engine/index.ts",
+  "shared/greatwork-engine/matching.ts",
+  "shared/greatwork-engine/reactions.ts",
+  "shared/greatwork-engine/scoring.ts",
+  "shared/greatwork-engine/studio.ts",
+  "shared/greatwork-engine/studioNames.ts",
+  "shared/greatwork-engine/tick.ts",
+  "shared/greatwork-engine/types.ts",
+  "shared/greatwork-engine/validation.ts",
+]

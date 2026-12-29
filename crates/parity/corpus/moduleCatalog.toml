@@ -1,0 +1,22 @@
+[[scenario]]
+name = "catalog"
+step = [
+  { get = "/api/module-catalog/families", as = { student = 200, teacher = 200, admin = 200, class_pin = 200, learner = 200 } },
+  { get = ["/api/module-catalog/variants", "/api/module-catalog/variants?band=k2", "/api/module-catalog/variants?band=g3_5", "/api/module-catalog/variants?band=x", "/api/module-catalog/variants?band=", "/api/module-catalog/variants?band[a]=k2", "/api/module-catalog/variants?playable=true", "/api/module-catalog/variants?playable=1", "/api/module-catalog/variants?band=k2&band=g3_5&playable=true"], as = { teacher = 200, class_code = 200 } },
+]
+
+[[scenario]]
+name = "modules assigned to a class"
+step = [
+  { get = ["/api/teacher/courses/px-full/module-assignments", "/api/teacher/courses/px-small/module-assignments", "/api/teacher/courses/px-empty/module-assignments"], as = "teacher", expect = 200 },
+  { get = "/api/teacher/courses/{{star_class}}/module-assignments", as = { seed_teacher = 200, teacher = 404, admin = 404 } },
+  { get = "/api/student/assigned-modules", as = { student = 200, home = 200, class_pin = 200, class_code = 200, lonely = 200, admin = 200 } },
+]
+
+[[scenario]]
+name = "without the tables"
+step = [
+  { sql = 'ALTER TABLE "ModuleVariant" RENAME TO "ModuleVariant_off"' },
+  { get = ["/api/module-catalog/families", "/api/module-catalog/variants", "/api/teacher/courses/px-full/module-assignments"], as = "teacher", expect = 500 },
+  { get = "/api/student/assigned-modules", as = "student", expect = 500 },
+]

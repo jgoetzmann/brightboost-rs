@@ -1,0 +1,40 @@
+[[scenario]]
+name = "weekly evidence"
+step = [
+  { get = ["/api/teacher/courses/px-full/weekly-evidence", "/api/teacher/courses/px-small/weekly-evidence", "/api/teacher/courses/px-empty/weekly-evidence"], as = "teacher", expect = 200 },
+  { get = "/api/teacher/courses/px-theirs/weekly-evidence", as = { other_teacher = 200, teacher = 404, admin = 404 } },
+]
+
+[[scenario]]
+name = "impact"
+step = [{ get = "/api/teacher/reports/impact", as = { teacher = 200, other_teacher = 200, idle_teacher = 200, seed_teacher = 200, admin = 200 } }]
+
+[[scenario]]
+name = "weekly evidence of finishes without a game"
+step = [
+  { sql = '''DELETE FROM "ActivityFinishReceipt" WHERE "progressId" <> 'px-pr-st-3' ''' },
+  { get = "/api/teacher/courses/px-full/weekly-evidence", as = "teacher", expect = 200 },
+  { sql = 'DELETE FROM "ActivityFinishReceipt"' },
+  { get = "/api/teacher/courses/px-full/weekly-evidence", as = "teacher", expect = 200 },
+]
+
+[[scenario]]
+name = "without the tables"
+step = [
+  { sql = 'ALTER TABLE "Progress" RENAME TO "Progress_off"' },
+  { get = ["/api/teacher/courses/px-full/weekly-evidence", "/api/teacher/reports/impact"], as = "teacher", expect = 500 },
+]
+
+[[scenario]]
+name = "weekly evidence when an activity declares no game"
+as = "teacher"
+step = [
+  { sql = """UPDATE "Activity" SET content = '{"gameKey":5}' WHERE id = 'tank-trek'""" },
+  { get = "/api/teacher/courses/px-full/weekly-evidence", expect = 200 },
+  { sql = """UPDATE "Activity" SET content = '"tank_trek"' WHERE id = 'tank-trek'""" },
+  { get = "/api/teacher/courses/px-full/weekly-evidence", expect = 200 },
+  { sql = """UPDATE "Activity" SET content = 'null' WHERE id = 'tank-trek'""" },
+  { get = "/api/teacher/courses/px-full/weekly-evidence", expect = 200 },
+  { sql = """UPDATE "Activity" SET content = '{"gameKey":"tank_trek"' WHERE id = 'tank-trek'""" },
+  { get = "/api/teacher/courses/px-full/weekly-evidence", expect = 200 },
+]

@@ -21,7 +21,10 @@ fn no_env_file_is_tracked() {
         .expect("git ls-files runs in a checkout");
     assert!(out.status.success(), "git ls-files failed");
     let listing = String::from_utf8(out.stdout).expect("paths are UTF-8");
-    assert!(listing.lines().count() > 100, "git listed too few files to judge");
+    assert!(
+        listing.lines().count() > 100,
+        "git listed too few files to judge"
+    );
     assert_eq!(offenders(listing.lines()), Vec::<&str>::new());
 }
 

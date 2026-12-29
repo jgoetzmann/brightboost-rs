@@ -1,0 +1,16 @@
+[[scenario]]
+name = "professional development"
+step = [
+  { get = ["/api/teacher/pd-sessions", "/api/teacher/pd-sessions?includeTemplates=true", "/api/teacher/pd-sessions?includeTemplates=1", "/api/teacher/pd-sessions/hours", "/api/teacher/pd-reflections"], as = { teacher = 200, other_teacher = 200, idle_teacher = 200, admin = 200 } },
+  { get = ["/api/teacher/faculty-board", "/api/teacher/faculty-board?moduleSlug=all", "/api/teacher/faculty-board?moduleSlug=k2-stem-tank-trek", "/api/teacher/faculty-board?moduleSlug=nope", "/api/teacher/faculty-board?moduleSlug=", "/api/teacher/faculty-board?moduleSlug[a]=1"], as = "teacher", expect = 200 },
+  { get = "/api/teacher/faculty-board", as = { admin = 200, idle_teacher = 200 } },
+]
+
+[[scenario]]
+name = "without the tables"
+step = [
+  { sql = 'ALTER TABLE "PDReflection" RENAME TO "PDReflection_off"; ALTER TABLE "FacultyPost" RENAME TO "FacultyPost_off"' },
+  { get = ["/api/teacher/pd-sessions", "/api/teacher/pd-reflections", "/api/teacher/faculty-board"], as = "teacher", expect = 500 },
+  { sql = 'ALTER TABLE "PDSession" RENAME TO "PDSession_off"' },
+  { get = "/api/teacher/pd-sessions/hours", as = "teacher", expect = 500 },
+]

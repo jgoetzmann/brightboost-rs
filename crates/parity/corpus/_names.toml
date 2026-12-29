@@ -1,0 +1,40 @@
+# The callers and values the corpus refers to by name. `auth` is the claim that says how the user
+# signed in; without it the token is from before the claim existed.
+
+[users]
+admin = { id = "px-admin", role = "admin", auth = "password" }
+teacher = { id = "px-owner", role = "teacher", auth = "password" }
+other_teacher = { id = "px-other", role = "teacher", auth = "password" }
+idle_teacher = { id = "px-idle", role = "teacher", auth = "password", sv = 3 }
+seed_teacher = { id = { sql = "SELECT id FROM \"User\" WHERE email = 'teacher@school.com'" }, role = "teacher", auth = "password" }
+student = { id = "student-123", role = "student", auth = "password" }
+lonely = { id = "px-lonely", role = "student", auth = "password" }
+class_code = { id = "star-nova", role = "student", auth = "class_code" }
+class_pin = { id = "px-pin", role = "student", auth = "class_code_pin" }
+home = { id = "px-home", role = "student", auth = "password" }
+facilitator = { id = "px-facilitator", role = "teacher", auth = "password" }
+learner = { id = "px-learner", role = "student", auth = "password" }
+new_learner = { id = "px-learner-new", role = "student", auth = "password" }
+# Enrolled in the full class; the first finished everything.
+s01 = { id = "px-s01", role = "student", auth = "class_code" }
+s02 = { id = "px-s02", role = "student", auth = "class_code" }
+no_sv = { id = "px-s02", role = "student", auth = "password", no_sv = true }
+idle_no_sv = { id = "px-idle", role = "teacher", no_sv = true }
+s03 = { id = "px-s03", role = "student" }
+explorer = { id = "explorer-set2", role = "student", auth = "password" }
+s04 = { id = "px-s04", role = "student", auth = "class_code" }
+managed_alone = { id = "px-managed-alone", role = "student", auth = "password" }
+managed = { id = "px-managed", role = "student", auth = "password" }
+bio_upper = { id = "px-bio-upper", role = "student", auth = "class_code" }
+bio_k2 = { id = "px-bio-k2", role = "student", auth = "class_code" }
+bio_nowhere = { id = "px-bio-nowhere", role = "student", auth = "class_code" }
+bio_short = { id = "px-bio-short", role = "student", auth = "class_code" }
+bio_ai = { id = "px-bio-ai", role = "student", auth = "class_code" }
+bio_general = { id = "px-bio-general", role = "student", auth = "class_code" }
+seed_facilitator = { id = { sql = "SELECT id FROM \"User\" WHERE email = 'facilitator@test.com'" }, role = "teacher", auth = "password" }
+
+[vars]
+star_class = { sql = "SELECT id FROM \"Course\" WHERE \"joinCode\" = 'STARS1'" }
+eto_cohort = { sql = "SELECT id FROM \"PathwayCohort\" WHERE \"joinCode\" = 'ETO2026'" }
+marcus = { sql = "SELECT id FROM \"User\" WHERE email = 'marcus@test.com'" }
+long200 = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"

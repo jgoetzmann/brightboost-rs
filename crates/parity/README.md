@@ -1,0 +1,99 @@
+> **Canonical for:** what "identical" means for the port, and how to add a case that proves it.
+> Last verified against code: 2026-12-29.
+
+# parity
+
+Sends one corpus of requests to two servers and reports everything that differs. Each server gets its own database,
+cloned from one template, and its own mail server and HTTP recorder. Run it with [`cargo bright`](../tools/README.md):
+
+```sh
+cargo bright parity                     # Node against Node: the harness itself must be quiet
+cargo bright parity --right rust pulse/ # one corpus file against the Rust server
+cargo bright planted                    # 22 planted differences, each of which must be reported
+cargo bright coverage                   # branches of the read endpoints that no case takes
+```
+
+The reference runs on Node 20, like production. Other versions word `JSON.parse` errors differently, and clients see
+those words, so anything else is refused. `BB_NODE` names the binary.
+
+## What is compared
+
+After every request: status, every header, the body, and every changed row of every table. At the end of a scenario:
+mail, Slack messages, analytics events, rows written after the last answer, and how the process ended.
+
+Left out, and why:
+
+| Not compared                                      | Reason                                                                      |
+| ------------------------------------------------- | --------------------------------------------------------------------------- |
+| `Date`                                            | The clock. It must be well-formed and within a second of the request        |
+| `Connection`, `Keep-Alive`                        | Between the server and its proxy; no client sees them                       |
+| The number in `RateLimit-Reset` and `Retry-After` | The clock. It must be whole seconds inside the limiter's window             |
+| `Content-Length: 0` of a 204                      | HTTP forbids the header there, see [differences](../../port/differences.md) |
+| Compressed bytes                                  | Encoders differ. `Content-Encoding` is compared, and so is the decoded body |
+| Header name case and order, the reason phrase     | HTTP gives them no meaning                                                  |
+| Line wrapping, transfer encoding and id of a mail | The mail library chooses them; decoded headers and body are compared        |
+| What PostHog's library says about itself          | Its name and version                                                        |
+
+`RateLimit-Limit` and `RateLimit-Remaining` are compared. `Content-Length` and `ETag` are recomputed from the body.
+
+**Random and clock values are never blanked.** A new id, token, hash, join code or time becomes a name such as
+`<cuid 2 in request 3>`, numbered by first appearance, if it is well-formed and its clock part lies inside a request.
+Two swapped ids, a time with two decimals or a time from before the request therefore still differ. A value that
+the template holds, or that fails a check, is compared as it is.
+
+**Statements** are counted on the wire to Postgres. An answer below 400 that takes more than Node's fails the run
+when the right side is not Node. A refusal may take more: the port may read beside the session check.
+
+## Limits
+
+- Order that no query asks for comes from how Postgres stores rows. Both databases are stored alike and never analysed
+  again, so equal queries give equal order. `--shuffle` stores the right one in another order and shows which answers
+  depend on it. Keep sort keys in fixtures distinct.
+- Times are checked to the request, not to the millisecond.
+- Requests sent at once are compared as a set, because which one wins is chance.
+- Two servers given as URLs must share a database (`cargo bright local --fixtures`); rows are not compared, and
+  scenarios that need their own server are skipped.
+- `cargo bright coverage` does not measure what a file does once, while it loads. That leaves out `SERVE_FRONTEND`,
+  which the port takes over in Step 4.
+
+## Add a case
+
+`corpus/<route file>.toml` holds scenarios, `corpus/_names.toml` the users and values, `fixtures/*.sql` the data.
+Refusals (no token, 20 bad tokens, wrong roles) are generated for every endpoint from `port/routes.toml`.
+
+```toml
+[[scenario]]
+name = "a teacher closes a class"       # shown as courses/a teacher closes a class
+env = { NODE_ENV = "production" }       # over the defaults; `unset = ["NAME"]` removes one
+as = "teacher"                          # default user of the steps
+step = [
+  { get = ["/api/a", "/api/b?x=1"], as = { teacher = 200, student = 403, guest = 401 } },
+  { post = "/api/courses", json = { name = "Ünï", note = "<null>" }, expect = 201, save = { course = "/id" } },
+  { delete = "/api/courses/{{course}}", expect = 204 },
+]
+```
+
+1. Write the step with `expect = 0`. The run fails and prints what Node answers; check it against the TypeScript.
+2. Write that status. A step without one fails, so a case cannot pass by accident.
+3. Run `cargo bright parity <file>/`, then `cargo bright coverage`. A branch nobody can reach goes in
+   `branches/unreached.json` with the reason. An entry that is reached after all fails too.
+
+| Key                                   | Meaning                                                                         |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| `json`, `body`, `body_of`             | JSON in the order written; raw text; `["x", 60000]` repeats a text              |
+| `body_base64`, `content_type`         | Raw bytes; the type, or `"none"`                                                |
+| `headers`, `without`                  | Replaces or removes a default header, `[["Origin", "null"]]`                    |
+| `save`, `save_header`, `save_mail`    | Keeps a JSON pointer, a header, or a regex group of the last mail as `{{name}}` |
+| `repeat`                              | One after the other                                                             |
+| `parallel`, `together`, `statuses`    | At once: n copies, or a list of steps, with how many of each status             |
+| `sql`                                 | Runs on both databases: change data, or rename a table away to see the failure  |
+| `db`                                  | `"refuse"`, `"stall"` or `"ok"`: what the connection to Postgres does           |
+| `lock`                                | Locks a table during the request, longer than the server waits                  |
+| `as = "bad:expired"`, `as = "raw:…"`  | A token by its fault (`src/auth.rs`); a literal `Authorization` value           |
+| `{{id:student}}`, `{{token:student}}` | A user's id and token                                                           |
+| `{{at:-3}}`                           | The time three hours before the run                                             |
+
+A scenario of read-only requests shares a server with others and fails if a row changes. Any other, or one with
+`own = true`, gets a fresh clone and a fresh server.
+
+A new kind of comparison goes in with its planted difference in `src/plant.rs`.

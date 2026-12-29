@@ -1,0 +1,261 @@
+//! What a request changed in the database, over every table.
+use std::{
+    collections::{BTreeMap, HashSet},
+    sync::Arc,
+};
+
+use serde_json::value::RawValue;
+use sqlx::{AssertSqlSafe, Connection as _, PgConnection, Row as _};
+
+use crate::{
+    Result,
+    canon::{Canon, normalise_pg_times, tokens_in},
+};
+
+type Rows = BTreeMap<String, (usize, String)>;
+
+/// The template's tables, keys and full contents.
+#[derive(Debug, Clone)]
+pub struct Template {
+    tables: Arc<Vec<Table>>,
+    contents: BTreeMap<String, Arc<Rows>>,
+    hashes: BTreeMap<String, String>,
+}
+
+#[derive(Debug)]
+struct Table {
+    name: String,
+    /// SQL that builds the primary key as text.
+    key: String,
+}
+
+pub struct Tracker {
+    connection: PgConnection,
+    state: Template,
+    /// Scenarios that break the database on purpose rename tables away.
+    missing: HashSet<String>,
+}
+
+#[derive(Debug, Clone)]
+enum Change {
+    Insert(String),
+    Delete(String),
+    Update(String, String),
+}
+
+fn sql(text: String) -> AssertSqlSafe<String> {
+    AssertSqlSafe(text)
+}
+
+impl Template {
+    pub async fn read(url: &str) -> Result<Self> {
+        let mut db = PgConnection::connect(url).await?;
+        let tables: Vec<Table> = sqlx::query(
+            r#"SELECT c.relname::text AS name,
+                      string_agg(format('t.%I::text', a.attname), ' || ''/'' || ' ORDER BY a.attnum) AS key
+               FROM pg_class c
+               JOIN pg_index i ON i.indrelid = c.oid AND i.indisprimary
+               JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = ANY (i.indkey)
+               WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+               GROUP BY c.relname ORDER BY c.relname"#,
+        )
+        .fetch_all(&mut db)
+        .await?
+        .iter()
+        .map(|r| Table {
+            name: r.get("name"),
+            key: r.get("key"),
+        })
+        .collect();
+        let all: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'",
+        )
+        .fetch_one(&mut db)
+        .await?;
+        if usize::try_from(all)? != tables.len() {
+            return Err("a table without a primary key cannot be compared".into());
+        }
+        let mut template = Self {
+            tables: Arc::new(tables),
+            contents: BTreeMap::new(),
+            hashes: BTreeMap::new(),
+        };
+        template.hashes = hashes(&mut db, &template.tables, &HashSet::new()).await?;
+        for t in template.tables.clone().iter() {
+            let rows = contents(&mut db, t).await?;
+            template.contents.insert(t.name.clone(), Arc::new(rows));
+        }
+        db.close().await?;
+        Ok(template)
+    }
+
+    /// Every id, time and hash in the template: values a server did not make.
+    pub fn known_values(&self) -> HashSet<String> {
+        self.contents
+            .values()
+            .flat_map(|rows| rows.values())
+            .flat_map(|(_, row)| tokens_in(row))
+            .collect()
+    }
+}
+
+async fn hashes(
+    db: &mut PgConnection,
+    tables: &[Table],
+    missing: &HashSet<String>,
+) -> Result<BTreeMap<String, String>> {
+    let each: Vec<String> = tables
+        .iter()
+        .filter(|t| !missing.contains(&t.name))
+        .map(|t| {
+            let n = &t.name;
+            format!(
+                r#"SELECT '{n}' AS name, md5(string_agg(t::text, E'\n' ORDER BY t.ctid)) AS hash FROM "{n}" t"#
+            )
+        })
+        .collect();
+    Ok(sqlx::query(sql(each.join(" UNION ALL ")))
+        .fetch_all(db)
+        .await?
+        .iter()
+        .map(|r| {
+            let hash: Option<String> = r.get("hash");
+            (r.get("name"), hash.unwrap_or_default())
+        })
+        .collect())
+}
+
+async fn contents(db: &mut PgConnection, table: &Table) -> Result<Rows> {
+    let text = format!(
+        r#"SELECT {} AS key, row_to_json(t)::text AS row FROM "{}" t ORDER BY t.ctid"#,
+        table.key, table.name
+    );
+    Ok(sqlx::query(sql(text))
+        .fetch_all(db)
+        .await?
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let row: String = r.get("row");
+            (r.get("key"), (i, normalise_pg_times(&row)))
+        })
+        .collect())
+}
+
+impl Tracker {
+    pub async fn open(url: &str, template: &Template) -> Result<Self> {
+        Ok(Self {
+            connection: PgConnection::connect(url).await?,
+            state: template.clone(),
+            missing: HashSet::new(),
+        })
+    }
+
+    pub async fn execute(&mut self, text: &str) -> Result<()> {
+        sqlx::raw_sql(sql(text.to_owned()))
+            .execute(&mut self.connection)
+            .await?;
+        let there: Vec<String> = sqlx::query_scalar(
+            "SELECT relname::text FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'",
+        )
+        .fetch_all(&mut self.connection)
+        .await?;
+        self.missing = self
+            .state
+            .tables
+            .iter()
+            .filter(|t| !there.contains(&t.name))
+            .map(|t| t.name.clone())
+            .collect();
+        Ok(())
+    }
+
+    /// Takes what is there now as the new baseline.
+    pub async fn rebase(&mut self) -> Result<()> {
+        self.changes().await.map(|_| ())
+    }
+
+    async fn changes(&mut self) -> Result<Vec<(String, Change)>> {
+        let now = hashes(&mut self.connection, &self.state.tables, &self.missing).await?;
+        let mut out = Vec::new();
+        for table in self.state.tables.clone().iter() {
+            let name = &table.name;
+            if self.missing.contains(name) || now.get(name) == self.state.hashes.get(name) {
+                continue;
+            }
+            let after = contents(&mut self.connection, table).await?;
+            let before = self.state.contents.get(name).cloned().unwrap_or_default();
+            let mut inserts = Vec::new();
+            for (key, (place, row)) in &after {
+                match before.get(key) {
+                    None => inserts.push((*place, Change::Insert(row.clone()))),
+                    Some((_, old)) if old != row => {
+                        out.push((name.clone(), Change::Update(old.clone(), row.clone())));
+                    }
+                    Some(_) => {}
+                }
+            }
+            inserts.sort_by_key(|(place, _)| *place);
+            out.extend(inserts.into_iter().map(|(_, c)| (name.clone(), c)));
+            for (key, (_, row)) in before.iter() {
+                if !after.contains_key(key) {
+                    out.push((name.clone(), Change::Delete(row.clone())));
+                }
+            }
+            self.state.contents.insert(name.clone(), Arc::new(after));
+        }
+        self.state.hashes.extend(now);
+        Ok(out)
+    }
+
+    /// The rows changed since the last call, as comparable lines.
+    pub async fn changed(&mut self, canon: &mut Canon) -> Result<Vec<String>> {
+        let mut lines = Vec::new();
+        for (table, change) in self.changes().await? {
+            let line = match change {
+                Change::Insert(row) => format!("+ {table} {row}"),
+                Change::Delete(row) => format!("- {table} {row}"),
+                Change::Update(old, new) => format!("~ {table} {}", update(&old, &new)?),
+            };
+            lines.push((canon.sort_key(&line), table, line));
+        }
+        // New ids are numbered in an order that does not depend on them; equal rows keep the
+        // order they were inserted in.
+        lines.sort_by(|a, b| (&a.1, &a.0).cmp(&(&b.1, &b.0)));
+        Ok(lines
+            .into_iter()
+            .map(|(_, table, line)| canon.row(&line, &table))
+            .collect())
+    }
+
+    pub async fn close(self) -> Result<()> {
+        Ok(self.connection.close().await?)
+    }
+}
+
+/// The unchanged columns, then each changed one with both values.
+fn update(old: &str, new: &str) -> Result<String> {
+    let old: BTreeMap<String, &RawValue> = serde_json::from_str(old)?;
+    let new: BTreeMap<String, &RawValue> = serde_json::from_str(new)?;
+    let mut same = Vec::new();
+    let mut changed = Vec::new();
+    for (column, value) in &new {
+        let value = value.get();
+        match old.get(column).map(|v| v.get()) {
+            Some(was) if was == value => same.push(format!("{column:?}:{value}")),
+            was => changed.push(format!("{column}: {} => {value}", was.unwrap_or("absent"))),
+        }
+    }
+    Ok(format!("[{}] {{{}}}", changed.join(", "), same.join(",")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_update_shows_both_values() {
+        let line = update(r#"{"id":"a","xp":1}"#, r#"{"id":"a","xp":2}"#).unwrap();
+        assert_eq!(line, r#"[xp: 1 => 2] {"id":"a"}"#);
+    }
+}

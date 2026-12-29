@@ -1,0 +1,28 @@
+[[scenario]]
+name = "list"
+step = [
+  { get = [
+    "/api/teacher/resources", "/api/teacher/resources?moduleSlug=all&type=all&category=all", "/api/teacher/resources?moduleSlug=general", "/api/teacher/resources?moduleSlug=k2-stem-tank-trek", "/api/teacher/resources?moduleSlug=nope",
+    "/api/teacher/resources?type=GUIDE", "/api/teacher/resources?type=guide", "/api/teacher/resources?category=planning", "/api/teacher/resources?type=GUIDE&category=planning&moduleSlug=general", "/api/teacher/resources?type=&category=&moduleSlug=",
+    "/api/teacher/resources?lang=es", "/api/teacher/resources?lang=ES-mx", "/api/teacher/resources?lang=%20es_419%20", "/api/teacher/resources?lang=est", "/api/teacher/resources?lang=en", "/api/teacher/resources?lang[a]=es",
+    "/api/teacher/resources?type[a]=GUIDE", "/api/teacher/resources?moduleSlug[a]=x&category[b]=y",
+  ], as = "teacher", expect = 200 },
+  { get = "/api/teacher/resources", as = { admin = 200, idle_teacher = 200 } },
+]
+
+[[scenario]]
+name = "one"
+as = "teacher"
+step = [
+  { get = ["/api/teacher/resources/px-r-1", "/api/teacher/resources/px-r-1?lang=es", "/api/teacher/resources/px-r-2?lang=es", "/api/teacher/resources/px-r-3?lang=es", "/api/teacher/resources/px-r-4?lang=es"], expect = 200 },
+  { get = ["/api/teacher/resources/nope", "/api/teacher/resources/nope/print"], expect = 404 },
+  { get = ["/api/teacher/resources/px-r-1/print", "/api/teacher/resources/px-r-1/print?lang=es", "/api/teacher/resources/px-r-2/print", "/api/teacher/resources/px-r-2/print?lang=es", "/api/teacher/resources/px-r-4/print?lang=es"], expect = 200 },
+  { get = ["/api/teacher/resources/px-r-3/print", "/api/teacher/resources/px-r-4/print"], expect = 400 },
+]
+
+[[scenario]]
+name = "without the table"
+step = [
+  { sql = 'ALTER TABLE "Resource" RENAME TO "Resource_off"' },
+  { get = ["/api/teacher/resources", "/api/teacher/resources/px-r-1", "/api/teacher/resources/px-r-1/print"], as = "teacher", expect = 500 },
+]

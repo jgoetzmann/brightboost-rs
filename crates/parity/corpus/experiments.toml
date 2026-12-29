@@ -1,0 +1,14 @@
+[[scenario]]
+name = "for staff"
+as = "admin"
+step = [
+  { get = ["/api/experiments", "/api/experiments/px-x-1/results", "/api/experiments/px-x-2/results"], expect = 200 },
+  { get = ["/api/experiments/nope/results", "/api/experiments/px-running/results"], expect = 404 },
+]
+
+[[scenario]]
+name = "without the tables"
+step = [
+  { sql = 'ALTER TABLE "ExperimentEvent" RENAME TO "ExperimentEvent_off"' },
+  { get = ["/api/experiments", "/api/experiments/px-x-1/results"], as = "admin", expect = 500 },
+]

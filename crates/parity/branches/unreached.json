@@ -1,0 +1,476 @@
+[
+  {
+    "file": "routes/assignments.js",
+    "branch": "? yes",
+    "line": "moduleSlug = (_d = (_c = (_b = (_a = activity.Lesson) === null || _a === void 0 ? void 0 : _a.Unit) === null || _b === void 0 ? void 0 : _b.Module) === null || _c === void 0 ? void 0 : _c.slug) !== null && _d !== void 0 ? _d : null;",
+    "reason": "the column or relation is required in the database schema"
+  },
+  {
+    "file": "routes/assignments.js",
+    "branch": ": no",
+    "line": "moduleSlug = (_d = (_c = (_b = (_a = activity.Lesson) === null || _a === void 0 ? void 0 : _a.Unit) === null || _b === void 0 ? void 0 : _b.Module) === null || _c === void 0 ? void 0 : _c.slug) !== null && _d !== void 0 ? _d : null;",
+    "reason": "the column or relation is required in the database schema"
+  },
+  {
+    "file": "routes/assignments.js",
+    "branch": ": no",
+    "line": "courseName: (_e = courseNameMap.get(a.courseId)) !== null && _e !== void 0 ? _e : \"\",",
+    "reason": "the query asked only for assignments of the courses in this map"
+  },
+  {
+    "file": "routes/benchmarks.js",
+    "branch": "? yes",
+    "line": "const avgPercent = completedCount > 0 && ((_a = a.attempts[0]) === null || _a === void 0 ? void 0 : _a.totalQuestions) > 0",
+    "reason": "guarded by completedCount > 0, so there is a first attempt"
+  },
+  {
+    "file": "routes/courses.js",
+    "branch": "? yes",
+    "line": "studentName: (_b = (_a = p.User) === null || _a === void 0 ? void 0 : _a.name) !== null && _b !== void 0 ? _b : \"\",",
+    "reason": "the column or relation is required in the database schema"
+  },
+  {
+    "file": "routes/courses.js",
+    "branch": ": no",
+    "line": "studentName: (_b = (_a = p.User) === null || _a === void 0 ? void 0 : _a.name) !== null && _b !== void 0 ? _b : \"\",",
+    "reason": "the column or relation is required in the database schema"
+  },
+  {
+    "file": "routes/creations.js",
+    "branch": ": no",
+    "line": "encouragements: (_a = c.encouragements) !== null && _a !== void 0 ? _a : 0,",
+    "reason": "the column or relation is required in the database schema"
+  },
+  {
+    "file": "routes/creations.js",
+    "branch": "? yes",
+    "line": "return canSeeAuthorName ? firstName((_a = creation.author) === null || _a === void 0 ? void 0 : _a.name) : null;",
+    "reason": "the column or relation is required in the database schema"
+  },
+  {
+    "file": "routes/creations.js",
+    "branch": ": no",
+    "line": "return (_a = name.trim().split(/\\s+/)[0]) !== null && _a !== void 0 ? _a : \"\";",
+    "reason": "String.split always returns at least one element"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "&& left is false",
+    "line": "const enrollments = cohort.enrollments.filter((e) => e.acceptedAt !== null &&",
+    "reason": "the query already kept only trusted enrollments (active or completed, with an acceptance)"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const userMilestones = (_a = visible.get(e.userId)) !== null && _a !== void 0 ? _a : [];",
+    "reason": "loadVisibleMilestones has an entry for every learner of its scope"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const userMs = (_a = visible.get(e.userId)) !== null && _a !== void 0 ? _a : [];",
+    "reason": "loadVisibleMilestones has an entry for every learner of its scope"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "(_b = e.user.name) !== null && _b !== void 0 ? _b : \"\",",
+    "reason": "the column or relation is required in the database schema"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "if",
+    "line": "if (!scope)",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const ms = (_a = visible.get(u.id)) !== null && _a !== void 0 ? _a : [];",
+    "reason": "loadVisibleMilestones has an entry for every learner of its scope"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": ": u.enrollmentStatuses.includes(\"completed\")",
+    "reason": "the query already kept only trusted enrollments (active or completed, with an acceptance)"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "? yes",
+    "line": "const mine = (_a = scope === null || scope === void 0 ? void 0 : scope.enrollments.filter((e) => e.userId === userId)) !== null && _a !== void 0 ? _a : [];",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const mine = (_a = scope === null || scope === void 0 ? void 0 : scope.enrollments.filter((e) => e.userId === userId)) !== null && _a !== void 0 ? _a : [];",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "|| left is true",
+    "line": "if (!scope || mine.length === 0) {",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "milestones: (_b = visible.get(userId)) !== null && _b !== void 0 ? _b : [],",
+    "reason": "loadVisibleMilestones has an entry for every learner of its scope"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const sinceOf = (userId) => { var _a; return (_a = scope.sinceByUser.get(userId)) !== null && _a !== void 0 ? _a : new Date(8640000000000000); };",
+    "reason": "loadVisibleMilestones has an entry for every learner of its scope"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "? yes",
+    "line": "const cohorts = (_a = scope === null || scope === void 0 ? void 0 : scope.cohorts) !== null && _a !== void 0 ? _a : [];",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const cohorts = (_a = scope === null || scope === void 0 ? void 0 : scope.cohorts) !== null && _a !== void 0 ? _a : [];",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "if",
+    "line": "if (!trackUsage[trackId])",
+    "reason": "learners and visible milestones are on a track of one of these cohorts, which has its entry already"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "if",
+    "line": "if (!trackUsage[m.trackSlug])",
+    "reason": "learners and visible milestones are on a track of one of these cohorts, which has its entry already"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const visible = scope ? await (0, pathwaysAccess_1.loadVisibleMilestones)(scope) : new Map();",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "? yes",
+    "line": "const nameOf = new Map(((_a = scope === null || scope === void 0 ? void 0 : scope.enrollments) !== null && _a !== void 0 ? _a : []).map((e) => [e.userId, e.user.name]));",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const nameOf = new Map(((_a = scope === null || scope === void 0 ? void 0 : scope.enrollments) !== null && _a !== void 0 ? _a : []).map((e) => [e.userId, e.user.name]));",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "? yes",
+    "line": "const newEnrollments = ((_b = scope === null || scope === void 0 ? void 0 : scope.enrollments) !== null && _b !== void 0 ? _b : []).filter((e) => e.acceptedAt >= since);",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const newEnrollments = ((_b = scope === null || scope === void 0 ? void 0 : scope.enrollments) !== null && _b !== void 0 ? _b : []).filter((e) => e.acceptedAt >= since);",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": ".map((m) => { var _a; return ({ ...m, user: { name: (_a = nameOf.get(m.userId)) !== null && _a !== void 0 ? _a : null } }); });",
+    "reason": "loadVisibleMilestones has an entry for every learner of its scope"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "? yes",
+    "line": "const inactiveLearners = ((_c = scope === null || scope === void 0 ? void 0 : scope.userIds) !== null && _c !== void 0 ? _c : [])",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const inactiveLearners = ((_c = scope === null || scope === void 0 ? void 0 : scope.userIds) !== null && _c !== void 0 ? _c : [])",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": ".map((id) => { var _a; return ({ id, name: (_a = nameOf.get(id)) !== null && _a !== void 0 ? _a : null }); });",
+    "reason": "loadVisibleMilestones has an entry for every learner of its scope"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "? yes",
+    "line": "const userIds = ((_b = scope === null || scope === void 0 ? void 0 : scope.enrollments) !== null && _b !== void 0 ? _b : []).map((e) => e.userId);",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const userIds = ((_b = scope === null || scope === void 0 ? void 0 : scope.enrollments) !== null && _b !== void 0 ? _b : []).map((e) => e.userId);",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "? yes",
+    "line": "const userIds = (_a = scope === null || scope === void 0 ? void 0 : scope.userIds) !== null && _a !== void 0 ? _a : [];",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const userIds = (_a = scope === null || scope === void 0 ? void 0 : scope.userIds) !== null && _a !== void 0 ? _a : [];",
+    "reason": "loadFacilitatorScope returns null only when it was given a cohort id, and this caller gives none"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "default value",
+    "line": "function withTimeout(p, ms = 5000, label = \"db\") {",
+    "reason": "every caller passes the argument"
+  },
+  {
+    "file": "server.js",
+    "branch": "if",
+    "line": "if (res.headersSent)",
+    "reason": "no middleware raises an error with a status below 400, or after it began to answer"
+  },
+  {
+    "file": "server.js",
+    "branch": "&& left is false",
+    "line": "if (status >= 400 && status < 500) {",
+    "reason": "no middleware raises an error with a status below 400, or after it began to answer"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": "&& left is false",
+    "line": "if (from && ev.createdAt >= from) {",
+    "reason": "the caller gives a boundary for every learner"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": "|| left is true",
+    "line": "if (!from || b.earnedAt < from)",
+    "reason": "the caller gives a boundary for every learner"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": "&& left is false",
+    "line": "if (from && ev.createdAt >= from && ev.createdAt >= sevenDaysAgo) {",
+    "reason": "the caller gives a boundary for every learner"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": "? yes",
+    "line": "name: (_b = (_a = userMap.get(userId)) === null || _a === void 0 ? void 0 : _a.name) !== null && _b !== void 0 ? _b : null,",
+    "reason": "needs a row to vanish between two statements of one request"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": ": no",
+    "line": "name: (_b = (_a = userMap.get(userId)) === null || _a === void 0 ? void 0 : _a.name) !== null && _b !== void 0 ? _b : null,",
+    "reason": "needs a row to vanish between two statements of one request"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": "? yes",
+    "line": "email: (_d = (_c = userMap.get(userId)) === null || _c === void 0 ? void 0 : _c.email) !== null && _d !== void 0 ? _d : null,",
+    "reason": "needs a row to vanish between two statements of one request"
+  },
+  {
+    "file": "services/homeAccess.js",
+    "branch": "if",
+    "line": "if (lock) {",
+    "reason": "only a write endpoint passes the arguments that lead here"
+  },
+  {
+    "file": "services/homeAccess.js",
+    "branch": ": no",
+    "line": "return (_a = name.trim().split(/\\s+/)[0]) !== null && _a !== void 0 ? _a : \"\";",
+    "reason": "String.split always returns at least one element"
+  },
+  {
+    "file": "services/module.js",
+    "branch": "? yes",
+    "line": "if (filter === null || filter === void 0 ? void 0 : filter.level) {",
+    "reason": "every caller passes the argument"
+  },
+  {
+    "file": "services/module.js",
+    "branch": "else",
+    "line": "if (structCached.expiresAt > now) {",
+    "reason": "the entry expires after five minutes, longer than a run; a unit test of the port must cover it"
+  },
+  {
+    "file": "services/module.js",
+    "branch": "else",
+    "line": "if (cached.expiresAt > now) {",
+    "reason": "the entry expires after five minutes, longer than a run; a unit test of the port must cover it"
+  },
+  {
+    "file": "services/module.js",
+    "branch": "if",
+    "line": "if (!moduleData)",
+    "reason": "a cached module is complete: it was read with its units, lessons and activities"
+  },
+  {
+    "file": "services/module.js",
+    "branch": "? yes",
+    "line": "activities: (_a = l.activities) === null || _a === void 0 ? void 0 : _a.map((a) => {",
+    "reason": "a cached module is complete: it was read with its units, lessons and activities"
+  },
+  {
+    "file": "services/module.js",
+    "branch": "? yes",
+    "line": "lessons: (_a = u.lessons) === null || _a === void 0 ? void 0 : _a.map((l) => {",
+    "reason": "a cached module is complete: it was read with its units, lessons and activities"
+  },
+  {
+    "file": "services/module.js",
+    "branch": "? yes",
+    "line": "units: (_a = moduleData.units) === null || _a === void 0 ? void 0 : _a.map((u) => {",
+    "reason": "a cached module is complete: it was read with its units, lessons and activities"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": "if",
+    "line": "if (!e.acceptedAt)",
+    "reason": "the query already kept only trusted enrollments (active or completed, with an acceptance)"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": ": no",
+    "line": "byUser.set(userId, visibleMilestones(rows.filter((m) => m.userId === userId), (_a = scope.boundariesByUser.get(userId)) !== null && _a !== void 0 ? _a : [], events.filter((e) => e.userId === userId)));",
+    "reason": "loadVisibleMilestones has an entry for every learner of its scope"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": "if",
+    "line": "if (lock)",
+    "reason": "only a write endpoint passes the arguments that lead here"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": "? yes",
+    "line": "enrollment: { state, acceptedAt: null, source: (_a = row === null || row === void 0 ? void 0 : row.source) !== null && _a !== void 0 ? _a : null },",
+    "reason": "the state is revoked only when there is a row, and source is required in the schema"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": ": no",
+    "line": "enrollment: { state, acceptedAt: null, source: (_a = row === null || row === void 0 ? void 0 : row.source) !== null && _a !== void 0 ? _a : null },",
+    "reason": "the state is revoked only when there is a row, and source is required in the schema"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": "else",
+    "line": "else if (ev.source === \"homework\") {",
+    "reason": "the query already kept only section, quiz and homework events"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": "called",
+    "line": "async function lockEnrollmentRow(tx, userId, cohortId) {",
+    "reason": "only a write endpoint passes the arguments that lead here"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": "? yes",
+    "line": "if (!(user === null || user === void 0 ? void 0 : user.email))",
+    "reason": "needs a row to vanish between two statements of one request"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": ": no",
+    "line": ".sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));",
+    "reason": "the keys of one object are never equal"
+  },
+  {
+    "file": "services/progress.js",
+    "branch": "if",
+    "line": "if (!advanced)",
+    "reason": "the caller passes the constants of the Reedlight lesson, which match"
+  },
+  {
+    "file": "services/progress.js",
+    "branch": "|| left is true",
+    "line": "if (activity.id !== advanced.activityId ||",
+    "reason": "the caller passes the constants of the Reedlight lesson, which match"
+  },
+  {
+    "file": "services/progress.js",
+    "branch": "if",
+    "line": "if (activity.id !== advanced.activityId ||",
+    "reason": "the caller passes the constants of the Reedlight lesson, which match"
+  },
+  {
+    "file": "services/progress.js",
+    "branch": "&& left is false",
+    "line": "if (\"prerequisite\" in advanced && !completedIds.has(advanced.prerequisite)) {",
+    "reason": "the caller passes the constants of the Reedlight lesson, which match"
+  },
+  {
+    "file": "services/progress.js",
+    "branch": "? yes",
+    "line": ": advanced.specialty === \"QUANTUM\"",
+    "reason": "the caller passes the constants of the Reedlight lesson, which match"
+  },
+  {
+    "file": "services/progress.js",
+    "branch": "? yes",
+    "line": "throw new ProgressWriteError(403, advanced.specialty === \"AI\"",
+    "reason": "the caller passes the constants of the Reedlight lesson, which match"
+  },
+  {
+    "file": "utils/auth.js",
+    "branch": "if",
+    "line": "if (req.user)",
+    "reason": "the development shim runs before anything that signs a user in"
+  },
+  {
+    "file": "utils/authorization.js",
+    "branch": "if",
+    "line": "if (!actor)",
+    "reason": "the route or application middleware before it has already refused or set this"
+  },
+  {
+    "file": "utils/authorization.js",
+    "branch": "|| left is true",
+    "line": "if (typeof targetUserId !== \"string\" || targetUserId.length === 0) {",
+    "reason": "an Express path parameter is a text and not empty"
+  },
+  {
+    "file": "utils/authorization.js",
+    "branch": "if",
+    "line": "if (typeof targetUserId !== \"string\" || targetUserId.length === 0) {",
+    "reason": "an Express path parameter is a text and not empty"
+  },
+  {
+    "file": "utils/security.js",
+    "branch": "else",
+    "line": "if (req.query) {",
+    "reason": "the route or application middleware before it has already refused or set this"
+  },
+  {
+    "file": "utils/security.js",
+    "branch": "? yes",
+    "line": "limit: process.env.NODE_ENV === \"test\" ? 200 : 30,",
+    "reason": "NODE_ENV=test is for the backend's own unit tests; no deployment runs with it"
+  },
+  {
+    "file": "utils/security.js",
+    "branch": ": no",
+    "line": "return req.user ? `${req.user.role}:${req.user.id}` : \"unauthenticated\";",
+    "reason": "the route or application middleware before it has already refused or set this"
+  },
+  {
+    "file": "utils/staff.js",
+    "branch": "if",
+    "line": "if (!req.user)",
+    "reason": "the route or application middleware before it has already refused or set this"
+  }
+]

@@ -1,0 +1,54 @@
+[[scenario]]
+name = "own progress"
+step = [
+  { get = "/api/progress", as = { student = 200, lonely = 200, s01 = 200, teacher = 200, idle_teacher = 200, admin = 200, class_code = 200, class_pin = 200, learner = 200 } },
+  { get = "/api/game/personal-bests", as = { student = 200, explorer = 200, lonely = 200, teacher = 200, class_pin = 200 } },
+]
+
+[[scenario]]
+name = "own user and progress"
+step = [
+  { get = "/api/get-progress", as = { student = 200, home = 200, class_pin = 200, class_code = 200, s03 = 200, teacher = 200, admin = 200, learner = 200 } },
+  { get = ["/api/get-progress?excludeProgress=true", "/api/get-progress?excludeUser=true", "/api/get-progress?excludeUser=true&excludeProgress=true", "/api/get-progress?excludeUser=1", "/api/get-progress?excludeUser=true&excludeUser=x"], as = { student = 200, class_code = 200 } },
+]
+
+[[scenario]]
+name = "progress of a student in a module"
+own = true
+step = [
+  { get = "/api/progress/student-123?module=k2-stem-tank-trek", as = { student = 200, teacher = 200, seed_teacher = 200, admin = 200, other_teacher = 403, home = 403, class_code = 403, class_pin = 403 } },
+  { get = ["/api/progress/student-123?module=px-odd", "/api/progress/student-123?module=px-bare", "/api/progress/student-123?module=px-draft"], as = "student", expect = 200 },
+  # The default module does not exist.
+  { get = ["/api/progress/student-123", "/api/progress/student-123?module=", "/api/progress/student-123?module=px-gone"], as = "student", expect = 400 },
+  { get = ["/api/progress/student-123?module=Bad%20slug", "/api/progress/student-123?module[a]=1"], as = "student", expect = 400 },
+  { get = ["/api/progress/a%20b", "/api/progress/student.123", "/api/progress/{{long200}}"], as = { admin = 400, student = 400 } },
+  { get = "/api/progress/nobody?module=px-odd", as = { admin = 200, teacher = 403 } },
+  # On the roster, but not a student.
+  { get = ["/api/progress/px-idle?module=px-odd", "/api/progress/px-admin?module=px-odd"], as = "teacher", expect = 403 },
+  { get = "/api/progress/px-s01?module=k2-stem-maze-maps", as = { other_teacher = 200, teacher = 200, seed_teacher = 403 } },
+]
+
+[[scenario]]
+name = "reedlight journal"
+step = [
+  { get = "/api/progress/reedlight/journal", as = { bio_upper = 200, bio_k2 = 200, bio_nowhere = 403, bio_short = 403, bio_ai = 403, bio_general = 403, student = 403, teacher = 403, admin = 403, class_pin = 403 } },
+]
+
+[[scenario]]
+name = "without the tables"
+step = [
+  { sql = 'ALTER TABLE "Progress" RENAME TO "Progress_off"' },
+  { get = ["/api/progress", "/api/get-progress", "/api/progress/student-123?module=px-odd"], as = "student", expect = 500 },
+  { get = "/api/progress/reedlight/journal", as = "bio_upper", expect = 500 },
+  { sql = 'ALTER TABLE "GamePersonalBest" RENAME TO "GamePersonalBest_off"' },
+  { get = "/api/game/personal-bests", as = "student", expect = 500 },
+  { sql = 'ALTER TABLE "Enrollment" RENAME TO "Enrollment_off"' },
+  { get = "/api/progress/student-123?module=px-odd", as = "teacher", expect = 500 },
+]
+
+[[scenario]]
+name = "the journal of a learner whose avatar is gone"
+step = [
+  { sql = """DELETE FROM "Avatar" WHERE "studentId" = 'px-bio-upper'""" },
+  { get = "/api/progress/reedlight/journal", as = "bio_upper", expect = 403 },
+]

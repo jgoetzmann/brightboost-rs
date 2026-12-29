@@ -1,0 +1,12 @@
+[[scenario]]
+name = "specialty status"
+step = [
+  { get = "/api/avatar/specialty-status", as = { student = 200, s01 = 200, bio_upper = 200, bio_short = 200, bio_ai = 200, bio_general = 200, lonely = 200, teacher = 200, admin = 200, class_pin = 200, learner = 200 } },
+]
+
+[[scenario]]
+name = "specialty status without the table"
+step = [
+  { sql = 'ALTER TABLE "Avatar" RENAME TO "Avatar_off"' },
+  { get = "/api/avatar/specialty-status", as = "student", expect = 500 },
+]

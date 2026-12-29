@@ -1,0 +1,13 @@
+[[scenario]]
+name = "summary"
+step = [
+  { get = ["/api/teacher/courses/px-full/pulse/summary", "/api/teacher/courses/px-small/pulse/summary", "/api/teacher/courses/px-empty/pulse/summary"], as = "teacher", expect = 200 },
+  { get = "/api/teacher/courses/px-full/pulse/summary", as = { other_teacher = 404, admin = 404 } },
+]
+
+[[scenario]]
+name = "without the table"
+step = [
+  { sql = 'ALTER TABLE "PulseResponse" RENAME TO "PulseResponse_off"' },
+  { get = "/api/teacher/courses/px-full/pulse/summary", as = "teacher", expect = 500 },
+]
