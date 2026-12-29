@@ -543,7 +543,7 @@ fn base36(mut n: u64, width: usize) -> String {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use brightboost_parity::postgres::ensure;
+    use brightboost_parity::scratch::on_a_database;
     use sqlx::postgres::PgSslMode;
 
     use super::{Address, Date, Db, Kept, LONGEST_KEPT, SWEEP, WAIT, cuid, uuid_v4, uuid_v7};
@@ -554,21 +554,22 @@ mod tests {
 
     #[tokio::test]
     async fn an_idle_or_an_old_connection_goes_back_to_sqlx() {
-        let given = std::env::var("BB_PG_URL").unwrap_or_default();
-        let (postgres, _cluster) = ensure(&given).expect("a Postgres");
-        let db = Db::new(&postgres.url("postgres"), WAIT).expect("an address");
-        let kept_after = async |age: fn(&mut Kept)| {
-            let one = sqlx::query("SELECT 1").execute(&db).await;
-            assert_eq!(one.ok().map(|done| done.rows_affected()), Some(1));
-            db.0.ready().iter_mut().for_each(age);
-            db.0.sweep();
-            db.0.ready().len()
-        };
-        assert_eq!(kept_after(|_| ()).await, 1, "in use");
-        assert_eq!(kept_after(|kept| kept.used = ago(SWEEP)).await, 0, "idle");
-        let old = |kept: &mut Kept| kept.since = ago(LONGEST_KEPT);
-        assert_eq!(kept_after(old).await, 0, "old");
-        db.close().await;
+        on_a_database(async |database| {
+            let db = Db::new(&database.url(), WAIT).expect("an address");
+            let kept_after = async |age: fn(&mut Kept)| {
+                let one = sqlx::query("SELECT 1").execute(&db).await;
+                assert_eq!(one.ok().map(|done| done.rows_affected()), Some(1));
+                db.0.ready().iter_mut().for_each(age);
+                db.0.sweep();
+                db.0.ready().len()
+            };
+            assert_eq!(kept_after(|_| ()).await, 1, "in use");
+            assert_eq!(kept_after(|kept| kept.used = ago(SWEEP)).await, 0, "idle");
+            let old = |kept: &mut Kept| kept.since = ago(LONGEST_KEPT);
+            assert_eq!(kept_after(old).await, 0, "old");
+            db.close().await;
+        })
+        .await;
     }
 
     #[test]
