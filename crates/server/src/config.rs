@@ -46,7 +46,7 @@ pub struct Config {
     pub direct_url: String,
     pub session_secret: String,
     pub origins: Vec<String>,
-    /// `ALLOW_DEV_ROLE_HEADER=1`: `x-role` and `x-user-id` name the user.
+    /// `ALLOW_DEV_ROLE_HEADER=1`: `x-role` and `x-user-id` name the user. Never in a release build.
     pub dev_role_header: bool,
     pub donations: Donations,
     pub mail: mail::Settings,
@@ -127,7 +127,8 @@ impl Config {
             database_url,
             session_secret,
             origins,
-            dev_role_header: var("ALLOW_DEV_ROLE_HEADER").as_deref() == Some("1"),
+            dev_role_header: cfg!(debug_assertions)
+                && var("ALLOW_DEV_ROLE_HEADER").as_deref() == Some("1"),
             donations: Donations::from_env(),
             mail: mail::Settings {
                 host: var("SMTP_HOST"),
