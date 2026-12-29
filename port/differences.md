@@ -14,6 +14,10 @@ A case of the corpus names the entry that explains what it expects of Rust, so a
   of these answers too, when nothing overlaps.
 - **XP events and badges of one moment are listed latest id first.** Rust stores all events of an act at one moment; Node
   stores them milliseconds apart, and leaves the order of a tie to Postgres.
+- **One damaged machine no longer hides the shelf.** Node answers `GET /api/great-work/machines` with 500 when a single
+  stored machine does not parse. Rust leaves that one out and logs its id. The client checks each machine of the list and
+  drops the whole list if one fails, so it could not show a damaged one anyway. Asked for by its id, it is still a 500.
+  Held by `greatWorkMachines/a damaged machine on the shelf`.
 
 ## Different on Rust
 
@@ -54,8 +58,6 @@ Each is what Node does today. The corpus holds the case unless the entry says ot
 
 ### Worth fixing upstream
 
-- **One damaged machine hides the whole shelf.** `GET /api/great-work/machines` answers 500 for a class when a single
-  stored machine does not parse.
 - **A section can be paid for again.** `PATCH /api/pathways/student/milestones/section` pays whenever a section becomes
   complete, so also after it was set back. Completing any section of a completed module sets it to `in_progress`.
 - **A challenge solved twice at once answers one of the two with 500.** The first is paid, the second finds the solve
