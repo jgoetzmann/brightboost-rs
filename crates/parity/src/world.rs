@@ -79,6 +79,13 @@ impl Postgres {
     }
 }
 
+/// Ports from 1024 up that `fetch` refuses to call ("bad port" in the Fetch standard). On one of
+/// them, Node could not tell the recorder anything.
+const NEVER_FETCHED: [u16; 19] = [
+    1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669,
+    6679, 6697, 10080,
+];
+
 #[derive(Debug, Clone)]
 pub struct Settings {
     /// This repository.
@@ -231,7 +238,7 @@ impl World {
     /// A listener on a free port of our range.
     pub async fn listen(&self) -> Result<TcpListener> {
         for port in self.settings.ports.clone() {
-            if !self.reserve(port) {
+            if NEVER_FETCHED.contains(&port) || !self.reserve(port) {
                 continue;
             }
             if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)).await {

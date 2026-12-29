@@ -39,7 +39,8 @@ step = [
 [[scenario]]
 name = "one address signs up twice at once"
 step = [
-  { post = "/api/signup/teacher", json = { name = "Nora", email = "nora@parity.example", password = "Password1" }, parallel = 3, chance = true, statuses = { 201 = 1, 500 = 2 } },
+  # The key is held until all three are past the check for the address.
+  { post = "/api/signup/teacher", json = { name = "Nora", email = "nora@parity.example", password = "Password1" }, parallel = 3, hold = """INSERT INTO "User" (id, name, email, role, "updatedAt") VALUES ('px-held', 'Held', 'nora@parity.example', 'teacher', '2026-01-01')""", chance = true, statuses = { 201 = 1, 500 = 2 } },
   { holds = """SELECT count(*) = 1 FROM "User" WHERE email = 'nora@parity.example'""" },
   # Somebody else was first, after the check for the address.
   { together = [{ post = "/api/signup/teacher", json = { name = "Nora", email = "nora8@parity.example", password = "Password1" } }], hold = """INSERT INTO "User" (id, name, email, role, "updatedAt") VALUES ('px-held', 'Held', 'nora8@parity.example', 'teacher', '2026-01-01')""", keep = true, statuses = { 500 = 1 } },
@@ -219,7 +220,7 @@ step = [
 [[scenario]]
 name = "registrations at once"
 step = [
-  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Nora", email = "nora@parity.example", password = "secret", birthYear = 2009 }, parallel = 3, chance = true, statuses = { 201 = 1, 500 = 2 } },
+  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Nora", email = "nora@parity.example", password = "secret", birthYear = 2009 }, parallel = 3, hold = """INSERT INTO "User" (id, name, email, role, "updatedAt") VALUES ('px-held', 'Held', 'nora@parity.example', 'student', '2026-01-01')""", chance = true, statuses = { 201 = 1, 500 = 2 } },
   { holds = """SELECT count(*) = 1 FROM "PathwayEnrollment" e JOIN "User" u ON u.id = e."userId" WHERE u.email = 'nora@parity.example'""" },
   { together = [
     { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "One", email = "one@parity.example", password = "secret", birthYear = 2009 } },

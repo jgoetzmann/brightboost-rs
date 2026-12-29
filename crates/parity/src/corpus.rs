@@ -126,6 +126,8 @@ struct RawStep {
     holds: Option<String>,
     /// What the mail server, Slack and the analytics host do from now on.
     outside: Option<BTreeMap<String, String>>,
+    /// How often each of them has been called since the start. Waits until it is so.
+    reached: Option<BTreeMap<String, usize>>,
 }
 
 #[derive(Debug, Clone)]
@@ -149,6 +151,7 @@ pub enum Action {
     Holds(String),
     Database(String),
     Outside(BTreeMap<String, String>),
+    Reached(BTreeMap<String, usize>),
 }
 
 /// Requests that overlap.
@@ -167,7 +170,11 @@ impl Action {
         let specs: &[Spec] = match self {
             Self::Request(one) | Self::Locked(_, one) => std::slice::from_ref(one),
             Self::Together(all) => &all.specs,
-            Self::Sql(_) | Self::Holds(_) | Self::Database(_) | Self::Outside(_) => &[],
+            Self::Sql(_)
+            | Self::Holds(_)
+            | Self::Database(_)
+            | Self::Outside(_)
+            | Self::Reached(_) => &[],
         };
         specs.iter().map(|s| s.label.as_str())
     }
@@ -329,6 +336,9 @@ impl RawStep {
         }
         if let Some(modes) = &self.outside {
             return Ok(vec![Action::Outside(modes.clone())]);
+        }
+        if let Some(calls) = &self.reached {
+            return Ok(vec![Action::Reached(calls.clone())]);
         }
         let statuses: BTreeMap<u16, usize> = self
             .statuses

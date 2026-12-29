@@ -94,10 +94,13 @@ step = [
   { sql = """INSERT INTO "ExperimentAssignment" (id, "experimentId", "userId", variant) SELECT 'px-xa-o' || n, 'px-x-1', 'o' || n, 'control' FROM generate_series(1, 50) n""" },
   { post = "/api/experiments/px-running/event", json = { eventName = "open" }, expect = 201 },
   # The answer does not wait for Slack.
+  { reached = { slack = 5 } },
   { outside = { slack = "refuse" } },
   { post = "/api/experiments/px-running/event", json = { eventName = "open" }, expect = 201 },
+  { reached = { slack = 6 } },
   { outside = { slack = "reject" } },
   { post = "/api/experiments/px-running/event", json = { eventName = "open" }, expect = 201 },
+  { reached = { slack = 7 } },
   { outside = { slack = "ok" } },
   { put = "/api/experiments/px-x-1", as = "admin", json = { status = "completed" }, expect = 200 },
 ]

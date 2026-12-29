@@ -95,9 +95,10 @@ step = [
 | `parallel`, `together`, `statuses`    | At once: n copies, or a list of steps, with how many of each status                                     |
 | `hold`                                | On requests sent at once: a statement whose locks are held until all of them wait, in the order written |
 | `keep`                                | Commits what `hold` did instead of undoing it: somebody else was first                                  |
-| `chance`                              | On requests sent at once: only the statuses are compared                                                |
+| `chance`                              | On requests sent at once: only the statuses are compared, and `hold` has no order                       |
 | `holds`                               | A query that must be true on both databases                                                             |
 | `outside`                             | `{ mail = "refuse" }`, also `slack` and `analytics`; `"reject"`, `"stall"`, `"ok"`                      |
+| `reached`                             | `{ slack = 3 }`: waits until it was called that often. Before `outside`, where an answer does not wait  |
 | `from`                                | `from = 2`: the second client address, for limiters that count by address                               |
 | `sql`                                 | Runs on both databases: change data, or rename a table away to see the failure                          |
 | `db`                                  | `"refuse"`, `"stall"` or `"ok"`: what the connection to Postgres does                                   |
