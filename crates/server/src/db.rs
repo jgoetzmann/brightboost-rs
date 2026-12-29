@@ -2,20 +2,24 @@
 
 use std::str::FromStr;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use futures_util::future::BoxFuture;
 use futures_util::stream::{self, BoxStream};
 use futures_util::{StreamExt, TryStreamExt};
 use serde::{Serialize, Serializer};
+use serde_json::value::RawValue;
+use sqlx::pool::PoolConnection;
 use sqlx::postgres::{
     PgConnectOptions, PgPool, PgPoolOptions, PgQueryResult, PgRow, PgStatement, PgTypeInfo,
 };
 use sqlx::{
     ConnectOptions, Connection as _, Describe, Either, Error, Execute, Executor, PgConnection,
-    PgTransaction, Postgres, SqlStr,
+    Postgres, SqlStr,
 };
 use time::PrimitiveDateTime;
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 use crate::http::reply::Stop;
 use crate::js::{self, Js};
@@ -96,6 +100,11 @@ pub async fn connect(url: &str) -> Result<PgConnection, String> {
 
 /// The database. A statement given to it runs by itself, on any connection.
 ///
+/// `sqlx` asks a connection whether it still works after every piece of work. That
+/// is a second trip to the database, during which the next request waits. Work that
+/// came to its end has shown it, so its connection is kept here, ready for the next.
+/// Any other goes back to `sqlx`, which asks.
+///
 /// Behind a pooler in transaction mode a connection is ours for one transaction
 /// at a time, and `sqlx` sends a statement in two steps, first its text and then
 /// its values. Between them the pooler may give the connection to someone else,
@@ -103,9 +112,94 @@ pub async fn connect(url: &str) -> Result<PgConnection, String> {
 /// transaction of its own, as with Prisma. That takes four trips to the database
 /// instead of one, which is why a pooler in session mode is the better choice.
 #[derive(Clone, Debug)]
-pub struct Db {
+pub struct Db(Arc<Connections>);
+
+#[derive(Debug)]
+struct Connections {
     pool: PgPool,
     pooler: bool,
+    wait: Duration,
+    /// One for each connection the pool may open.
+    turns: Semaphore,
+    ready: Mutex<Vec<Kept>>,
+}
+
+#[derive(Debug)]
+struct Kept {
+    connection: PoolConnection<Postgres>,
+    /// When `sqlx` handed it out.
+    since: Instant,
+    used: Instant,
+}
+
+/// How often `sqlx` gets kept connections back: it tests them, and closes the old and the idle.
+const SWEEP: Duration = Duration::from_secs(60);
+/// A connection in constant use goes back too, or it would never reach its age.
+const LONGEST_KEPT: Duration = Duration::from_secs(10 * 60);
+
+/// A connection for one piece of work. Dropped, it goes back to `sqlx`.
+struct Lease<'a> {
+    kept: Kept,
+    db: &'a Connections,
+    _turn: SemaphorePermit<'a>,
+}
+
+impl Lease<'_> {
+    /// Its work came to its end and left nothing behind.
+    fn keep(mut self) {
+        self.kept.used = Instant::now();
+        let mut ready = self.db.ready();
+        if !self.db.pool.is_closed() {
+            ready.push(self.kept);
+        }
+    }
+}
+
+impl Connections {
+    fn ready(&self) -> MutexGuard<'_, Vec<Kept>> {
+        self.ready.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    async fn lease(&self) -> Result<Lease<'_>, Error> {
+        // A timer and a box only for those who have to wait.
+        if let Ok(turn) = self.turns.try_acquire()
+            && let Some(kept) = self.ready().pop()
+        {
+            return Ok(self.hand_out(kept, turn));
+        }
+        let waited = tokio::time::timeout(self.wait, Box::pin(self.next()));
+        waited.await.unwrap_or(Err(Error::PoolTimedOut))
+    }
+
+    async fn next(&self) -> Result<Lease<'_>, Error> {
+        let turn = self.turns.acquire().await.map_err(|_| Error::PoolClosed)?;
+        let kept = self.ready().pop();
+        if let Some(kept) = kept {
+            return Ok(self.hand_out(kept, turn));
+        }
+        let connection = self.pool.acquire().await?;
+        let now = Instant::now();
+        let kept = Kept {
+            connection,
+            since: now,
+            used: now,
+        };
+        Ok(self.hand_out(kept, turn))
+    }
+
+    fn hand_out<'a>(&'a self, kept: Kept, turn: SemaphorePermit<'a>) -> Lease<'a> {
+        Lease {
+            kept,
+            db: self,
+            _turn: turn,
+        }
+    }
+
+    fn sweep(&self) {
+        let stale =
+            |kept: &mut Kept| kept.used.elapsed() >= SWEEP || kept.since.elapsed() >= LONGEST_KEPT;
+        self.ready().extract_if(.., stale).for_each(drop);
+    }
 }
 
 type Step = Either<PgQueryResult, PgRow>;
@@ -114,24 +208,73 @@ impl Db {
     /// Connects lazily, so the server listens while the database is still away.
     pub fn new(url: &str, wait: Duration) -> Result<Self, Error> {
         let address: Address = url.parse()?;
+        let limit = address.limit.unwrap_or_else(default_connections);
         let pool = PgPoolOptions::new()
-            .max_connections(address.limit.unwrap_or_else(default_connections))
+            .max_connections(limit)
             .acquire_timeout(wait)
             // A ping before every request would double its trips to the database.
             .test_before_acquire(false)
             .connect_lazy_with(address.connect);
-        Ok(Self {
+        let connections = Arc::new(Connections {
             pool,
             pooler: address.pooler,
-        })
-    }
-
-    pub async fn begin(&self) -> Result<PgTransaction<'static>, Error> {
-        self.pool.begin().await
+            wait,
+            turns: Semaphore::new(limit as usize),
+            ready: Mutex::default(),
+        });
+        let swept = Arc::downgrade(&connections);
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(SWEEP).await;
+                let Some(connections) = swept.upgrade() else {
+                    return;
+                };
+                connections.sweep();
+            }
+        });
+        Ok(Self(connections))
     }
 
     pub async fn close(&self) {
-        self.pool.close().await;
+        // Closed from here on, though not before the last connection is back.
+        let closed = self.0.pool.close();
+        self.0.ready().clear();
+        closed.await;
+    }
+
+    async fn steps<'q>(self, query: impl Execute<'q, Postgres> + 'q) -> Result<Vec<Step>, Error> {
+        let mut lease = self.0.lease().await?;
+        let connection = &mut lease.kept.connection;
+        let steps = if self.0.pooler {
+            // In a box, or every statement would carry the room for it.
+            let alone = async {
+                let mut tx = connection.begin().await?;
+                let steps = tx.fetch_many(query).try_collect().await?;
+                tx.commit().await.map(|()| steps)
+            };
+            Box::pin(alone).await?
+        } else {
+            connection.fetch_many(query).try_collect().await?
+        };
+        lease.keep();
+        Ok(steps)
+    }
+
+    async fn row<'q>(self, query: impl Execute<'q, Postgres> + 'q) -> Result<Option<PgRow>, Error> {
+        let mut lease = self.0.lease().await?;
+        let connection = &mut lease.kept.connection;
+        let row = if self.0.pooler {
+            let alone = async {
+                let mut tx = connection.begin().await?;
+                let row = tx.fetch_optional(query).await?;
+                tx.commit().await.map(|()| row)
+            };
+            Box::pin(alone).await?
+        } else {
+            connection.fetch_optional(query).await?
+        };
+        lease.keep();
+        Ok(row)
     }
 }
 
@@ -143,17 +286,11 @@ impl<'c> Executor<'c> for &Db {
         'c: 'e,
         E: 'q + Execute<'q, Postgres>,
     {
-        if !self.pooler {
-            return self.pool.fetch_many(query);
-        }
-        let pool = self.pool.clone();
-        let steps = async move {
-            let mut tx = pool.begin().await?;
-            let steps: Vec<Step> = tx.fetch_many(query).try_collect().await?;
-            tx.commit().await?;
-            Ok::<_, Error>(stream::iter(steps.into_iter().map(Ok)))
-        };
-        stream::once(steps).try_flatten().boxed()
+        let steps = self.clone().steps(query);
+        stream::once(steps)
+            .map_ok(|steps| stream::iter(steps.into_iter().map(Ok)))
+            .try_flatten()
+            .boxed()
     }
 
     fn fetch_optional<'e, 'q: 'e, E>(self, query: E) -> BoxFuture<'e, Result<Option<PgRow>, Error>>
@@ -161,16 +298,7 @@ impl<'c> Executor<'c> for &Db {
         'c: 'e,
         E: 'q + Execute<'q, Postgres>,
     {
-        if !self.pooler {
-            return self.pool.fetch_optional(query);
-        }
-        let pool = self.pool.clone();
-        Box::pin(async move {
-            let mut tx = pool.begin().await?;
-            let row = tx.fetch_optional(query).await?;
-            tx.commit().await?;
-            Ok(row)
-        })
+        Box::pin(self.clone().row(query))
     }
 
     fn prepare_with<'e>(
@@ -181,14 +309,14 @@ impl<'c> Executor<'c> for &Db {
     where
         'c: 'e,
     {
-        self.pool.prepare_with(sql, parameters)
+        self.0.pool.prepare_with(sql, parameters)
     }
 
     fn describe<'e>(self, sql: SqlStr) -> BoxFuture<'e, Result<Describe<Postgres>, Error>>
     where
         'c: 'e,
     {
-        self.pool.describe(sql)
+        self.0.pool.describe(sql)
     }
 }
 
@@ -218,14 +346,17 @@ pub async fn transaction<T, E: From<Error>>(
     db: &Db,
     work: impl AsyncFnOnce(&mut PgConnection) -> Result<T, E>,
 ) -> Result<T, E> {
-    let mut tx = db.begin().await?;
+    let mut lease = db.0.lease().await?;
+    let mut tx = lease.kept.connection.begin().await?;
     let done = work(&mut tx).await;
     if done.is_ok() {
         tx.commit().await?;
     } else if let Err(error) = tx.rollback().await {
         // The connection is lost, and the transaction with it.
         eprintln!("A transaction could not be undone: {error}");
+        return done;
     }
+    lease.keep();
     done
 }
 
@@ -337,7 +468,11 @@ impl Json {
 
 impl Serialize for Json {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        self.value().serialize(s)
+        // Most are only passed on, so they are not taken apart.
+        match js::respell_pg_json(&self.0).map(RawValue::from_string) {
+            Some(Ok(text)) => text.serialize(s),
+            _ => self.value().serialize(s),
+        }
     }
 }
 
@@ -406,9 +541,35 @@ fn base36(mut n: u64, width: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
+    use brightboost_parity::postgres::ensure;
     use sqlx::postgres::PgSslMode;
 
-    use super::{Address, Date, cuid, uuid_v4, uuid_v7};
+    use super::{Address, Date, Db, Kept, LONGEST_KEPT, SWEEP, WAIT, cuid, uuid_v4, uuid_v7};
+
+    fn ago(past: Duration) -> Instant {
+        Instant::now().checked_sub(past).expect("a past")
+    }
+
+    #[tokio::test]
+    async fn an_idle_or_an_old_connection_goes_back_to_sqlx() {
+        let given = std::env::var("BB_PG_URL").unwrap_or_default();
+        let (postgres, _cluster) = ensure(&given).expect("a Postgres");
+        let db = Db::new(&postgres.url("postgres"), WAIT).expect("an address");
+        let kept_after = async |age: fn(&mut Kept)| {
+            let one = sqlx::query("SELECT 1").execute(&db).await;
+            assert_eq!(one.ok().map(|done| done.rows_affected()), Some(1));
+            db.0.ready().iter_mut().for_each(age);
+            db.0.sweep();
+            db.0.ready().len()
+        };
+        assert_eq!(kept_after(|_| ()).await, 1, "in use");
+        assert_eq!(kept_after(|kept| kept.used = ago(SWEEP)).await, 0, "idle");
+        let old = |kept: &mut Kept| kept.since = ago(LONGEST_KEPT);
+        assert_eq!(kept_after(old).await, 0, "old");
+        db.close().await;
+    }
 
     #[test]
     fn prismas_url_parameters_are_understood() {

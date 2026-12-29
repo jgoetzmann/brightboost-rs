@@ -1,5 +1,6 @@
 //! `js` and `zod` against what Node 20 and Zod 3.25 answered (`golden/gen.mjs`).
 
+use brightboost_server::db::Json;
 use brightboost_server::js::{self, Js};
 use brightboost_server::zod::{
     Issue, Schema, any, array, boolean, enumeration, flatten, literal, number, object, record,
@@ -7,6 +8,7 @@ use brightboost_server::zod::{
 };
 
 const JS: &str = include_str!("golden/js.json");
+const JSONB: &str = include_str!("golden/jsonb.json");
 const ZOD: &str = include_str!("golden/zod.json");
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
@@ -50,6 +52,23 @@ fn json_parse_and_stringify_match_node() {
         }
     }
     report("JSON", &failures, rows.len());
+}
+
+#[test]
+fn a_stored_jsonb_is_sent_as_node_sends_it() {
+    let rows = rows(JSONB);
+    let mut failures = Vec::new();
+    let mut taken_apart = 0;
+    for row in &rows {
+        let [text, node] = [0, 1].map(|i| row[i].as_str().expect("text"));
+        let sent = js::stringify_string(&Json(text.to_owned()));
+        if sent != node {
+            failures.push(format!("{text}\n  node {node}\n  rust {sent}"));
+        }
+        taken_apart += usize::from(js::respell_pg_json(text).is_none());
+    }
+    report("jsonb", &failures, rows.len());
+    assert!(taken_apart > 0 && taken_apart < rows.len(), "one way only");
 }
 
 fn slug() -> Schema {

@@ -1,5 +1,6 @@
 //! express-rate-limit 8 with its in-memory store: fixed windows per key.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::{Mutex, PoisonError};
@@ -37,6 +38,8 @@ pub enum Message {
 pub struct Limiter {
     window_ms: i64,
     limit: u32,
+    /// `RateLimit-Policy`.
+    policy: HeaderValue,
     message: Message,
     /// Answers below 400 give their hit back.
     pub failures_only: bool,
@@ -47,12 +50,15 @@ const POLICY: HeaderName = HeaderName::from_static("ratelimit-policy");
 const LIMIT: HeaderName = HeaderName::from_static("ratelimit-limit");
 const REMAINING: HeaderName = HeaderName::from_static("ratelimit-remaining");
 const RESET: HeaderName = HeaderName::from_static("ratelimit-reset");
+const FORWARDED_FOR: HeaderName = HeaderName::from_static("x-forwarded-for");
 
 impl Limiter {
     pub fn new(window_ms: i64, limit: u32, message: Message) -> Self {
+        let policy = format!("{limit};w={}", window_ms.div_ceil_ms());
         Self {
             window_ms,
             limit,
+            policy: HeaderValue::try_from(policy).unwrap_or(HeaderValue::from_static("")),
             message,
             failures_only: false,
             store: Mutex::new(Store {
@@ -79,10 +85,7 @@ impl Limiter {
         let window = self.count(key, now_ms);
         let reset = (window.ends_ms - now_ms).max(0).div_ceil_ms();
         let left = self.limit.saturating_sub(window.hits);
-        let policy = format!("{};w={}", self.limit, self.window_ms.div_ceil_ms());
-        if let Ok(policy) = HeaderValue::from_str(&policy) {
-            out.insert(POLICY, policy);
-        }
+        out.insert(POLICY, self.policy.clone());
         out.insert(LIMIT, self.limit.into());
         out.insert(REMAINING, left.into());
         out.insert(RESET, reset.into());
@@ -142,7 +145,7 @@ impl CeilSeconds for i64 {
 /// proxy appended to `X-Forwarded-For`, or the socket's own.
 pub fn client_ip(headers: &HeaderMap, peer: IpAddr) -> String {
     headers
-        .get_all("x-forwarded-for")
+        .get_all(FORWARDED_FOR)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(','))
@@ -152,14 +155,14 @@ pub fn client_ip(headers: &HeaderMap, peer: IpAddr) -> String {
 }
 
 /// One bucket per IPv4 address, or per IPv6 /56.
-pub fn ip_key(ip: &str) -> String {
+pub fn ip_key(ip: &str) -> Cow<'_, str> {
     match ip.parse::<IpAddr>() {
         Ok(IpAddr::V6(v6)) => {
             let mask = u128::MAX << (u128::BITS - IPV6_SUBNET_BITS);
             let start = std::net::Ipv6Addr::from_bits(v6.to_bits() & mask);
-            format!("{start}/{IPV6_SUBNET_BITS}")
+            format!("{start}/{IPV6_SUBNET_BITS}").into()
         }
-        _ => ip.to_owned(),
+        _ => ip.into(),
     }
 }
 

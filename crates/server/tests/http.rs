@@ -9,7 +9,7 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use axum::response::Response;
 use brightboost_server::app::{App, handle};
-use brightboost_server::auth::{Role, SessionAuth, User, issue};
+use brightboost_server::auth::{Role, SessionAuth, User, issue, session_key};
 use brightboost_server::config::{Config, Mode};
 use brightboost_server::db::{self, Db};
 use brightboost_server::http::route::Guard;
@@ -48,7 +48,7 @@ fn token(role: Role) -> String {
         auth: Some(SessionAuth::Password),
         version: 0,
     };
-    issue(&user, SECRET, db::now_ms() / 1000)
+    issue(&user, &session_key(SECRET), db::now_ms() / 1000)
 }
 
 /// `:id` and friends filled in, so the path reaches its route.

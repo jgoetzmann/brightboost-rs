@@ -1,4 +1,4 @@
-// Writes js.json and zod.json: what Node 20 and Zod 3.25 answer.
+// Writes js.json, jsonb.json, query.json, strict.json and zod.json: what Node 20 and Zod 3.25 answer.
 // Run: BB_NODE=<node 20> $BB_NODE crates/server/tests/golden/gen.mjs <node_modules with zod>
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
@@ -161,6 +161,81 @@ const js = texts.map((text) => {
   }
 });
 writeFileSync(resolve(out, "js.json"), JSON.stringify(js) + "\n");
+
+// --- What Postgres prints of a jsonb, read and printed again ------------------
+const digits = (n) => "9".repeat(n);
+const numbers = [
+  "0",
+  "-1",
+  "1.50",
+  "-1.50",
+  "0.0",
+  "0.1",
+  "0.30000000000000004",
+  "0.000001",
+  "0.0000001",
+  "-0.00000012345",
+  "1" + "0".repeat(20),
+  "1" + "0".repeat(21), // 1e21
+  "-1" + "0".repeat(21),
+  "1" + "0".repeat(400), // Infinity
+  "123456789012345678901",
+  "-9007199254740993",
+  "1234567890.123456789",
+];
+for (const n of [14, 15, 16, 17, 18])
+  numbers.push(digits(n), "-" + digits(n), "1" + "2".repeat(n - 1));
+const strings = [
+  '""',
+  '"a"',
+  '"1"',
+  '"\\u0001\\u001f\\b\\f\\n\\r\\t\\"\\\\/\u007f"',
+  '"\u00e9 \u6f22 \ud83d\ude00 \u2028"',
+  '"a, b: {c}"',
+  '"\\\\"',
+  '"\\": 1, \\""',
+];
+const keys = [
+  '"a"',
+  '"b c"',
+  '"1a"',
+  '"01"',
+  '"1"',
+  '"10"',
+  '"4294967295"',
+  '"-1"',
+  '"\\"1"',
+  '""',
+  '"\\n"',
+];
+const stored = [
+  ...numbers,
+  ...strings,
+  "null",
+  "true",
+  "false",
+  "[]",
+  "{}",
+  "[[], {}, [[]], [{}]]",
+  '{"": [], "a": {"b": {"c": {}}}}',
+  ...keys.map((key) => `{"_": 1, ${key}: {}}`),
+];
+const value = (depth) => {
+  const kind = rnd(depth > 0 ? 6 : 3);
+  if (kind === 0) return pick(numbers);
+  if (kind === 1) return pick(strings);
+  if (kind === 2) return pick(["null", "true", "false", "[]", "{}"]);
+  const some = Array.from({ length: rnd(4) }, () => value(depth - 1));
+  if (kind === 3) return `[${some.join(", ")}]`;
+  const names = keys.slice(rnd(keys.length));
+  const pairs = some.slice(0, names.length).map((v, i) => `${names[i]}: ${v}`);
+  return `{${pairs.join(", ")}}`;
+};
+while (stored.length < 700) stored.push(value(4));
+writeFileSync(
+  resolve(out, "jsonb.json"),
+  JSON.stringify(stored.map((t) => [t, JSON.stringify(JSON.parse(t))])) + "\n",
+);
 
 // --- Query strings, as Express's extended parser and the HPP guard leave them --
 const queries = [

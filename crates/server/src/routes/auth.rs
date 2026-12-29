@@ -5,8 +5,7 @@ use std::sync::LazyLock;
 use serde::Serialize;
 
 use super::schemas::{name, safe_string};
-use crate::auth::{self, Role, SessionAuth, User};
-use crate::config::Config;
+use crate::auth::{self, Role, SessionAuth, SessionKey, User};
 use crate::db::{Date, Db, cuid, now_ms};
 use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
 use crate::http::route::{By, Req, Route, get, post};
@@ -247,7 +246,7 @@ impl New<'_> {
 }
 
 /// The session of somebody who has just given a password.
-fn token(account: &Account, config: &Config) -> Result<String, Stop> {
+fn token(account: &Account, key: &SessionKey) -> Result<String, Stop> {
     let role = Role::parse(&account.role)
         .ok_or_else(|| Stop::Unexpected(format!("no such role: {}", account.role)))?;
     let user = User {
@@ -256,7 +255,7 @@ fn token(account: &Account, config: &Config) -> Result<String, Stop> {
         auth: Some(SessionAuth::Password),
         version: account.sessionVersion,
     };
-    Ok(auth::issue(&user, &config.session_secret, now_ms() / 1000))
+    Ok(auth::issue(&user, key, now_ms() / 1000))
 }
 
 #[derive(Serialize)]
@@ -313,7 +312,7 @@ async fn sign_up(req: Req) -> Answer {
         201,
         &SignedIn {
             message: "Teacher account created",
-            token: token(&account, &req.app.config)?,
+            token: token(&account, &req.app.session_key)?,
             user: &account,
         },
     ))
@@ -354,7 +353,7 @@ async fn sign_in(req: Req) -> Answer {
     req.app.analytics.track(&account.id, "login", event);
     Ok(Reply::ok(&SignedIn {
         message: "Login successful",
-        token: token(account, &req.app.config)?,
+        token: token(account, &req.app.session_key)?,
         user: account,
     }))
 }
@@ -488,7 +487,7 @@ async fn register(req: Req) -> Answer {
     Ok(Reply::json(
         201,
         &InCohort {
-            token: token(&account, &req.app.config)?,
+            token: token(&account, &req.app.session_key)?,
             user: &account,
             cohort: Joined {
                 id: &cohort.id,
@@ -532,7 +531,7 @@ async fn cohort_sign_in(req: Req) -> Answer {
         return refuse(401, WRONG);
     };
     Ok(Reply::ok(&InCohort {
-        token: token(learner, &req.app.config)?,
+        token: token(learner, &req.app.session_key)?,
         user: learner,
         cohort: Joined {
             id: &cohort.id,
