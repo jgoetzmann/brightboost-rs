@@ -9,6 +9,7 @@ Rules about the repository itself. `cargo test -p brightboost-scans` runs them.
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | `secrets_page.rs` | `docs/repository-secrets.md` lists every environment variable the code reads, and no other          |
 | `ledger.rs`       | `port/routes.toml` lists every endpoint once and matches the live router                            |
+| `api_page.rs`     | `docs/api.md` says what `port/routes.toml` says                                                     |
 | `doc_headers.rs`  | A canonical page has a real `Last verified` date; a crate with code has a README with the two lines |
 | `env_files.rs`    | No `.env` file is tracked                                                                           |
 | `node_is_gone.rs` | Outside history, nothing names Express, Prisma, `backend/` or the proxy to them                     |

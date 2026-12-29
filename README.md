@@ -1,56 +1,44 @@
 # BrightBoost
 
-> Canonical for: project front door · Last verified: 2026-08-10
+> Canonical for: project front door · Last verified: 2026-12-29
 
-A bilingual (English/Spanish) K–8 STEM learning platform for Title I classrooms and
-after-school programs. Character-driven stories, Unity mini-games, and a teacher dashboard
-for assigning, tracking, and assessing standards-aligned activities.
+A STEM learning platform for K-8 classrooms, after-school programs and teen Pathways, in English, Spanish,
+Vietnamese and Chinese. Character-driven stories, small games, and a teacher dashboard to assign and follow the
+work.
 
-## Clone
-
-```bash
-git clone https://github.com/Bright-Bots-Initiative/brightboost.git
-cd brightboost
-```
-
-Package manager: **npm** (CI runs `npm ci`). Do not use pnpm for this repo.
-
-## Quick links
-
-| Doc                                                    | Purpose                             |
-| ------------------------------------------------------ | ----------------------------------- |
-| [SETUP.md](SETUP.md)                                   | Local development setup             |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                     | Branch, commit, and review workflow |
-| [DEPLOYMENT.md](DEPLOYMENT.md)                         | Production deploy notes             |
-| [SECURITY.md](SECURITY.md)                             | Reporting and secret-handling rules |
-| [docs/README.md](docs/README.md)                       | Docs map (directories + canonicals) |
-| [docs/ops/ci.md](docs/ops/ci.md)                       | CI jobs, Cypress gates, parity      |
-| [docs/design-principles.md](docs/design-principles.md) | Design philosophy                   |
-| [docs/team-workflow.md](docs/team-workflow.md)         | Labels, priority, and delegation    |
-
-Agents and contributors: the rules are in [CLAUDE.md](CLAUDE.md). Run `npm run verify` before claiming local–CI parity.
-
-## Verify locally
+## Run it
 
 ```bash
+git clone <this repository>
+cd <its folder>
 npm ci
-cd backend && npm ci && cd ..
-npx prisma generate --schema prisma/schema.prisma
-npm run verify -- --skip-install --allow-skips
+cargo bright local   # the server, on a database of its own
+npm run dev          # in a second terminal: the client, on http://localhost:5173
 ```
 
-`npm run verify` mirrors the main CI gate. The command above runs every locally available
-step and reports environment-bound skips; omit `--allow-skips` when the frontend and an
-explicitly designated test database are available. CI also runs `docs:check`. Do not weaken the scripts to get green.
+[SETUP.md](SETUP.md) says what to install first, who to sign in as, and what to do when something does not work.
 
-## Tech stack (summary)
+## How it is built
 
-| Layer    | Technology                           |
-| -------- | ------------------------------------ |
-| Frontend | React 18, TypeScript, Vite, Tailwind |
-| Backend  | Node.js 20, Express, TypeScript      |
-| Database | PostgreSQL (Supabase) via Prisma     |
-| i18n     | i18next (EN / ES)                    |
+| Part     | Technology                                       | Where                                               |
+| -------- | ------------------------------------------------ | --------------------------------------------------- |
+| Client   | React 18, TypeScript, Vite, Tailwind, i18next    | `src/`                                              |
+| Server   | Rust: axum and sqlx                              | [`crates/server`](crates/server/README.md)          |
+| Database | PostgreSQL                                       | [`migrations/`](crates/server/README.md#migrations) |
+| Content  | The curriculum and the demo accounts, as JSON    | [`seed/`](seed/README.md)                           |
+| Tools    | `cargo bright`: run, seed, compare, check        | [`crates/tools`](crates/tools/README.md)            |
+| Games    | React in `src/components/games`; three are Unity | `unity-*/`, built into `public/games`               |
 
-Production is Railway + Supabase. Legacy AWS Lambda / Azure SWA / Aurora notes in older docs
-are historical only.
+One image holds the server and the client it serves. Until December 2026 the server was written for Node;
+[docs/port](docs/port/PLAN.md) is the record of the change.
+
+## Where to read on
+
+| You want to               | Read                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| Change something          | [CONTRIBUTING.md](CONTRIBUTING.md), [CLAUDE.md](CLAUDE.md): the rules for people and agents |
+| Find an endpoint          | [docs/api.md](docs/api.md)                                                                  |
+| Write or run a test       | [docs/TESTING.md](docs/TESTING.md)                                                          |
+| Deploy, or fix a deploy   | [DEPLOYMENT.md](DEPLOYMENT.md), [docs/ops/runbook.md](docs/ops/runbook.md)                  |
+| Report a security problem | [SECURITY.md](SECURITY.md)                                                                  |
+| Anything else             | [docs/README.md](docs/README.md), the map of all pages                                      |

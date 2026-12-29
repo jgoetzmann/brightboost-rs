@@ -14,7 +14,7 @@ Lantern Grove asks which examples to trust. This game asks where to put the look
 
 ## Science model
 
-| In the game      | In quantum computing              | Behavior checked in `shared/progression/lagoon.ts`                      |
+| In the game      | In quantum computing              | Behavior checked in `src/shared/progression/lagoon.ts`                  |
 | ---------------- | --------------------------------- | ----------------------------------------------------------------------- |
 | A fresh qubit    | A qubit prepared in 0 or 1        | Every bead sent is a new preparation                                    |
 | Flip             | The X gate                        | Turns 0 into 1 and 1 into 0; leaves the two swirled states as they were |

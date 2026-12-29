@@ -1,5 +1,5 @@
 > **Canonical for:** porting each step over to upstream, the cutover, rollback, and the completion record.
-> Last verified against code: 2026-12-28, upstream `f3d473c`.
+> Last verified against code: 2026-12-29, upstream `f3d473c`.
 
 # Port-over handbook
 
@@ -38,21 +38,21 @@ Each step is a series of pull requests that upstream can merge, run and revert w
 | 1    | `Cargo.*`, `rust-toolchain.toml`, `deny.toml`, `crates/{engine,shared,parity,scans,tools}`, `port/routes.toml`, the `rust` and `parity` jobs | None                                                                                                    | None: nothing calls it   | Revert the merge                                      |
 | 2    | `crates/server`, `Dockerfile`                                                                                                                | The Rust service takes the public port; Node becomes private at `NODE_UPSTREAM`                         | 7 days                   | Set the routes to `node`, or point the domain at Node |
 | 3    | The rest of `crates/server`, `crates/tools`, `migrations/`                                                                                   | `release` replaces `predeploy.sh`; mail, Slack, PostHog and donation variables move to the Rust service | 14 days                  | Set the group to `node`                               |
-| 4    | Removal of `backend/`, `shared/`, Prisma, `NODE_UPSTREAM`; `CLAUDE.md`; the docs trim                                                        | One service                                                                                             | 14 days before, 14 after | Redeploy the kept Node image                          |
+| 4    | Removal of `backend/`, Prisma, `NODE_UPSTREAM`; `shared/` as `src/shared`; `CLAUDE.md`; the docs trim                                        | One service                                                                                             | 14 days before, 14 after | Redeploy the kept Node image                          |
 
 ## Cutover runbook
 
 For upstream, by someone with access. Rehearse it locally first, start to finish, undo included. Pick a time outside school hours.
 
-It is run on the release built from the tag `node-final`, the last commit that has both servers. A later release has no
-proxy and reads neither `NODE_UPSTREAM` nor `NODE_ROUTES`: deploy one only when the 14 days after are over, and to undo
-from there, deploy `node-final` again first. It finds every migration it needs already run.
+It is run on the release built from commit `78ffae6`, the last that has both servers; its tag is to be `node-final`. A
+later release has no proxy and reads neither `NODE_UPSTREAM` nor `NODE_ROUTES`: deploy one only when the 14 days after
+are over, and to undo from there, deploy `78ffae6` again first. It finds every migration it needs already run.
 
 **Before**
 
 - [ ] Every line of `port/routes.toml` has said `rust` for 14 days, with no unexplained parity difference.
 - [ ] A backup from today is restored to a scratch database, and the read corpus passes against it. Its id is in the record.
-- [ ] The last Node image is tagged `node-final`, starts, and answers `/api/ready`.
+- [ ] The image of `78ffae6` is built and tagged `node-final`, starts, and answers `/api/ready`.
 - [ ] No migration is pending, and none that removes or renames anything is planned for 90 days.
 - [ ] Two people are present: one runs it, one watches and may call it off.
 
@@ -83,52 +83,77 @@ everything with 404. Confirm that `/api/ready` says `ready`, then run
 
 ## After it is done
 
-| To do this                           | Look here                                                                                              |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Add or change an endpoint            | `crates/server/README.md`; its `query!` fails to compile if the SQL is wrong                           |
-| Change the schema                    | A new file in `migrations/`; released files are checksummed and never edited                           |
-| Change an engine rule                | `crates/engine/README.md`; update the golden in the same pull request, with the reason                 |
-| Update a dependency                  | Dependabot, `cargo deny`, then the nightly timed gates                                                 |
-| Find out why a deploy will not start | `release` prints the failed check and its fix: schema mismatch, missing variable, unreachable database |
-| Rotate `SESSION_SECRET`              | Signs everyone out. There is no grace period, on Node or on Rust                                       |
+| To do this                           | Look here                                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------------------- |
+| Add or change an endpoint            | `crates/server/README.md`; its `query!` fails to compile if the SQL is wrong           |
+| Change the schema                    | A new file in `migrations/`; released files are checksummed and never edited           |
+| Change an engine rule                | `crates/engine/README.md`; update the golden in the same pull request, with the reason |
+| Update a dependency                  | Dependabot, `cargo deny`, then the nightly timed gates                                 |
+| Find out why a deploy will not start | What `release` prints, below, and the [runbook](../ops/runbook.md)                     |
+| Rotate `SESSION_SECRET`              | Signs everyone out. There is no grace period, on Node or on Rust                       |
+
+**What `brightboost-server release` prints,** each line after `[release]`:
+
+| Line                                            | When                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `ran migration 20261213210000_machine_workshop` | One for each migration that was missing                                         |
+| `migration 0_init was already here`             | One for each that Prisma had run, the first time this server sees the database  |
+| `Prisma ran another version of …`               | Prisma's list has another checksum for it. The schema decides, not the checksum |
+| `there was no list of migrations: …`            | The tables were there without Prisma's list                                     |
+| `2 migrations are of a newer release`           | An older release was put back                                                   |
+| `table X is not this release's`                 | Something is there that this release does not know, and that cannot stop it     |
+| `the schema is the one this release needs`      | Always, unless it stops                                                         |
+| `no seed: RUN_SEED is not true`                 | Always, unless the seed was asked for; then what the seed wrote                 |
+
+Then `Server running on port …`. A start with nothing to do prints the last two and that. When it stops, `[server]` says
+why, and nothing was changed: `DATABASE_URL is missing`, `SESSION_SECRET is missing or default in production`, `the
+database failed: …`, `a migration failed, and nothing was changed: …`, or `the schema is not the one this release needs`
+with a line for each difference and the statement that repairs it. `release --check` prints the same and never serves.
 
 Someone other than the author must have built it, run it locally and fixed one planted bug from these
 pages alone. If they could not, the documentation is not done.
 
 ## Completion record
 
-Filled in as each step ships. **A line without a link is not done.**
+**A line without a link is not done.** The port is not done: an open line says what it waits for.
 
-|                                        | Step 1 | Step 2 | Step 3 | Step 4 |
-| -------------------------------------- | ------ | ------ | ------ | ------ |
-| Fork commit                            |        |        |        |        |
-| Upstream decision                      |        |        |        |        |
-| Upstream pull requests                 |        |        |        |        |
-| Gate run                               |        |        |        |        |
-| Parity: cases, unexplained differences |        |        |        |        |
-| Undo rehearsed locally                 |        |        |        |        |
-| Upstream watch period ended            |        |        |        |        |
-| Signed by, date                        |        |        |        |        |
+|                             | Step 1                                                                                                                                                         | Step 2                                                                                                                                                                                                                                           | Step 3                                                                                                                                                                                                                                                                                                        | Step 4                                                            |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| In the fork                 | [#7](https://github.com/jgoetzmann/brightboost-rs/pull/7), [#8](https://github.com/jgoetzmann/brightboost-rs/pull/8)                                           | [#9](https://github.com/jgoetzmann/brightboost-rs/pull/9), [#10](https://github.com/jgoetzmann/brightboost-rs/pull/10), [#11](https://github.com/jgoetzmann/brightboost-rs/pull/11), [#15](https://github.com/jgoetzmann/brightboost-rs/pull/15) | [#9](https://github.com/jgoetzmann/brightboost-rs/pull/9), [#13](https://github.com/jgoetzmann/brightboost-rs/pull/13), [#14](https://github.com/jgoetzmann/brightboost-rs/pull/14), [#16](https://github.com/jgoetzmann/brightboost-rs/pull/16), [#18](https://github.com/jgoetzmann/brightboost-rs/pull/18) | Open: not merged                                                  |
+| Checks on `main`            | [Rust](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52436458045), [Parity](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52436458034) | [Rust](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52579417645), [Parity](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52579417643)                                                                                   | The same runs, [Image](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52579417727)                                                                                                                                                                                                                 | Open: the run on the merge                                        |
+| Gate                        | [#2](https://github.com/jgoetzmann/brightboost-rs/issues/2), closed                                                                                            | Open: [#3](https://github.com/jgoetzmann/brightboost-rs/issues/3)                                                                                                                                                                                | Open: [#4](https://github.com/jgoetzmann/brightboost-rs/issues/4)                                                                                                                                                                                                                                             | Open: [#5](https://github.com/jgoetzmann/brightboost-rs/issues/5) |
+| Undo rehearsed locally      | Not needed: nothing calls it                                                                                                                                   | [#16](https://github.com/jgoetzmann/brightboost-rs/pull/16)                                                                                                                                                                                      | [#16](https://github.com/jgoetzmann/brightboost-rs/pull/16)                                                                                                                                                                                                                                                   | Open: `node-final` is not tagged yet                              |
+| Upstream decision           | Open: upstream                                                                                                                                                 | Open: upstream                                                                                                                                                                                                                                   | Open: upstream                                                                                                                                                                                                                                                                                                | Open: upstream                                                    |
+| Upstream pull requests      | Open: after the decision                                                                                                                                       | Open: after the decision                                                                                                                                                                                                                         | Open: after the decision                                                                                                                                                                                                                                                                                      | Open: after the decision                                          |
+| Upstream watch period ended | Not needed                                                                                                                                                     | Open                                                                                                                                                                                                                                             | Open                                                                                                                                                                                                                                                                                                          | Open                                                              |
+| Signed by, date             | Open: a person                                                                                                                                                 | Open: a person                                                                                                                                                                                                                                   | Open: a person                                                                                                                                                                                                                                                                                                | Open: a person                                                    |
 
-| Measure                                          | Spike            | At completion, whole server | In production  |
-| ------------------------------------------------ | ---------------- | --------------------------- | -------------- |
-| Engine, native, slowest case                     | 53×              |                             | not applicable |
-| Read CPU per request                             | 19× to 32×       |                             |                |
-| Reward write CPU per request                     | 29× to 32×       |                             |                |
-| Login p50, 8 at once                             | 733 to 167 ms    |                             |                |
-| Statements per request, `/pathways/student/home` | 5 to 3           |                             |                |
-| Read p99 at 64 clients                           | 39× to 92× lower |                             |                |
-| Memory after load                                | 254 to 39 MB     |                             |                |
-| Round trip to the database                       | unknown          |                             |                |
-| CI wall time, median                             | 9.4 min on Node  |                             | not applicable |
+| Measure                                          | Spike, historical | At completion, whole server | In production  |
+| ------------------------------------------------ | ----------------- | --------------------------- | -------------- |
+| Engine, native, slowest case                     | 53×               | Open: the final run         | not applicable |
+| Read CPU per request                             | 19× to 32×        | Open: the final run         | Open: upstream |
+| Reward write CPU per request                     | 29× to 32×        | Open: the final run         | Open: upstream |
+| Login p50, 8 at once                             | 733 to 167 ms     | Open: the final run         | Open: upstream |
+| Statements per request, `/pathways/student/home` | 5 to 3            | Open: the final run         | Open: upstream |
+| Read p99 at 64 clients                           | 39× to 92× lower  | Open: the final run         | Open: upstream |
+| Memory after load                                | 254 to 39 MB      | Open: the final run         | Open: upstream |
+| Round trip to the database                       | unknown           | not applicable              | Open: upstream |
+| CI wall time, median                             | 9.4 min on Node   | Open: the final run         | not applicable |
+
+The final run's table goes to [EVIDENCE.md](EVIDENCE.md#the-whole-server); this column links to it.
 
 ### Definition of done, in the fork
 
-- [ ] All 164 endpoints run on Rust; `port/routes.toml` has no `node`.
-- [ ] No Express, Prisma or `backend/` is left, and no job, script, doc or variable names them.
-- [ ] Each entry in `port/differences.md` has a test and an upstream decision.
-- [ ] Every variable the code reads is on [repository-secrets.md](../repository-secrets.md), and a test holds the page.
+- [x] All 164 endpoints run on Rust ([#9](https://github.com/jgoetzmann/brightboost-rs/pull/9)); a test compares `port/routes.toml` with the server's own table.
+- [ ] No Express, Prisma or `backend/` is left, and no job, script, doc or variable names them, outside the exceptions
+      `crates/scans/tests/node_is_gone.rs` lists with a reason. _Waits for the merge of Step 4._
+- [ ] Each entry in `port/differences.md` has a test and an upstream decision. _Waits for upstream._
+- [x] Every variable the code reads is on [repository-secrets.md](../repository-secrets.md), and
+      `crates/scans/tests/secrets_page.rs` holds the page ([#8](https://github.com/jgoetzmann/brightboost-rs/pull/8)).
 - [ ] The "At completion" column is filled from the final commit. "In production" waits for upstream.
-- [ ] The undo was rehearsed, and `node-final` is tagged.
-- [ ] A second maintainer passed the test above. Name and link.
-- [ ] `EVIDENCE.md` is updated or marked historical, `spike/` is gone, and this page says **done**.
+- [ ] The undo was rehearsed ([#16](https://github.com/jgoetzmann/brightboost-rs/pull/16)), and `78ffae6` is tagged
+      `node-final`. _Waits for the tag, which a person has to set: the session that did the work may push only its own branch._
+- [ ] A second maintainer passed the test above. Name and link. _Waits for a person: an agent that followed the pages
+      does not count._
+- [ ] `EVIDENCE.md` is updated or marked historical, `spike/` is gone, and this page says **done**. _Waits for the
+      whole-server table and the lines above._

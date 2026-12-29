@@ -4,7 +4,7 @@
 
 Use these accounts to explore and test the platform during development.
 
-All accounts are seeded in `prisma/seed.cjs` with bcrypt-hashed passwords. The seed **refreshes every password on each run**. It is a demo/test fixture: the deploy-time call is gated behind `RUN_SEED=true` and the seed itself refuses a production target (`NODE_ENV=production`, or a non-local `DATABASE_URL`) unless the operator sets `SEED_ALLOW_PRODUCTION=true` — see [DEPLOYMENT.md](../../DEPLOYMENT.md#run_seed-runbook-production). If login stops working, check the deploy logs for seed output.
+All accounts are in `seed/demo.json` and are seeded with bcrypt-hashed passwords. The seed **refreshes every password on each run**. It is a demo/test fixture: the deploy-time call is gated behind `RUN_SEED=true` and the seed itself refuses a production target (`NODE_ENV=production`, or a non-local `DATABASE_URL`) unless the operator sets `SEED_ALLOW_PRODUCTION=true` — see [DEPLOYMENT.md](../../DEPLOYMENT.md#fill-the-database). If login stops working, check the deploy logs for seed output.
 
 ## App URLs
 
@@ -50,7 +50,7 @@ Both are enrolled in the `STARS1` class (band `k2`) on every seed run, determini
 
 - All passwords above are the **plaintext values to type in the login form**. The seed stores bcrypt hashes.
 - The seed is idempotent: it uses find-or-create + always-refresh-password, so re-running the seed never duplicates accounts but always fixes drifted passwords.
-- If you need to add a new account for development, add it to `prisma/seed.cjs` **and** `backend/prisma/seed.cjs` (they must stay in sync — see CLAUDE.md "Schema Sync Warning").
+- If you need to add a new account for development, add it to `seed/demo.json` ([how](../../seed/README.md)).
 
 ## Accounts that came up in older docs but aren't seeded
 

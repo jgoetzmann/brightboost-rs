@@ -12,7 +12,7 @@ import {
 import * as sharedSetIds from "@shared/progression/stemSetIds";
 
 describe("STEM set canon and gating", () => {
-  // #855: the backend reads shared/progression/stemSetIds directly. If
+  // #855: the server's list is held equal to src/shared/progression. If
   // stemSets.ts ever re-declares its own arrays, the two sides can drift again
   // and the specialization gate silently stops matching the frontend meter.
   it("serves the shared canonical arrays rather than a second copy", () => {

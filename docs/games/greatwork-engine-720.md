@@ -7,9 +7,8 @@
 
 Read [the design](the-great-work-design.md), especially §§5–8.7 and 10, and
 [shared-code architecture](../architecture/shared-code.md) before changing this module.
-The S-2 import pattern stays: `@shared/greatwork-engine` in the frontend;
-`@brightboost/greatwork-engine` in the backend. No rendering, Node, database,
-clock, random generator or grade-band lookup enters `shared/greatwork-engine`.
+Import it as `@shared/greatwork-engine`; the server has its own in Rust, `crates/engine`. No rendering, Node, database,
+clock, random generator or grade-band lookup enters `src/shared/greatwork-engine`.
 
 ## Public execution
 
@@ -59,26 +58,12 @@ without making their later UI controls or any higher-band module available.
 ## Verification commands in an installed repository
 
 ```sh
-npm run build:shared
-npm run verify:shared
 npm run test:engine
+node crates/engine/oracle/run.mjs
 ```
 
-The last command includes a Node Vitest project and a mandatory Chromium project.
-Both compare source execution with results/traces computed through the backend's
-emitted package specifier. The browser project does not inherit Storybook's
-path-with-spaces skip. `npm test` also collects both projects.
-
-The freshness guard independently recompiles to an OS temporary directory and
-compares filenames and bytes, including declarations and progression exports.
-It never repairs before checking. `pretest`, root local-development hooks and
-backend development hooks fail on stale output; explicit `build:shared` repairs it.
-The canonical compiler is resolved from the root install first, backend second.
-Any installed backend package is byte-compared too, including a copied package
-rather than a symlink; backend launches require that package to be installed.
-Existing emit-resolution tests now verify without rewriting shared/dist from
-parallel workers. These are launch/test checks, not a live watcher: rebuild
-and restart both consumers after shared-source edits.
+The first runs the engine in Node and in Chromium, against the goldens of the Rust engine; `npm test` includes it. The
+second compares both engines on generated machines.
 
 See the review package's VALIDATION.md for checks actually executed. Registering
 these commands is not proof they ran. Full repository CI, real Chromium parity,

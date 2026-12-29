@@ -1,82 +1,54 @@
 # Contributing to Bright Boost
 
-> Canonical for: human contribution workflow · Last verified: 2026-08-10
+> Canonical for: human contribution workflow · Last verified: 2026-12-29
 
-## Agent-assisted work
+[SETUP.md](SETUP.md) gets the site running. [CLAUDE.md](CLAUDE.md) has the rules for the code, for people and for
+agents.
 
-Coding agents and the people driving them follow [CLAUDE.md](CLAUDE.md).
+## From an idea to `main`
 
-## Branch Workflow
+1. **Branch** from `main`, never push to it: `your-name/short-description`, for example `alice/fix-maze-maps-scoring`.
+2. **Write the test first**, see it fail, then change the code. [docs/TESTING.md](docs/TESTING.md) says where it goes.
+3. **Check** what you changed: `cargo bright check`.
+4. **Commit** in the conventional form, the subject in lower case: `fix: cap Maze Maps score at 100%`. The kinds are
+   `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf` and `ci`. A hook refuses files that Prettier
+   would change (`npx prettier --write <file>`), and before a push another one runs `npm run verify`.
+5. **Open a pull request** with one change. Say what changed, the commands you ran with their output, and what could
+   break. A change to what people see comes with a picture.
+6. **One review** from a pod lead or Nathaniel, and every check green. [What a red one means](docs/ops/runbook.md#checks-on-a-pull-request).
+7. **Merge** as a squash.
 
-1. **Never push directly to `main`.** All changes go through pull requests.
-2. Create a feature branch from `main`:
+## What a reviewer looks for
 
-   ```bash
-   git checkout main
-   git pull
-   git checkout -b your-name/short-description
-   ```
+- [ ] A test that fails without the change
+- [ ] No English in the code: text is a key in all four languages ([docs/i18n.md](docs/i18n.md))
+- [ ] It works on a phone and with the keyboard
+- [ ] It looks like the code around it
+- [ ] A new endpoint refuses a stranger ([crates/server](crates/server/README.md))
 
-   Example: `alice/fix-maze-maps-scoring` or `catarina/redesign-game-cards`
+## Where client code goes
 
-3. Make your changes, commit with clear messages:
+| Folder                    | What                                                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `src/pages`               | A screen with a route                                                                                |
+| `src/components`          | Everything smaller; `ui/` is shadcn, `games/` the games                                              |
+| `src/hooks`, `src/lib`    | Hooks; functions without React                                                                       |
+| `src/services`, `src/api` | Requests to the server                                                                               |
+| `src/shared`              | Rules the server has too, in Rust ([why, and how they stay equal](docs/architecture/shared-code.md)) |
+| `src/locales`             | All text                                                                                             |
 
-   ```bash
-   git add .
-   git commit -m "fix: cap Maze Maps score at 100%"
-   ```
+Components are functions, and their files are in `PascalCase`; everything else is in `camelCase`. `npm run storybook`
+shows components by themselves.
 
-4. Push your branch and open a PR:
+## People
 
-   ```bash
-   git push origin your-name/short-description
-   ```
+- **Build Pod:** Alice (@alitlin) reviews its pull requests.
+- **Experience Pod:** Catarina (@Cat-a-rina) reviews its pull requests.
+- **Both,** when a change concerns both.
 
-   Then open a Pull Request on GitHub.
+Labels, priorities and who works on what: [docs/team-workflow.md](docs/team-workflow.md).
 
-5. Your PR needs at least **1 review** from a pod lead or Nathaniel before merging.
+> The repository is for code. Schedules, travel, availability and contacts are in Slack, never in a page, an issue or a
+> pull request.
 
-6. After approval, merge via GitHub (squash merge preferred).
-
-## Commit Message Format
-
-Use conventional commits:
-
-- `feat:` — new feature
-- `fix:` — bug fix
-- `refactor:` — code restructuring (no behavior change)
-- `docs:` — documentation only
-- `style:` — formatting, no code change
-- `test:` — adding or fixing tests
-- `chore:` — maintenance, dependencies, config
-
-## Code Review Checklist
-
-Before approving a PR, reviewers check:
-
-- [ ] Does it build? (`npm run build`)
-- [ ] Does it pass lint? (`npm run lint`)
-- [ ] Does it pass tests? (`npm run test`)
-- [ ] Is there hardcoded English? (should use i18n keys)
-- [ ] Is it mobile responsive?
-- [ ] Does it match existing code patterns?
-
-## Pod Leads
-
-- **Build Pod Lead:** Alice (@alitlin) — reviews all Build Pod PRs
-- **Experience Pod Lead:** Catarina (@Cat-a-rina) — reviews all Experience Pod PRs
-- **Cross-pod PRs:** Both leads review
-
-> **Contribution note:** repo surfaces are for code — schedules, travel,
-> availability, and contact channels live in Slack, never in docs, issues,
-> or PRs.
-
-## Labels, Priority & Delegation
-
-How we label issues (Pod / Size / Audience / Topic / State + the `P0`/`P1`/`P2` priority axis),
-how leads hand out tickets, and how to team up on someone else's ticket are canonical in
-[`docs/team-workflow.md`](docs/team-workflow.md).
-
-## Getting Help
-
-Stuck? Post in `#help` on Slack before spinning your wheels for more than 30 minutes.
+Stuck for more than 30 minutes? Ask in `#help` on Slack.

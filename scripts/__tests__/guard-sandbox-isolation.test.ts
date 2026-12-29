@@ -251,13 +251,12 @@ function syntheticProbe(count: number) {
  * Sizes of the three escape-matrix groups, asserted exactly.
  *
  * Totals derive from these: 21 on a host with neither link type, 22 with hard
- * links, 25 with symlinks, 26 with both. docs/ops/guards.md quotes the same
- * four figures; a change here fails the suite until they agree.
+ * links, 25 with symlinks, 26 with both.
  */
 const ESCAPE_GROUP_SIZES = { base: 21, hardLink: 1, symLink: 4 } as const;
 
 const ESCAPE_COUNT_HINT =
-  "escape-refusal matrix changed size — update ESCAPE_GROUP_SIZES and the counts in docs/ops/guards.md";
+  "escape-refusal matrix changed size — update ESCAPE_GROUP_SIZES";
 
 /** Can this host create symlinks at all? Probed once, outside any test. */
 const SYMLINKS_AVAILABLE = ((): boolean => {
@@ -743,8 +742,7 @@ describe("#815 guard sandbox — targets resolve inside it or are refused", () =
 
       // The matrix must not silently shrink — per group, not just in total, so
       // the four symlink cases cannot vanish behind an unavailable hard link.
-      // These sizes are the figures quoted in docs/ops/guards.md; changing a
-      // group is meant to fail here until that table is updated too.
+      // Changing a group is meant to fail here.
       expect(baseInputs.length, ESCAPE_COUNT_HINT).toBe(
         ESCAPE_GROUP_SIZES.base,
       );
@@ -1680,11 +1678,11 @@ describe("#815 unmodified guard invocations", () => {
   // fails under a full `npm test`. That interference belongs to #817's residual
   // `node_modules/.vite` writes.
   //
-  // CI-27 already runs end to end twice per PR outside this suite — as its own
-  // `build-and-test` step and as parity CI-27 — so re-running it here buys no
-  // coverage and would make `npm test` flaky. The equivalent falsification is
-  // documented as a manual proof in docs/ops/guards.md; the repository-safety
-  // property itself is covered above by the mid-run barrier, SIGKILL, SIGTERM,
+  // CI already runs it end to end once per PR outside this suite, as a step of
+  // `web-browser`, so re-running it here buys no coverage and would make
+  // `npm test` flaky. To see it by hand, watch `git status --porcelain --
+  // .storybook/main.ts` while `npm run verify:storybook-empty-suite` runs: it
+  // prints nothing. The repository-safety property itself is covered above by the mid-run barrier, SIGKILL, SIGTERM,
   // toothless × cleanup-failure and static-wiring cases.
 });
 

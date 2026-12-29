@@ -7,9 +7,22 @@ use regex::Regex;
 const NAMES: &str = r#"(?i:prisma)|backend/|\bNODE_(?:UPSTREAM|ROUTES)\b|Dockerfile\.(?:backend|frontend)|docker-compose|\bExpress (?:app|backend|server)\b|["']express["']"#;
 
 /// Where the names stay, each with its reason. A path, or a folder with its `/`.
-const HISTORY: [(&str, &str); 12] = [
+const HISTORY: [(&str, &str); 16] = [
     ("port/", "the record of the port"),
-    ("docs/", "pages are trimmed in a change of their own"),
+    ("docs/port/", "the record of the port"),
+    (
+        "docs/games/",
+        "designs, dated: each says how its game was planned on Node",
+    ),
+    (
+        "docs/pilot/pilot-readiness.md",
+        "a dated audit of the Node server",
+    ),
+    (
+        "crates/server/README.md",
+        "says which behavior of Express and Prisma is kept, and why",
+    ),
+    ("crates/scans/README.md", "names this rule"),
     ("crates/parity/", "compares with the last Node server"),
     ("crates/tools/", "builds and starts the last Node server"),
     (".github/workflows/parity.yml", "runs that comparison"),
@@ -60,7 +73,7 @@ fn problems(sources: &[(String, String)], except: impl Fn(&str) -> bool) -> Vec<
 }
 
 fn is_history(file: &str) -> bool {
-    file.ends_with(".md") || HISTORY.iter().any(|(path, _)| is_under(file, path))
+    HISTORY.iter().any(|(path, _)| is_under(file, path))
 }
 
 /// The exceptions without which nothing would be reported.
@@ -115,6 +128,8 @@ fn a_planted_name_is_reported() {
         source("package.json", "docker-compose up; -f Dockerfile.backend"),
         source("crates/server/src/release.rs", "\"_prisma_migrations\""),
         source("docs/port/PLAN.md", "Prisma"),
+        source("SETUP.md", "Run\n`npx prisma db seed`"),
+        source("docs/ops/runbook.md", "in `backend/src/utils/staff.ts`"),
     ];
     assert_eq!(
         problems(&planted, is_history),
@@ -125,6 +140,8 @@ fn a_planted_name_is_reported() {
             "crates/server/src/d.rs:2: NODE_UPSTREAM",
             "crates/server/src/e.rs:1: NODE_ROUTES",
             "package.json:1: docker-compose",
+            "SETUP.md:2: prisma",
+            "docs/ops/runbook.md:1: backend/",
         ]
     );
 }
