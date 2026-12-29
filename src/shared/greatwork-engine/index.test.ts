@@ -4,7 +4,7 @@ import {
   describeGreatWorkEngine,
 } from "@shared/greatwork-engine";
 
-describe("shared/greatwork-engine contract", () => {
+describe("@shared/greatwork-engine contract", () => {
   it("exports the stub id constant", () => {
     expect(GREAT_WORK_ENGINE_STUB_ID).toBe("greatwork-engine-stub-730");
   });

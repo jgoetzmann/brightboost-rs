@@ -21,7 +21,6 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test": "vitest run --mode=ci",
-    "pretest:unit": "npm run verify:shared",
     "test:unit": "vitest run --project unit",
     "test:coverage:quiz": "vitest run --project unit --coverage",
     "test:coverage:ci-guard": "vitest run --project unit --coverage",
@@ -40,17 +39,12 @@
     "verify": "node scripts/verify-parity.mjs",
     "verify:parity-selfcheck": "node scripts/verify-parity-selfcheck.mjs",
     "verify:storybook-empty-suite": "node scripts/verify-storybook-empty-suite.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --project src/shared",
     "check-bundle-size": "npm run build && node scripts/check-bundle-size.js",
     "cy:open": "cypress open",
     "cy:run": "cypress run --browser chrome",
-    "prepare": "husky && npm run build:shared",
-    "build:shared": "node scripts/build-shared.mjs",
-    "verify:shared": "node scripts/verify-shared-freshness.mjs",
-    "pretest": "npm run verify:shared",
-    "predev": "npm run verify:shared",
-    "prelocal": "npm run verify:shared",
-    "test:engine": "npm run verify:shared && vitest run --project greatwork-engine --project greatwork-engine-browser"
+    "prepare": "husky",
+    "test:engine": "vitest run --project greatwork-engine --project greatwork-engine-browser"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

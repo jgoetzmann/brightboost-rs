@@ -1,5 +1,5 @@
 // Every small function: the engine's geometry and chemistry, molecules, JSON and numbers, and all of
-// shared/progression. `call` lines carry the function, its arguments as JSON, and the answer.
+// src/shared/progression. `call` lines carry the function, its arguments as JSON, and the answer.
 
 /** `-0` and `NaN` survive this. Everything else is `JSON.stringify`. */
 export function exact(value) {
@@ -389,7 +389,7 @@ export function small({ ts, random, machines, emit, count, first }) {
     count("numbers and JSON");
   });
 
-  // shared/progression on generated arguments.
+  // src/shared/progression on generated arguments.
   repeat(1500, () => {
     const event = random.pick(workshop.events);
     const value = finite();

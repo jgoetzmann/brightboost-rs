@@ -364,7 +364,6 @@ function makeLinkedWorktreeFixture(): WorktreeFixture {
   for (const rel of [
     "src/components",
     "src/test",
-    "shared",
     ".storybook",
     "public",
     "node_modules",
@@ -376,7 +375,6 @@ function makeLinkedWorktreeFixture(): WorktreeFixture {
     "export default {};\n",
   );
   writeFileSync(path.join(mainRepo, "src/guard-a.ts"), "export {};\n");
-  writeFileSync(path.join(mainRepo, "shared/kind.ts"), "export {};\n");
   writeFileSync(
     path.join(mainRepo, ".storybook/main.ts"),
     'const c = { stories: ["../src/**/*.stories.tsx"] };\nexport default c;\n',
@@ -387,7 +385,7 @@ function makeLinkedWorktreeFixture(): WorktreeFixture {
   );
   writeFileSync(
     path.join(mainRepo, "tsconfig.json"),
-    '{ "include": ["src", "shared"] }\n',
+    '{ "include": ["src"] }\n',
   );
   for (const name of sbRootFiles) {
     writeFileSync(path.join(mainRepo, name), "export default {};\n");
@@ -1016,7 +1014,7 @@ describe("#822 root-file allowlist — a sandbox never copies .git or secrets", 
         label: "CI-25",
         opts: {
           prefix: "bb822-type-",
-          copyDirs: ["src", "shared"],
+          copyDirs: ["src"],
           linkDirs: ["node_modules"],
           rootFiles: ["tsconfig.json"],
         },
@@ -1026,7 +1024,7 @@ describe("#822 root-file allowlist — a sandbox never copies .git or secrets", 
         opts: {
           prefix: ".bb-guard-sandbox-",
           location: "repo" as const,
-          copyDirs: ["src", "shared", ".storybook"],
+          copyDirs: ["src", ".storybook"],
           linkDirs: ["public"],
           rootFiles: sbRootFiles,
         },
@@ -1172,7 +1170,6 @@ describe("#822 final-component containment — a symlinked target is refused", (
     };
     mkdirSync(path.join(repo, "src/components"), { recursive: true });
     mkdirSync(path.join(repo, "src/test"), { recursive: true });
-    mkdirSync(path.join(repo, "shared"), { recursive: true });
     mkdirSync(path.join(repo, ".storybook"), { recursive: true });
     mkdirSync(path.join(repo, "node_modules"), { recursive: true });
     writeFileSync(
@@ -1180,15 +1177,11 @@ describe("#822 final-component containment — a symlinked target is refused", (
       "export default {};\n",
     );
     writeFileSync(path.join(repo, "src/guard-a.ts"), "export {};\n");
-    writeFileSync(path.join(repo, "shared/kind.ts"), "export {};\n");
     writeFileSync(
       path.join(repo, "package.json"),
       '{ "name": "fx", "private": true }\n',
     );
-    writeFileSync(
-      path.join(repo, "tsconfig.json"),
-      '{ "include": ["src", "shared"] }\n',
-    );
+    writeFileSync(path.join(repo, "tsconfig.json"), '{ "include": ["src"] }\n');
     for (const name of sbRootFiles) {
       writeFileSync(path.join(repo, name), "export default {};\n");
     }
@@ -1367,7 +1360,7 @@ describe("#815 CI-25 verify-type-program-membership", () => {
           createGuardSandbox({
             repoRoot: opts.repoRoot,
             prefix: "bb815-type-",
-            copyDirs: ["src", "shared"],
+            copyDirs: ["src"],
             linkDirs: ["node_modules"],
           }),
         ),
@@ -1387,7 +1380,7 @@ describe("#815 CI-25 verify-type-program-membership", () => {
           createGuardSandbox({
             repoRoot: opts.repoRoot,
             prefix: "bb815-type-",
-            copyDirs: ["src", "shared"],
+            copyDirs: ["src"],
             linkDirs: ["node_modules"],
           }),
         ),
@@ -1556,7 +1549,7 @@ describe("#815 CI-27 verify-storybook-empty-suite", () => {
               repoRoot: opts.repoRoot,
               prefix: ".bb-guard-sandbox-",
               location: "repo",
-              copyDirs: ["src", "shared", ".storybook"],
+              copyDirs: ["src", ".storybook"],
               linkDirs: ["public"],
               rootFiles: sbRootFiles,
             });

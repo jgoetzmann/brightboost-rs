@@ -289,7 +289,7 @@ export function resolveSandboxBase({
 export function createGuardSandbox({
   repoRoot,
   prefix = "bb-guard-",
-  copyDirs = ["src", "shared", ".storybook"],
+  copyDirs = ["src", ".storybook"],
   linkDirs = ["node_modules", "public"],
   rootFiles = [],
   matchPathSpace = false,

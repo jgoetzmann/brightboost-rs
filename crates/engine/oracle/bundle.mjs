@@ -1,4 +1,4 @@
-// Bundles the TypeScript once, as the server and the client compile it, for Node to run.
+// Bundles the TypeScript once, as the client compiles it, for Node to run.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -31,7 +31,7 @@ export async function bundle() {
       // The name the Node server had for it.
       "@brightboost/greatwork-engine": path.join(
         root,
-        "shared/greatwork-engine/index.ts",
+        "src/shared/greatwork-engine/index.ts",
       ),
     },
   });

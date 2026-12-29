@@ -23,13 +23,12 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@shared/*": ["./shared/*"]
+      "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": ["src", "shared"],
+  "include": ["src"],
   "exclude": [
     "node_modules",
-    "shared/dist",
     "src/components/ui/**",
     "src/stories/**",
     "**/__tests__/**",

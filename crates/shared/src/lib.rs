@@ -1,4 +1,4 @@
-//! Progression rules and the JavaScript semantics they rest on, ported from `shared/progression`.
+//! Progression rules and the JavaScript semantics they rest on, ported from `src/shared/progression`.
 //!
 //! See README.md for this crate's contract. Everything here is pure.
 #![no_std]

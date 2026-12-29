@@ -1,4 +1,4 @@
-//! The Great Work engine, ported from `shared/greatwork-engine`. See README.md for this crate's contract.
+//! The Great Work engine, ported from `src/shared/greatwork-engine`. See README.md for this crate's contract.
 //!
 //! ```
 //! use brightboost_engine::{js::Value, studio::StudioDraft};

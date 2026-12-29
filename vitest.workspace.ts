@@ -72,28 +72,27 @@ if (pathHasSpace) {
 // #720 inline projects keep the Storybook sandbox's three-file config contract.
 // The browser suite is mandatory even when a spaced path skips Storybook.
 const engineProject = {
-  resolve: { alias: { "@shared": path.resolve(dirname, "shared") } },
+  resolve: { alias: { "@shared": path.resolve(dirname, "src/shared") } },
   test: {
     name: "greatwork-engine",
     ...serialSchedule(1),
     environment: "node",
     include: [
-      "shared/greatwork-engine/index.test.ts",
-      "shared/greatwork-engine/__tests__/engine.test.ts",
-      "shared/greatwork-engine/__tests__/studio.test.ts",
-      "scripts/__tests__/shared-freshness.test.ts",
+      "src/shared/greatwork-engine/index.test.ts",
+      "src/shared/greatwork-engine/__tests__/engine.test.ts",
+      "src/shared/greatwork-engine/__tests__/studio.test.ts",
     ],
-    globalSetup: ["scripts/greatwork/parity-setup.ts"],
+    globalSetup: ["src/shared/greatwork-engine/__tests__/rustGoldens.ts"],
     passWithNoTests: false,
   },
 };
 const engineBrowserProject = {
-  resolve: { alias: { "@shared": path.resolve(dirname, "shared") } },
+  resolve: { alias: { "@shared": path.resolve(dirname, "src/shared") } },
   test: {
     name: "greatwork-engine-browser",
     ...serialSchedule(2),
-    include: ["shared/greatwork-engine/__tests__/engine.browser.test.ts"],
-    globalSetup: ["scripts/greatwork/parity-setup.ts"],
+    include: ["src/shared/greatwork-engine/__tests__/engine.browser.test.ts"],
+    globalSetup: ["src/shared/greatwork-engine/__tests__/rustGoldens.ts"],
     passWithNoTests: false,
     browser: {
       enabled: true,
