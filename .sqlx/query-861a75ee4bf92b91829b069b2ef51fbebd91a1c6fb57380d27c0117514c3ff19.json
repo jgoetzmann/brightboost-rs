@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH mine AS MATERIALIZED (\n             SELECT c.id FROM \"PathwayCohort\" c JOIN \"User\" me ON me.id = c.\"facilitatorId\"\n             WHERE me.id = $1 AND ($4 OR (me.role = $2 AND me.\"sessionVersion\" = $3)) AND c.id = $5\n           ), invited AS (\n             INSERT INTO \"PathwayInvite\" AS i\n               (id, \"cohortId\", email, \"invitedById\", status, \"expiresAt\", \"createdAt\")\n             SELECT $6, mine.id, $7, $1, 'pending', $8, $9 FROM mine\n             ON CONFLICT (\"cohortId\", email) DO UPDATE\n             SET \"invitedById\" = EXCLUDED.\"invitedById\", \"expiresAt\" = EXCLUDED.\"expiresAt\",\n                 status = 'pending', \"declinedAt\" = NULL, \"revokedAt\" = NULL\n             WHERE i.status <> 'accepted' OR NOT EXISTS (\n               SELECT 1 FROM \"PathwayEnrollment\" e\n               WHERE e.\"userId\" = i.\"acceptedById\" AND e.\"cohortId\" = i.\"cohortId\"\n                 AND e.status IN ('active', 'completed') AND e.\"acceptedAt\" IS NOT NULL)\n           )\n           SELECT 1 AS \"mine!\" FROM mine",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mine!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "861a75ee4bf92b91829b069b2ef51fbebd91a1c6fb57380d27c0117514c3ff19"
+}

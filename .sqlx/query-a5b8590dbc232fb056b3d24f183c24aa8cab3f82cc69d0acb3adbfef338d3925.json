@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT chosen.id AS \"template?\", t.title AS \"title?\",\n                  e.\"studentId\" AS \"student?\", s.name AS \"name?\"\n           FROM \"Course\" c\n           CROSS JOIN LATERAL (\n             SELECT COALESCE($3::text, (SELECT \"templateId\" FROM \"BenchmarkAssignment\"\n                                        WHERE \"courseId\" = c.id\n                                        ORDER BY \"createdAt\" DESC LIMIT 1)) AS id) chosen\n           LEFT JOIN \"BenchmarkTemplate\" t ON t.id = chosen.id\n           LEFT JOIN \"Enrollment\" e ON e.\"courseId\" = c.id\n           LEFT JOIN LATERAL (\n             SELECT name FROM \"User\" WHERE id = e.\"studentId\" OFFSET 0) s ON true\n           WHERE c.id = $1 AND c.\"teacherId\" = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "template?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "title?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "student?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Enrollment\"",
+            "name": "studentId"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "a5b8590dbc232fb056b3d24f183c24aa8cab3f82cc69d0acb3adbfef338d3925"
+}

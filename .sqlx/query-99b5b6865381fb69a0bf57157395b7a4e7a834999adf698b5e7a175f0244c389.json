@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT slug, \"earnedAt\" AS \"earnedAt: Date\" FROM \"PathwayBadge\" WHERE \"userId\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayBadge\"",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "earnedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayBadge\"",
+            "name": "earnedAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "99b5b6865381fb69a0bf57157395b7a4e7a834999adf698b5e7a175f0244c389"
+}

@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH receipt AS (\n             INSERT INTO \"ActivityFinishReceipt\" (\"progressId\", \"attemptId\", \"isReplay\")\n             SELECT $1, $2::text::uuid, false WHERE $2::text IS NOT NULL)\n           UPDATE \"Avatar\" a\n           SET xp = a.xp + $4 + CASE WHEN done.level > a.level THEN $5 ELSE 0 END,\n               level = GREATEST(a.level, done.level),\n               hp = $6, energy = $7, speed = $8, control = $9, focus = $10\n           FROM (SELECT 1 + count(*)::int / 2 AS level FROM \"Progress\"\n                 WHERE \"studentId\" = $11 AND status = 'COMPLETED'\n                   AND \"activityId\" <> 'great-work') done\n           WHERE a.id = $3\n           RETURNING a.level, a.xp",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "level",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "xp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "xp"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "9f2f28df010deabf2deb651ae1f6af55e6eccc7a8f03a19d926b0221f89954ef"
+}

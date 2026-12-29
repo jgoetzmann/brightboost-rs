@@ -1,0 +1,150 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.name, u.\"ageBand\", u.\"userType\", c.id AS \"cohort?\", c.name AS \"cohortName?\",\n                  c.band AS \"band?\", c.\"sitePartner\" AS \"sitePartner?\",\n                  COALESCE(c.\"trackIds\", '{}') AS \"trackIds!\", e.status AS \"status?\",\n                  e.source AS \"source?\", e.\"acceptedAt\" AS \"acceptedAt?: Date\",\n                  e.\"trackBoundaries\"::text AS \"snapshot?: Json\"\n           FROM \"User\" u\n           LEFT JOIN LATERAL (\n             SELECT * FROM \"PathwayEnrollment\"\n             WHERE \"userId\" = $1 AND status = 'active' OFFSET 0) e ON true\n           LEFT JOIN LATERAL (\n             SELECT * FROM \"PathwayCohort\" WHERE id = e.\"cohortId\" OFFSET 0) c ON true\n           WHERE u.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "ageBand",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "ageBand"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "userType",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "userType"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "cohort?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "cohortName?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "band?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "band"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "sitePartner?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "sitePartner"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "trackIds!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "source?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "acceptedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "acceptedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "snapshot?: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      null,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "6690e58877d92d8b93803feb462ec42975af147e89055dcd9f52b686cafc30ac"
+}

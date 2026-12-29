@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH standing AS (\n                 INSERT INTO \"PathwayGamification\" AS g\n                   (\"userId\", \"totalXp\", \"currentLevel\", \"currentStreak\", \"longestStreak\",\n                    \"lastActiveDate\", \"streakFreezesAvailable\", \"streakFreezesUsedThisWeek\",\n                    \"lastFreezeRefresh\", \"updatedAt\")\n                 SELECT $1, $3, $4, $5, $6, $7, $8, $9, $10, $2 WHERE $11\n                 ON CONFLICT (\"userId\") DO UPDATE\n                 SET \"totalXp\" = $3, \"currentLevel\" = $4, \"currentStreak\" = $5, \"longestStreak\" = $6,\n                     \"lastActiveDate\" = $7, \"streakFreezesAvailable\" = $8,\n                     \"streakFreezesUsedThisWeek\" = $9, \"lastFreezeRefresh\" = $10, \"updatedAt\" = $2\n                 WHERE $12 AND g.\"totalXp\" = $13 AND g.\"currentStreak\" = $14\n                   AND g.\"lastActiveDate\" IS NOT DISTINCT FROM $15\n                   AND g.\"streakFreezesAvailable\" = $16\n                   AND g.\"lastFreezeRefresh\" IS NOT DISTINCT FROM $17\n                 RETURNING 1\n               ), goals AS (\n                 INSERT INTO \"PathwayDailyGoal\" AS d\n                   (id, \"userId\", date, goals, \"allComplete\", \"bonusAwarded\", \"createdAt\", \"updatedAt\")\n                 SELECT $18, $1, $19, $20::text::jsonb, $21, $22, $2, $2 WHERE $20::text IS NOT NULL\n                 ON CONFLICT (\"userId\", date) DO UPDATE\n                 SET goals = $20::text::jsonb, \"allComplete\" = $21, \"bonusAwarded\" = $22,\n                     \"updatedAt\" = $2\n                 WHERE d.goals = $23::text::jsonb AND d.\"bonusAwarded\" = $24\n                 RETURNING 1\n               ), paid AS (\n                 INSERT INTO \"PathwayXpEvent\"\n                   (id, \"userId\", amount, source, \"sourceRefId\", metadata, \"createdAt\")\n                 SELECT id, $1, amount, source, about, metadata::jsonb, $2\n                 FROM unnest($25::text[], $26::int[], $27::text[], $28::text[], $29::text[])\n                   WITH ORDINALITY AS e (id, amount, source, about, metadata, n)\n                 ORDER BY n\n               ), earned AS (\n                 INSERT INTO \"PathwayBadge\" (id, \"userId\", slug, metadata, \"earnedAt\")\n                 SELECT id, $1, slug, metadata::jsonb, $2\n                 FROM unnest($30::text[], $31::text[], $32::text[])\n                   WITH ORDINALITY AS b (id, slug, metadata, n)\n                 ORDER BY n\n               ), completed AS (\n                 UPDATE \"PathwayMilestone\"\n                 SET status = 'completed', \"completedAt\" = $2, \"updatedAt\" = $2 WHERE id = $33\n               )\n               SELECT 1 / CASE WHEN (SELECT count(*) FROM standing) = $11::bool::int\n                                AND (SELECT count(*) FROM goals) = ($20::text IS NOT NULL)::int\n                                AND ($34::bigint IS NULL OR $34 = (\n                                  SELECT count(*) FROM \"PathwayCtfSolve\" WHERE \"userId\" = $1))\n                               THEN 1 ELSE 0 END AS \"saved!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "saved!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamp",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Timestamp",
+        "Int4",
+        "Int4",
+        "Timestamp",
+        "Bool",
+        "Bool",
+        "Int4",
+        "Int4",
+        "Timestamp",
+        "Int4",
+        "Timestamp",
+        "Text",
+        "Date",
+        "Text",
+        "Bool",
+        "Bool",
+        "Text",
+        "Bool",
+        "TextArray",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "372003ff6af40ccf052f91873f94d99f07f4621d61ffcae99e61ed11e69e93da"
+}

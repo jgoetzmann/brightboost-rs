@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) FILTER (WHERE role = 'student') AS \"students!\",\n                  count(*) FILTER (WHERE role = 'student' AND started) AS \"active_students!\",\n                  count(*) FILTER (WHERE role = 'teacher') AS \"teachers!\",\n                  count(*) FILTER (WHERE role = 'teacher' AND teaches) AS \"active_teachers!\",\n                  count(*) FILTER (WHERE started) AS \"started!\",\n                  count(*) FILTER (WHERE finished) AS \"finished!\"\n           FROM (SELECT role,\n                        EXISTS(SELECT 1 FROM \"Progress\" p WHERE p.\"studentId\" = u.id) AS started,\n                        EXISTS(SELECT 1 FROM \"Progress\" p\n                               WHERE p.\"studentId\" = u.id AND p.status = 'COMPLETED') AS finished,\n                        role = 'teacher' AND EXISTS(\n                          SELECT 1 FROM \"Course\" c WHERE c.\"teacherId\" = u.id) AS teaches\n                 FROM \"User\" u) users",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "students!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "active_students!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "teachers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "active_teachers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "started!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "finished!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ffd6b35a39261605e45dfecc5e11e069ff05c4f515ed79e95aaaa3dfbad31d15"
+}

@@ -1,0 +1,231 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH mine AS MATERIALIZED (\n                 SELECT *, row_number() OVER () AS n FROM \"PathwayCohort\"\n                 WHERE \"facilitatorId\" = $1 AND ($2::text[] IS NULL OR id = ANY($2))),\n               trusted AS MATERIALIZED (\n                 SELECT *, row_number() OVER () AS n FROM \"PathwayEnrollment\"\n                 WHERE status IN ('active', 'completed') AND \"acceptedAt\" IS NOT NULL\n                   AND \"cohortId\" = ANY(COALESCE($2, ARRAY(SELECT id FROM mine))))\n               SELECT c.id, c.name, c.band, c.\"sitePartner\", c.\"startDate\" AS \"startDate: Date\",\n                      c.\"endDate\" AS \"endDate: Date\", c.status,\n                      COALESCE(c.\"trackIds\", '{}') AS \"trackIds!\",\n                      e.id AS \"enrollment?\", e.\"userId\" AS \"userId?\", e.status AS \"enrolled?\",\n                      e.\"enrolledAt\" AS \"enrolledAt?: Date\", e.\"acceptedAt\" AS \"acceptedAt?: Date\",\n                      e.source AS \"source?\", e.\"trackBoundaries\"::text AS \"snapshot?: Json\",\n                      u.name AS \"learner?\", u.email AS \"email?\", u.\"ageBand\" AS \"ageBand?\",\n                      CASE WHEN o.\"completedAt\" IS NOT NULL THEN 'completed'\n                           WHEN o.\"avatarChosen\" OR o.\"skillsTourViewed\" THEN 'in_progress'\n                      END AS \"onboarding?\"\n               FROM mine c\n               LEFT JOIN trusted e ON e.\"cohortId\" = c.id\n               LEFT JOIN \"User\" u ON u.id = e.\"userId\"\n               LEFT JOIN \"PathwayOnboarding\" o ON $3 AND o.\"userId\" = e.\"userId\"\n               ORDER BY c.n, e.n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "band",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "band"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sitePartner",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "sitePartner"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "startDate: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "startDate"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "endDate: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "endDate"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "trackIds!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "enrollment?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "userId?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "userId"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "enrolled?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "enrolledAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "enrolledAt"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "acceptedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "acceptedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "source?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "snapshot?: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "learner?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "email?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "ageBand?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "ageBand"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "onboarding?",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "2843ab1fb8a1901cdbb069b02b28d6c055b24a9d8877fd57db0f06c3d15fa68b"
+}

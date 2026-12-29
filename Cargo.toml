@@ -10,18 +10,37 @@ publish = false
 
 [workspace.dependencies]
 aws-lc-rs = "1"
+axum = { version = "0.8.9", features = ["macros"] }
 base64 = "0.23.1"
+bcrypt = "0.17"
+brotli = "8"
+bytes = "1"
 brotli-decompressor = "5"
 flate2 = "1"
+getrandom = "0.3"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-rustls = { version = "0.27.11", default-features = false, features = ["aws-lc-rs", "http1", "webpki-roots"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "server", "server-graceful", "tokio"] }
+icu_collator = "2.4.1"
+icu_locale_core = "2.4.0"
+indexmap = "2"
+lettre = { version = "0.11.27", default-features = false, features = ["aws-lc-rs", "builder", "smtp-transport", "tokio1-rustls", "webpki-roots"] }
+memchr = "2"
+mimalloc = "3.7.3"
+rustls = { version = "0.23.49", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+ryu-js = "1"
 regex = "1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.151", features = ["raw_value"] }
-sqlx = { version = "0.9.0", features = ["runtime-tokio", "tls-rustls", "postgres", "json", "time"] }
+sqlx = { version = "0.9.0", features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "json", "time"] }
 time = { version = "0.3.55", features = ["formatting", "macros", "parsing"] }
 tokio = { version = "1.53.2", features = ["full"] }
+url = "2.5.9"
 toml = { version = "1", features = ["preserve_order"] }
 
 brightboost-parity = { path = "crates/parity" }
+brightboost-engine = { path = "crates/engine" }
 brightboost-shared = { path = "crates/shared" }
 
 [workspace.lints.rust]

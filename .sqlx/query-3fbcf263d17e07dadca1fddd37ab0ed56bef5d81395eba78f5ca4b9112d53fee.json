@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"PulseResponse\" WHERE \"courseId\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3fbcf263d17e07dadca1fddd37ab0ed56bef5d81395eba78f5ca4b9112d53fee"
+}

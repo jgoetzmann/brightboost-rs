@@ -1,0 +1,162 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"PDSession\"\n           SET date = COALESCE($6, date), \"durationMinutes\" = COALESCE($7, \"durationMinutes\"),\n               topic = COALESCE($8, topic), facilitator = COALESCE($9, facilitator),\n               notes = COALESCE($10, notes),\n               \"actionItems\" = COALESCE($11::text::jsonb, \"actionItems\"),\n               \"relatedModuleSlugs\" = COALESCE($12::text::jsonb, \"relatedModuleSlugs\"),\n               \"updatedAt\" = $13\n           WHERE id = $5 AND \"teacherId\" = $1 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           RETURNING id, \"teacherId\", date AS \"date: Date\", \"durationMinutes\", topic, facilitator,\n                     notes, \"actionItems\"::text AS \"actionItems: Json\",\n                     \"relatedModuleSlugs\"::text AS \"relatedModuleSlugs: Json\", \"isTemplate\",\n                     \"createdAt\" AS \"createdAt: Date\", \"updatedAt\" AS \"updatedAt: Date\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "teacherId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "teacherId"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "date: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "date"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "durationMinutes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "durationMinutes"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "topic",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "topic"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "facilitator",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "facilitator"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "actionItems: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "relatedModuleSlugs: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "isTemplate",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "isTemplate"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "updatedAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Timestamp",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "52efe1dfbf6880c83d678541f4e38af788718fc070bb1b773c42edf4f02833b1"
+}

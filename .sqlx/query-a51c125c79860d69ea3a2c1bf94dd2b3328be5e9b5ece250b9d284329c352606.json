@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) FILTER (WHERE r.kind = 'PRE') AS \"pres!\",\n                  count(*) FILTER (WHERE r.kind = 'POST') AS \"posts!\",\n                  COALESCE(sum(r.score) FILTER (WHERE r.kind = 'PRE'), 0) AS \"pre!\",\n                  COALESCE(sum(r.score) FILTER (WHERE r.kind = 'POST'), 0) AS \"post!\"\n           FROM \"Course\" c LEFT JOIN \"PulseResponse\" r ON r.\"courseId\" = c.id\n           WHERE c.id = $1 AND c.\"teacherId\" = $2 GROUP BY c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pres!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "posts!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "pre!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "post!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a51c125c79860d69ea3a2c1bf94dd2b3328be5e9b5ece250b9d284329c352606"
+}

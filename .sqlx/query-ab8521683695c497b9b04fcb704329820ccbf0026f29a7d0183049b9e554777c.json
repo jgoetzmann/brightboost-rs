@@ -1,0 +1,109 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH receipt AS (\n             INSERT INTO \"ActivityFinishReceipt\" (\"progressId\", \"attemptId\", \"isReplay\")\n             SELECT id, $3::text::uuid, true FROM \"Progress\"\n             WHERE \"studentId\" = $1 AND \"activityId\" = $2 AND $3::text IS NOT NULL\n             ON CONFLICT DO NOTHING)\n           SELECT id, \"studentId\", \"moduleSlug\", \"lessonId\", \"activityId\",\n                  status::text AS \"status!\", \"timeSpentS\", \"updatedAt\" AS \"updatedAt: Date\"\n           FROM \"Progress\" WHERE \"studentId\" = $1 AND \"activityId\" = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "studentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "studentId"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "moduleSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "lessonId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "lessonId"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "activityId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "activityId"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "status!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "timeSpentS",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "timeSpentS"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "updatedAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "ab8521683695c497b9b04fcb704329820ccbf0026f29a7d0183049b9e554777c"
+}

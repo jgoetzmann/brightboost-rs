@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH solved AS (\n             SELECT \"challengeSlug\" AS slug, \"solvedAt\", \"hintsUsed\", row_number() OVER () AS n\n             FROM \"PathwayCtfSolve\" WHERE \"userId\" = $1),\n           tried AS (\n             SELECT slug, count(*) AS attempts, max(hints) AS hints,\n                    min(n) FILTER (WHERE hints > 0) AS first\n             FROM (SELECT \"challengeSlug\" AS slug, \"hintsUsed\" AS hints, row_number() OVER () AS n\n                   FROM \"PathwayCtfAttempt\" WHERE \"userId\" = $1) a\n             GROUP BY slug)\n           SELECT COALESCE(s.slug, t.slug) AS \"slug!\", s.\"solvedAt\" AS \"solvedAt?: Date\",\n                  s.\"hintsUsed\" AS \"hintsUsed?\", COALESCE(t.attempts, 0) AS \"attempts!\",\n                  t.hints AS \"hints?\", t.first AS \"first?\"\n           FROM solved s FULL JOIN tried t ON t.slug = s.slug\n           ORDER BY s.n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "solvedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCtfSolve\"",
+            "name": "solvedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "hintsUsed?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCtfSolve\"",
+            "name": "hintsUsed"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "attempts!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "hints?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "first?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "7409809045663024759b99a93d4e2ba422ba07cb3ccfcfeec214cd183ef72983"
+}

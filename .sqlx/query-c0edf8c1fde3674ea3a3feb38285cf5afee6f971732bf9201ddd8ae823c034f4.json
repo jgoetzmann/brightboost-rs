@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"ReedlightFinding\" (\"progressId\", \"gradeBand\", \"conditionId\", report)\n           VALUES ($1, $2, $3, $4::text::jsonb) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c0edf8c1fde3674ea3a3feb38285cf5afee6f971732bf9201ddd8ae823c034f4"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"Assignment\" WHERE \"courseId\" = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "07fe17821cdbdc4e497739a308200e3f5c9fddfd77d3462224b269a2ec595b19"
+}

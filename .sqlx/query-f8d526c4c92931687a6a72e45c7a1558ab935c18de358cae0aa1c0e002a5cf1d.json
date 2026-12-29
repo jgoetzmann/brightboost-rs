@@ -1,0 +1,211 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH variant AS (\n                 SELECT v.*, f.key, f.title AS family,\n                        v.status = 'active' AND EXISTS (\n                          SELECT 1 FROM \"Module\" m WHERE m.slug = v.\"moduleSlug\" AND m.slug <> ''\n                            AND m.published) AS playable\n                 FROM \"ModuleVariant\" v JOIN \"ModuleFamily\" f ON f.id = v.\"familyId\"\n                 WHERE v.id = $2\n               ), made AS (\n                 INSERT INTO \"ClassModuleAssignment\" AS a\n                   (id, \"courseId\", \"moduleVariantId\", \"orderIndex\", \"isLocked\", \"dueAt\",\n                    \"assignedAt\")\n                 SELECT $4, $1, v.id,\n                        COALESCE($5, (SELECT max(\"orderIndex\") + 1 FROM \"ClassModuleAssignment\"\n                                      WHERE \"courseId\" = $1), 0),\n                        COALESCE($6, false), $7, $9\n                 FROM variant v WHERE v.band = $3 AND v.playable\n                 ON CONFLICT (\"courseId\", \"moduleVariantId\") DO UPDATE\n                   SET \"orderIndex\" = COALESCE($5, a.\"orderIndex\"),\n                       \"isLocked\" = COALESCE($6, a.\"isLocked\"),\n                       \"dueAt\" = CASE WHEN $8 THEN $7 ELSE a.\"dueAt\" END\n                 RETURNING *)\n               SELECT v.id, v.\"familyId\", v.band, v.version, v.title, v.subtitle, v.status,\n                      v.\"moduleSlug\", v.\"contentConfig\"::text AS \"contentConfig: Json\", v.key,\n                      v.family, made.id AS \"made?\", made.\"orderIndex\" AS \"orderIndex?\",\n                      made.\"isLocked\" AS \"isLocked?\", made.\"dueAt\" AS \"dueAt?: Date\",\n                      made.\"assignedAt\" AS \"assignedAt?: Date\"\n               FROM variant v LEFT JOIN made ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "familyId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "familyId"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "band",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "band"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "subtitle",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "subtitle"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "moduleSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "contentConfig: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleFamily\"",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "family",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleFamily\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "made?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ClassModuleAssignment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "orderIndex?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"ClassModuleAssignment\"",
+            "name": "orderIndex"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "isLocked?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"ClassModuleAssignment\"",
+            "name": "isLocked"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "dueAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"ClassModuleAssignment\"",
+            "name": "dueAt"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "assignedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"ClassModuleAssignment\"",
+            "name": "assignedAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Timestamp",
+        "Bool",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      null,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "f8d526c4c92931687a6a72e45c7a1558ab935c18de358cae0aa1c0e002a5cf1d"
+}

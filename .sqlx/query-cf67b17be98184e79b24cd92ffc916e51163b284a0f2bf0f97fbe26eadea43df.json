@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH mine AS MATERIALIZED (\n             SELECT c.id, pg_advisory_xact_lock(hashtext($6), hashtext(c.id)) AS held\n             FROM \"PathwayCohort\" c JOIN \"User\" me ON me.id = c.\"facilitatorId\"\n             WHERE me.id = $1 AND ($4 OR (me.role = $2 AND me.\"sessionVersion\" = $3)) AND c.id = $5\n           ), removed AS (\n             UPDATE \"PathwayEnrollment\" e SET status = 'revoked', \"revokedAt\" = $7 FROM mine\n             WHERE e.\"cohortId\" = mine.id AND e.\"userId\" = $6 AND e.status <> 'revoked'\n           ), closed AS (\n             UPDATE \"PathwayInvite\" i SET status = 'revoked', \"revokedAt\" = $7\n             FROM mine, \"User\" u\n             WHERE u.id = $6 AND i.\"cohortId\" = mine.id AND i.email = lower(u.email)\n               AND i.status IN ('pending', 'declined', 'accepted')\n           )\n           SELECT 1 AS \"mine!\" FROM mine",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mine!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "cf67b17be98184e79b24cd92ffc916e51163b284a0f2bf0f97fbe26eadea43df"
+}

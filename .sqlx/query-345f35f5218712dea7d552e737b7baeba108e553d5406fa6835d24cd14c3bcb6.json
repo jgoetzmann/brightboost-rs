@@ -1,0 +1,51 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH author AS (\n             SELECT u.id, u.name FROM \"User\" u JOIN \"Enrollment\" e ON e.\"studentId\" = u.id\n             WHERE u.id = $1 AND e.\"courseId\" = $5\n               AND ($4 OR (u.role = $2 AND u.\"sessionVersion\" = $3)))\n           INSERT INTO \"Creation\" (id, \"authorId\", \"courseId\", type, title, content, \"createdAt\",\n                                   \"updatedAt\")\n           SELECT $6, id, $5, $7, $8, $9::text::jsonb, $10, $10 FROM author\n           RETURNING status::text AS \"status!\", encouragements,\n                     (SELECT name FROM author) AS \"author!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "encouragements",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "encouragements"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "author!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "345f35f5218712dea7d552e737b7baeba108e553d5406fa6835d24cd14c3bcb6"
+}

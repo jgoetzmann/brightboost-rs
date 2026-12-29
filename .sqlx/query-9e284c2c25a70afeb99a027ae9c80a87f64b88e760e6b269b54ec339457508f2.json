@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT role, password, \"homeAccessEnabled\" FROM \"User\" WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "password",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "password"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "homeAccessEnabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "homeAccessEnabled"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "9e284c2c25a70afeb99a027ae9c80a87f64b88e760e6b269b54ec339457508f2"
+}

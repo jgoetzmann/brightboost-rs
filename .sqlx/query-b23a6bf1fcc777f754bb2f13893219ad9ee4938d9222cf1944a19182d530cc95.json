@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"PathwayCtfAttempt\"\n                 (id, \"userId\", \"challengeSlug\", \"submittedFlag\", \"teamId\", \"submittedAt\")\n               SELECT $5, id, $6, $7, $8, $9 FROM \"User\"\n               WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3))\n               RETURNING 1 AS \"one!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "one!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b23a6bf1fcc777f754bb2f13893219ad9ee4938d9222cf1944a19182d530cc95"
+}

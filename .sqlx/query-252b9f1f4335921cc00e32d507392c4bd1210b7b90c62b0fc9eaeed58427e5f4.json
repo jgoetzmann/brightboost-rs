@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"User\"\n                 (id, name, role, \"loginIcon\", \"loginPin\", \"preferredLanguage\", \"accountMode\",\n                  \"homeAccessEnabled\", \"createdAt\", \"updatedAt\")\n               VALUES ($1, $2, 'student', $3, $4, $5, 'CLASS_CODE_ONLY', false, $6, $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "252b9f1f4335921cc00e32d507392c4bd1210b7b90c62b0fc9eaeed58427e5f4"
+}

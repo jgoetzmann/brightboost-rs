@@ -1,0 +1,99 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"Creation\" c\n           SET title = $2, content = COALESCE($3::text::jsonb, c.content),\n               status = COALESCE($4::text::\"CreationStatus\", c.status), \"updatedAt\" = $5\n           FROM \"User\" a WHERE c.id = $1 AND a.id = c.\"authorId\"\n           RETURNING c.\"courseId\", c.title, c.status::text AS \"status!\", c.encouragements,\n                     c.\"createdAt\" AS \"createdAt: Date\", c.\"updatedAt\" AS \"updatedAt: Date\",\n                     a.name AS author",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "courseId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "courseId"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "status!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "encouragements",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "encouragements"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "author",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d890dea7eca3bf0733cc22129a69d407573e35a817c8e49db68a585c4bd05241"
+}

@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"User\" SET email = $2, password = $3, \"homeAccessEnabled\" = true,\n                      \"managedByParent\" = true, \"parentEmail\" = $4,\n                      \"accountMode\" = $5::text::\"AccountMode\", \"updatedAt\" = $6\n               WHERE id = $1 AND role = 'student' AND email IS NULL AND password IS NULL\n                 AND NOT \"homeAccessEnabled\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2c0c038f7ec38d11f212b4ebb54e3db7c362d1de295b4dbb1efdc8f8ab75f086"
+}

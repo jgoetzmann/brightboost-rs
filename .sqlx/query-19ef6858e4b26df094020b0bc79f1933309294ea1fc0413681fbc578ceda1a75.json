@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                     SELECT 1 FROM \"Course\" c WHERE c.id = $1 AND c.\"teacherId\" = $2 AND (\n                       EXISTS (SELECT 1 FROM \"Creation\" m WHERE m.\"courseId\" = c.id)\n                       OR EXISTS (\n                         SELECT 1 FROM \"BenchmarkAssignment\" b\n                         JOIN \"BenchmarkAttempt\" a ON a.\"assignmentId\" = b.id\n                         WHERE b.\"courseId\" = c.id))) AS \"work!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "work!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "19ef6858e4b26df094020b0bc79f1933309294ea1fc0413681fbc578ceda1a75"
+}

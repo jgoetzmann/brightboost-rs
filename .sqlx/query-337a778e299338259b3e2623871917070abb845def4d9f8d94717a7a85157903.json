@@ -1,0 +1,219 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH me AS MATERIALIZED (\n                 SELECT id FROM \"User\"\n                 WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3))), attempt AS (\n             INSERT INTO \"PathwayCtfAttempt\"\n               (id, \"userId\", \"challengeSlug\", \"submittedFlag\", \"isCorrect\", \"teamId\", \"submittedAt\")\n             SELECT $8, id, $7, $9, true, $10, $11 FROM me\n           ), before AS MATERIALIZED (\n             SELECT count(*)::int + 1 AS attempts, GREATEST(max(\"hintsUsed\"), 0) AS hints,\n                    EXISTS (SELECT 1 FROM \"PathwayCtfSolve\"\n                            WHERE \"userId\" = $1 AND \"challengeSlug\" = $7) AS solved\n             FROM \"PathwayCtfAttempt\" WHERE \"userId\" = $1 AND \"challengeSlug\" = $7\n           ), solve AS (\n             INSERT INTO \"PathwayCtfSolve\"\n               (id, \"userId\", \"challengeSlug\", category, difficulty, \"solvedAt\", \"hintsUsed\",\n                \"totalAttempts\", \"teamId\")\n             SELECT $12, me.id, $7, $13, $14, $11, before.hints, before.attempts, $10\n             FROM me, before WHERE NOT before.solved\n             ON CONFLICT DO NOTHING\n             RETURNING 1\n           ) SELECT before.attempts AS \"attempts!\", before.hints AS \"hints!\", before.solved AS \"solved!\",\n           EXISTS (SELECT 1 FROM solve) AS \"first!\", g.\"totalXp\" AS \"totalXp?\", g.\"currentLevel\" AS \"currentLevel?\",\n                      g.\"currentStreak\" AS \"currentStreak?\", g.\"longestStreak\" AS \"longestStreak?\",\n                      g.\"lastActiveDate\" AS \"lastActiveDate?: Date\",\n                      g.\"streakFreezesAvailable\" AS \"freezes?\",\n                      g.\"streakFreezesUsedThisWeek\" AS \"freezesUsed?\",\n                      g.\"lastFreezeRefresh\" AS \"lastFreezeRefresh?: Date\",\n                      d.goals::text AS \"goals?: Json\", d.\"allComplete\" AS \"allComplete?\",\n                      d.\"bonusAwarded\" AS \"bonusAwarded?\",\n                      (SELECT \"dailyGoalLevel\" FROM \"PathwayOnboarding\"\n                       WHERE \"userId\" = me.id) AS \"goalLevel?\",\n                      EXISTS (SELECT 1 FROM \"PathwayXpEvent\"\n                              WHERE \"userId\" = me.id AND source = $6 AND \"sourceRefId\" = $7) AS \"paid!\",\n                      ARRAY(SELECT \"sourceRefId\" FROM \"PathwayXpEvent\"\n                            WHERE \"userId\" = me.id AND source = 'streak_bonus'\n                              AND \"sourceRefId\" IS NOT NULL) AS \"streaks!\",\n                      ARRAY(SELECT slug FROM \"PathwayBadge\" WHERE \"userId\" = me.id) AS \"badges!\",\n                      ARRAY(SELECT category FROM \"PathwayCtfSolve\"\n                            WHERE \"userId\" = me.id AND $6 = 'ctf_solve') AS \"solves!\"\n               FROM me\n               LEFT JOIN \"PathwayGamification\" g ON g.\"userId\" = me.id\n               LEFT JOIN \"PathwayDailyGoal\" d ON d.\"userId\" = me.id AND d.date = $5 JOIN before ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "attempts!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "hints!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "solved!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "first!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "totalXp?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "totalXp"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "currentLevel?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "currentLevel"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "currentStreak?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "currentStreak"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "longestStreak?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "longestStreak"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "lastActiveDate?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "lastActiveDate"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "freezes?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "streakFreezesAvailable"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "freezesUsed?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "streakFreezesUsedThisWeek"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "lastFreezeRefresh?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "lastFreezeRefresh"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "goals?: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "allComplete?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayDailyGoal\"",
+            "name": "allComplete"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "bonusAwarded?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayDailyGoal\"",
+            "name": "bonusAwarded"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "goalLevel?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "paid!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 17,
+        "name": "streaks!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 18,
+        "name": "badges!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 19,
+        "name": "solves!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Date",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      null,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "337a778e299338259b3e2623871917070abb845def4d9f8d94717a7a85157903"
+}

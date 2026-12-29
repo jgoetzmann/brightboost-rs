@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"HomeAccessInvite\" SET \"usedAt\" = $4\n           WHERE id = $1 AND \"enrollmentId\" = $2 AND \"courseId\" = $3 AND \"usedAt\" IS NULL\n             AND \"revokedAt\" IS NULL AND \"expiresAt\" > $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "982c5a3dda90e605a8a55a14309ad4dc480ba59521d41974b8c07449e7f05a48"
+}

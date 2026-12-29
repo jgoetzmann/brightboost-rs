@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH me AS MATERIALIZED (\n                 SELECT id FROM \"User\" WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3))\n               ), before AS MATERIALIZED (\n                 SELECT 1 FROM \"PathwayGlossaryView\" WHERE \"userId\" = $1 AND \"termSlug\" = $6\n               ), stored AS (\n                 INSERT INTO \"PathwayGlossaryView\" (id, \"userId\", \"termSlug\", \"viewedAt\")\n                 SELECT $5, id, $6, $7 FROM me WHERE NOT EXISTS (SELECT 1 FROM before)\n                 ON CONFLICT DO NOTHING\n                 RETURNING 1\n               )\n               SELECT EXISTS (SELECT 1 FROM before) AS \"already!\",\n                      EXISTS (SELECT 1 FROM stored) AS \"stored!\",\n                      (SELECT count(*) FROM \"PathwayGlossaryView\" WHERE \"userId\" = me.id) AS \"others!\"\n               FROM me",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "already!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "stored!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "others!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8eadfedafa49371d4aba2cd35e8271141531447fea7c555a62f1d67194f0607b"
+}

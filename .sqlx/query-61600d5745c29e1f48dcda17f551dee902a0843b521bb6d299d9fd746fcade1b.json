@@ -1,0 +1,323 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, name, email, password, role, school, subject, bio, grade, \"loginIcon\",\n                    \"loginPin\", \"preferredLanguage\", \"accountMode\"::text AS \"accountMode!\",\n                    \"homeAccessEnabled\", \"managedByParent\", \"parentEmail\", xp, level, streak,\n                    \"avatarUrl\", \"userType\", \"ageBand\", \"birthYear\", \"createdAt\" AS \"createdAt: Date\",\n                    \"updatedAt\" AS \"updatedAt: Date\", \"sessionVersion\" FROM \"User\" WHERE email = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "password",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "password"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "school",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "school"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "bio",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "bio"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "grade",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "grade"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "loginIcon",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "loginIcon"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "loginPin",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "loginPin"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "preferredLanguage",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "preferredLanguage"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "accountMode!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "homeAccessEnabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "homeAccessEnabled"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "managedByParent",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "managedByParent"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "parentEmail",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "parentEmail"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "xp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "xp"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "level",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "streak",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "streak"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "avatarUrl",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "avatarUrl"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "userType",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "userType"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "ageBand",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "ageBand"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
+        "name": "birthYear",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "birthYear"
+          }
+        }
+      },
+      {
+        "ordinal": 23,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 24,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 25,
+        "name": "sessionVersion",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "sessionVersion"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      null,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "61600d5745c29e1f48dcda17f551dee902a0843b521bb6d299d9fd746fcade1b"
+}

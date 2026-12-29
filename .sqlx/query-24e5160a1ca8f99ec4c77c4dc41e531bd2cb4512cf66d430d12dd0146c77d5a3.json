@@ -1,0 +1,148 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.\"teacherId\", r.\"pdSessionId\", r.\"moduleSlug\", r.\"whatWorked\",\n                  r.\"whatToChange\", r.\"studentObservations\", r.\"createdAt\" AS \"createdAt: Date\",\n                  r.\"updatedAt\" AS \"updatedAt: Date\", s.topic, s.date AS \"date: Date\"\n           FROM \"PDReflection\" r JOIN \"PDSession\" s ON s.id = r.\"pdSessionId\"\n           WHERE r.\"teacherId\" = $1 ORDER BY r.\"createdAt\" DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDReflection\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "teacherId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDReflection\"",
+            "name": "teacherId"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "pdSessionId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDReflection\"",
+            "name": "pdSessionId"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "moduleSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDReflection\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "whatWorked",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDReflection\"",
+            "name": "whatWorked"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "whatToChange",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDReflection\"",
+            "name": "whatToChange"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "studentObservations",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDReflection\"",
+            "name": "studentObservations"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PDReflection\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PDReflection\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "topic",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "topic"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "date: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PDSession\"",
+            "name": "date"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "24e5160a1ca8f99ec4c77c4dc41e531bd2cb4512cf66d430d12dd0146c77d5a3"
+}

@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.\"studentId\", p.\"moduleSlug\", p.\"activityId\",\n                      p.\"updatedAt\" AS \"updatedAt: Date\",\n                      (SELECT name FROM \"User\" u WHERE u.id = p.\"studentId\") AS \"name?\"\n               FROM \"Progress\" p\n               WHERE p.\"studentId\" = ANY($1) AND p.status = 'IN_PROGRESS' AND p.\"updatedAt\" < $2\n               ORDER BY p.\"updatedAt\" ASC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "studentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "studentId"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "moduleSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "activityId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "activityId"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "name?",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "833229254e95cca329c7f3924ba2698ae72370fb8862b417e25715232c1b4b5d"
+}

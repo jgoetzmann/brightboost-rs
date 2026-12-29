@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH band AS (\n             SELECT CASE WHEN bool_or(c.\"gradeBand\" = 'g3_5') THEN 'g3_5' ELSE 'k2' END AS name\n             FROM \"Enrollment\" e JOIN \"Course\" c ON c.id = e.\"courseId\"\n             WHERE e.\"studentId\" = $1 HAVING count(*) > 0)\n           SELECT band.name AS \"band!\",\n                  ARRAY(SELECT f.\"conditionId\" FROM \"ReedlightFinding\" f\n                        JOIN \"Progress\" p ON p.id = f.\"progressId\"\n                        WHERE p.\"studentId\" = $1 AND p.\"activityId\" = $2\n                          AND f.\"gradeBand\" = band.name) AS \"conditions!\"\n           FROM band",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "band!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "conditions!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "610937b4da77121375ed9008b3f4378032c6bc52dfb9a12fee7c28e4bd5a4b06"
+}

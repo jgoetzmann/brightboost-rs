@@ -1,0 +1,136 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT member.yes AS \"member!\", c.id AS \"id?\", c.type AS \"type?\", c.title AS \"title?\",\n                  c.status::text AS \"status?\", c.encouragements AS \"encouragements?\",\n                  c.\"authorId\" AS \"authorId?\", a.name AS \"author?\",\n                  c.\"createdAt\" AS \"createdAt?: Date\", c.\"updatedAt\" AS \"updatedAt?: Date\",\n                  CASE WHEN c.type IN ('race_track', 'sound_duet') THEN c.content::text END\n                    AS \"content: Json\"\n           FROM (SELECT CASE $3::text\n                   WHEN 'admin' THEN true\n                   WHEN 'teacher' THEN EXISTS (\n                     SELECT 1 FROM \"Course\" WHERE id = $1 AND \"teacherId\" = $2)\n                   ELSE EXISTS (\n                     SELECT 1 FROM \"Enrollment\" WHERE \"studentId\" = $2 AND \"courseId\" = $1)\n                 END AS yes) member\n           LEFT JOIN \"Creation\" c ON member.yes AND c.\"courseId\" = $1 AND c.type <> $4\n             AND (c.status IN ('SHARED', 'COMPLETE') OR c.\"authorId\" = $2)\n           LEFT JOIN \"User\" a ON a.id = c.\"authorId\"\n           ORDER BY c.\"updatedAt\" DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "type?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "title?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "encouragements?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "encouragements"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "authorId?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "authorId"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "author?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "createdAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "updatedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "content: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      true,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "2e77102dca933faa4ef420222c4d53e505d0da5bfd5cc0f5877031aff2dd6949"
+}

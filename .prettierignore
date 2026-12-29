@@ -1,0 +1,6 @@
+# Written by `cargo sqlx prepare`.
+.sqlx/
+# Written by gen.mjs, one record a line.
+crates/server/tests/golden/*.json
+# Sent to browsers byte for byte as Node sends it.
+crates/server/data/print.html

@@ -1,0 +1,127 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH lock AS MATERIALIZED (\n                 SELECT pg_advisory_xact_lock(hashtext($2), hashtext($3)) AS held\n               ), accepted AS MATERIALIZED (\n                 SELECT i.id, i.\"invitedById\" FROM \"PathwayInvite\" i, lock\n                 WHERE i.id = $4 AND i.status = 'pending' AND i.\"expiresAt\" > $5\n                 FOR UPDATE OF i\n               ), saved AS (\n                 INSERT INTO \"PathwayEnrollment\" AS e\n                   (id, \"userId\", \"cohortId\", \"enrolledAt\", status, source, \"acceptedAt\",\n                    \"invitedById\", \"trackBoundaries\")\n                 SELECT $1, $2, $3, $5, 'active', $6, $7, accepted.\"invitedById\", $8::text::jsonb\n                 FROM lock LEFT JOIN accepted ON true\n                 WHERE $4::text IS NULL OR accepted.id IS NOT NULL\n                 ON CONFLICT (\"userId\", \"cohortId\") DO UPDATE\n                 SET status = CASE WHEN $14 THEN e.status ELSE 'active' END, source = EXCLUDED.source,\n                     \"acceptedAt\" = EXCLUDED.\"acceptedAt\",\n                     \"trackBoundaries\" = EXCLUDED.\"trackBoundaries\",\n                     \"revokedAt\" = CASE WHEN $4::text IS NULL THEN e.\"revokedAt\" END,\n                     \"invitedById\" = CASE WHEN $4::text IS NULL THEN e.\"invitedById\"\n                                          ELSE EXCLUDED.\"invitedById\" END\n                 WHERE $9 AND e.status = $10 AND e.source = $11\n                   AND e.\"acceptedAt\" IS NOT DISTINCT FROM $12\n                   AND e.\"trackBoundaries\" IS NOT DISTINCT FROM $13::text::jsonb\n                 RETURNING *\n               ), settled AS (\n                 UPDATE \"PathwayInvite\" i\n                 SET status = 'accepted', \"acceptedById\" = $2, \"acceptedAt\" = $5\n                 FROM saved JOIN \"User\" u ON u.id = saved.\"userId\"\n                 WHERE i.status = 'pending' AND CASE WHEN $4::text IS NULL\n                   THEN i.\"cohortId\" = $3 AND i.email = lower(u.email)\n                        AND (u.\"homeAccessEnabled\" AND u.\"managedByParent\"\n                             AND lower(u.\"parentEmail\") = lower(u.email)) IS NOT TRUE\n                   ELSE i.id = $4 END\n               )\n               SELECT EXISTS (SELECT 1 FROM accepted) AS \"accepted!\", saved.id AS \"id?\",\n                      saved.\"enrolledAt\" AS \"enrolledAt?: Date\", saved.status AS \"status?\",\n                      saved.source AS \"source?\", saved.\"acceptedAt\" AS \"acceptedAt?: Date\",\n                      saved.\"revokedAt\" AS \"revokedAt?: Date\", saved.\"invitedById\" AS \"invitedById?\",\n                      saved.\"trackBoundaries\"::text AS \"trackBoundaries?: Json\"\n               FROM lock LEFT JOIN saved ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "accepted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "enrolledAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "enrolledAt"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "source?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "acceptedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "acceptedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "revokedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "revokedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "invitedById?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "invitedById"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "trackBoundaries?: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Text",
+        "Timestamp",
+        "Text",
+        "Bool",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "4b38f86feb9365d3ccc611d021a67ce3aa34e4a7111fcf56b78e53a22c646b17"
+}

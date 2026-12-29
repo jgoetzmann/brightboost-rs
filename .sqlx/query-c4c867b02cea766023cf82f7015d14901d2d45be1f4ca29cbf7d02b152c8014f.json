@@ -1,0 +1,156 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id, u.name, u.role, u.\"sessionVersion\", u.\"loginIcon\",\n                  COALESCE(u.\"loginPin\", '') AS \"pin!\", u.level, u.xp, u.streak, u.\"avatarUrl\",\n                  u.\"preferredLanguage\", u.\"homeAccessEnabled\"\n           FROM \"Enrollment\" e JOIN \"User\" u ON u.id = e.\"studentId\"\n           WHERE e.\"studentId\" = $1 AND e.\"courseId\" = $2 AND u.\"loginIcon\" <> ''",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sessionVersion",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "sessionVersion"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "loginIcon",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "loginIcon"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "pin!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "level",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "xp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "xp"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "streak",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "streak"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "avatarUrl",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "avatarUrl"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "preferredLanguage",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "preferredLanguage"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "homeAccessEnabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "homeAccessEnabled"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "c4c867b02cea766023cf82f7015d14901d2d45be1f4ca29cbf7d02b152c8014f"
+}

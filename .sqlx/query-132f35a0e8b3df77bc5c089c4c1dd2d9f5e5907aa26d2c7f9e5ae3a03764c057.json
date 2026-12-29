@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH found AS (\n             SELECT a.id FROM \"ClassModuleAssignment\" a JOIN \"Course\" c ON c.id = a.\"courseId\"\n             WHERE a.id = $6 AND c.id = $5 AND c.\"teacherId\" = $1 AND ($4 OR EXISTS (\n               SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ), deleted AS (\n             DELETE FROM \"ClassModuleAssignment\" a USING found WHERE a.id = found.id\n             RETURNING a.id)\n           SELECT EXISTS (SELECT 1 FROM deleted) AS \"deleted!\" FROM found",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "deleted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "132f35a0e8b3df77bc5c089c4c1dd2d9f5e5907aa26d2c7f9e5ae3a03764c057"
+}

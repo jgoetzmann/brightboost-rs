@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH course AS (\n             SELECT id FROM \"Course\" WHERE id = $5 AND \"teacherId\" = $1 AND ($4 OR EXISTS (\n               SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ), made AS (\n             INSERT INTO \"BenchmarkAssignment\" (id, \"courseId\", \"templateId\", kind, \"createdAt\")\n             SELECT $6, course.id, t.id, $8::text::\"BenchmarkKind\", $9\n             FROM course, \"BenchmarkTemplate\" t WHERE t.id = $7\n             RETURNING *)\n           SELECT course.id AS course, made.id AS \"id?\", made.\"templateId\" AS \"templateId?\",\n                  made.kind::text, made.status::text, made.\"createdAt\" AS \"createdAt?: Date\"\n           FROM course LEFT JOIN made ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "course",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAssignment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "templateId?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAssignment\"",
+            "name": "templateId"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "createdAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAssignment\"",
+            "name": "createdAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "6f1e76669845ba35e8d54a643d9678772d3eda42843980dd602ccf3c120f1575"
+}

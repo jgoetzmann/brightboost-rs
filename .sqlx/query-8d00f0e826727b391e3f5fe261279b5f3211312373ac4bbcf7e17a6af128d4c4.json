@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"Avatar\" AS a (id, \"studentId\", stage, archetype)\n               VALUES ($1, $2, 'SPECIALIZED', $3::text::\"Archetype\")\n               ON CONFLICT (\"studentId\") DO UPDATE\n                 SET stage = 'SPECIALIZED', archetype = EXCLUDED.archetype\n                 WHERE a.stage = 'GENERAL'\n               RETURNING id, level",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "level",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "level"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "8d00f0e826727b391e3f5fe261279b5f3211312373ac4bbcf7e17a6af128d4c4"
+}

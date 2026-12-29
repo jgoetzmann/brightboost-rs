@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH course AS (\n             SELECT id FROM \"Course\" WHERE id = $5 AND \"teacherId\" = $1 AND ($4 OR EXISTS (\n               SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ), done AS (\n             UPDATE \"BenchmarkAssignment\" a SET status = $7::text::\"BenchmarkStatus\"\n             FROM course WHERE a.id = $6 AND a.\"courseId\" = course.id\n             RETURNING a.id)\n           SELECT EXISTS (SELECT 1 FROM done) AS \"done!\" FROM course",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "done!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6ea0cc9961942fa9244a26c6e9ebb0062f1acc73c7825e31803f0e6a429d5b28"
+}

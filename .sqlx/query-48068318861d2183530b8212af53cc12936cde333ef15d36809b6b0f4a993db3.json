@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"BenchmarkAssignment\" b WHERE \"courseId\" = $1\n           AND NOT EXISTS (SELECT 1 FROM \"BenchmarkAttempt\" a WHERE a.\"assignmentId\" = b.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "48068318861d2183530b8212af53cc12936cde333ef15d36809b6b0f4a993db3"
+}

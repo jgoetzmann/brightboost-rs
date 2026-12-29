@@ -1,0 +1,1756 @@
+{
+  "readerSupport": {
+    "en": "In groups, a nearby adult can help early readers by reading the prompt aloud and waiting. Children can point, gesture, draw, or use their communication device. Let them choose and take the controls whenever they are ready.",
+    "es": "En grupo, un adulto cercano puede ayudar a quienes empiezan a leer leyendo la consigna en voz alta y dándoles tiempo. Pueden señalar, hacer gestos, dibujar o usar su dispositivo de comunicación. Dejen que elijan y manejen los controles cuando se sientan listos."
+  },
+  "guides": {
+    "k2-stem-rhyme-ride": {
+      "en": {
+        "title": "Module 1 — Rhyme & Ride",
+        "instructions": "Listen to the target word, say it aloud if you like, and move to the lane with the word that ends the same way.",
+        "setup": "Open the first ride and find the target and the lane choices. Pick two familiar rhyming words for a warm-up.",
+        "rephrase": "Say, “Listen to the last part of ‘cat’ and ‘hat.’ Which lane sounds like the end of our word?”",
+        "whenStuck": "Read all choices in the same voice. Allow pointing or repeating the endings, then let the child choose a lane.",
+        "prepMinutes": 3,
+        "objectives": [
+          "Students will identify words that rhyme (have the same ending sound).",
+          "Students will practice phonemic awareness by matching rhyming word pairs.",
+          "Students will connect rhyming to reading fluency and word patterns."
+        ],
+        "vocabulary": [
+          {
+            "term": "Rhyme",
+            "definition": "Words that have the same ending sound, like cat and hat."
+          },
+          {
+            "term": "Sound",
+            "definition": "What we hear when we say a word out loud."
+          },
+          {
+            "term": "Pattern",
+            "definition": "Something that repeats in a regular way."
+          },
+          {
+            "term": "Word family",
+            "definition": "A group of words that end with the same letters and sound."
+          }
+        ],
+        "prerequisites": [
+          "Ability to hear and identify individual sounds in words.",
+          "Familiarity with common CVC (consonant-vowel-consonant) words.",
+          "Basic understanding of beginning and ending sounds."
+        ],
+        "estimatedMinutes": 45,
+        "misconceptions": [
+          "Students may confuse words that start with the same sound with words that rhyme.",
+          "Students might think words must be spelled similarly to rhyme (e.g., 'blue' and 'shoe').",
+          "Some students may focus on meaning rather than sound when looking for rhymes."
+        ],
+        "discussionBefore": [
+          "Can you think of two words that sound alike at the end? Like 'cat' and 'hat'?",
+          "Why do you think songs and poems use rhyming words?",
+          "If I say 'sun,' can you think of a word that rhymes with it?"
+        ],
+        "discussionAfter": [
+          "What was one amazing thing you noticed about how words sound?",
+          "Which rhyme would you like to put in a silly song?",
+          "Where else might you listen for rhymes?"
+        ],
+        "turnAndTalk": [
+          "Say a word to your partner. Can they think of a word that rhymes?",
+          "Think of your favorite animal. Can you and your partner find a word that rhymes with it?"
+        ],
+        "materials": [
+          "Tablets or computers with internet access (one per student or pair)",
+          "Optional: rhyming word cards for unplugged warm-up activity",
+          "Optional: chart paper for class rhyming word wall"
+        ],
+        "pacingGuide": [
+          {
+            "label": "Warm-up: Rhyming word clap game",
+            "minutes": 5
+          },
+          {
+            "label": "Teacher intro: What makes words rhyme?",
+            "minutes": 5
+          },
+          {
+            "label": "Students on BrightBoost platform",
+            "minutes": 20
+          },
+          {
+            "label": "Group debrief (use After questions)",
+            "minutes": 10
+          },
+          {
+            "label": "Exit ticket: Write or draw 2 rhyming pairs",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Módulo 1 — Rima y Viaje",
+        "instructions": "Escuchen la palabra, repítanla si quieren y vayan al carril de la palabra que termina con el mismo sonido.",
+        "setup": "Abran el primer recorrido y busquen la palabra principal y los carriles. Elijan dos palabras conocidas que rimen para empezar.",
+        "rephrase": "Digan: «Escucha el final de “gato” y “pato”. ¿Qué carril suena como el final de nuestra palabra?»",
+        "whenStuck": "Lean todas las opciones con el mismo tono. Dejen que el niño señale o repita las terminaciones y que elija su carril.",
+        "prepMinutes": 3,
+        "objectives": [
+          "Reconocer palabras que terminan con el mismo sonido.",
+          "Emparejar palabras que riman para practicar la conciencia fonológica.",
+          "Relacionar las rimas con los patrones de las palabras y la fluidez lectora."
+        ],
+        "vocabulary": [
+          {
+            "term": "Rima",
+            "definition": "Dos palabras riman cuando sus sonidos finales coinciden, como «gato» y «pato»."
+          },
+          {
+            "term": "Sonido",
+            "definition": "Lo que oímos al decir una palabra en voz alta."
+          },
+          {
+            "term": "Patrón",
+            "definition": "Algo que se repite de manera regular."
+          },
+          {
+            "term": "Palabras con la misma terminación",
+            "definition": "Palabras que comparten letras y sonidos al final, como «casa» y «tasa»."
+          }
+        ],
+        "prerequisites": [
+          "Distinguir sonidos dentro de una palabra.",
+          "Reconocer palabras cortas y conocidas.",
+          "Distinguir el sonido inicial del final."
+        ],
+        "estimatedMinutes": 45,
+        "misconceptions": [
+          "Empezar con el mismo sonido no basta para rimar: comparen las terminaciones.",
+          "Para encontrar una rima hay que escuchar, aunque las letras no sean iguales; por ejemplo, «tuvo» y «cubo».",
+          "Dos palabras pueden rimar aunque signifiquen cosas muy distintas."
+        ],
+        "discussionBefore": [
+          "¿Qué palabras suenan igual al final, como «gato» y «pato»?",
+          "¿Para qué sirven las rimas en una canción o un poema?",
+          "Si digo «ratón», ¿qué palabra rima con ella?"
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste en el sonido de las palabras?",
+          "¿Qué rima pondrías en una canción divertida?",
+          "¿Dónde más te gustaría escuchar rimas?"
+        ],
+        "turnAndTalk": [
+          "Dile una palabra a tu pareja. ¿Puede encontrar otra que rime?",
+          "Elijan un animal y busquen juntos una palabra que rime con su nombre."
+        ],
+        "materials": [
+          "Tabletas o computadoras con acceso a internet (una por estudiante o pareja).",
+          "Opcional: tarjetas de palabras que riman para empezar sin pantallas.",
+          "Opcional: papel grande para un mural de rimas."
+        ],
+        "pacingGuide": [
+          {
+            "label": "Calentamiento: dar palmadas al oír una rima",
+            "minutes": 5
+          },
+          {
+            "label": "Introducción: ¿qué hace que dos palabras rimen?",
+            "minutes": 5
+          },
+          {
+            "label": "Actividad en BrightBoost",
+            "minutes": 20
+          },
+          {
+            "label": "Conversación en grupo con las preguntas de cierre",
+            "minutes": 10
+          },
+          {
+            "label": "Salida: escribir o dibujar dos parejas de palabras que rimen",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-bounce-buds": {
+      "en": {
+        "title": "Module 2 — Bounce & Buds",
+        "instructions": "Read the clue above the garden. Move the paddle so the ball bounces into the gate that matches the clue.",
+        "setup": "Open the garden and find the clue, paddle, and gates. Practice moving the paddle side to side together before aiming.",
+        "rephrase": "Say, “Show me the gate you want to aim for. Where could your paddle meet the ball?”",
+        "whenStuck": "Separate deciding from aiming: invite the child to point to a gate first and try the bounce on the next pass. Keep the paddle in their hands.",
+        "prepMinutes": 4,
+        "objectives": [
+          "Students will learn that all living things are made of tiny parts called cells.",
+          "Students will identify that some tiny living things (microbes) can be helpful.",
+          "Students will connect biology to everyday health habits like handwashing."
+        ],
+        "vocabulary": [
+          {
+            "term": "Cell",
+            "definition": "The smallest building block of all living things."
+          },
+          {
+            "term": "Microbe",
+            "definition": "A tiny living thing too small to see without a microscope."
+          },
+          {
+            "term": "Microscope",
+            "definition": "A tool that makes tiny things look big so we can see them."
+          },
+          {
+            "term": "Healthy",
+            "definition": "When your body is working well and feeling good."
+          }
+        ],
+        "prerequisites": [
+          "Understanding that plants, animals, and people are living things.",
+          "Basic concept of 'big' and 'small.'",
+          "Awareness of personal hygiene habits (washing hands, brushing teeth)."
+        ],
+        "estimatedMinutes": 45,
+        "misconceptions": [
+          "Students may think all germs and microbes are bad — explain that some help us (e.g., gut bacteria).",
+          "Students might think cells are only in humans — all living things have cells.",
+          "Some students may think you can see cells with your eyes if you look closely enough."
+        ],
+        "discussionBefore": [
+          "What is the smallest living thing you can think of? Can something be alive even if you can't see it?",
+          "Why do we wash our hands before eating? What are we trying to wash away?",
+          "Have you ever looked at something through a magnifying glass? What did you see?"
+        ],
+        "discussionAfter": [
+          "What amazing thing did you discover in the garden today?",
+          "Which gate or clue made you curious?",
+          "What tiny thing would you like to look at more closely?"
+        ],
+        "turnAndTalk": [
+          "Tell your partner one thing you learned about cells. What are they?",
+          "What is one way you keep your body healthy? Share with your partner."
+        ],
+        "materials": [
+          "Tablets or computers with internet access (one per student or pair)",
+          "Optional: magnifying glasses for hands-on exploration activity",
+          "Optional: pictures of cells under a microscope (printed or displayed)"
+        ],
+        "pacingGuide": [
+          {
+            "label": "Warm-up: What is the smallest thing you know?",
+            "minutes": 5
+          },
+          {
+            "label": "Teacher intro: Meet the tiny world of cells",
+            "minutes": 5
+          },
+          {
+            "label": "Students on BrightBoost platform",
+            "minutes": 20
+          },
+          {
+            "label": "Group debrief (use After questions)",
+            "minutes": 10
+          },
+          {
+            "label": "Exit ticket: Draw a cell and label it",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Módulo 2 — Rebote y Amigos",
+        "instructions": "Lean la pista encima del jardín. Muevan la paleta para que la pelota rebote hacia la puerta que corresponda a la pista.",
+        "setup": "Abran el jardín y localicen la pista, la paleta y las puertas. Practiquen mover la paleta de lado a lado antes de apuntar.",
+        "rephrase": "Digan: «Señala a qué puerta quieres apuntar. ¿Dónde podría tu paleta tocar la pelota?»",
+        "whenStuck": "Separen las decisiones: primero inviten al niño a señalar una puerta y luego a intentar el rebote cuando pase la pelota. Dejen la paleta en sus manos.",
+        "prepMinutes": 4,
+        "objectives": [
+          "Reconocer que todos los seres vivos están formados por células.",
+          "Identificar microbios que benefician a los seres vivos.",
+          "Relacionar lo aprendido con hábitos cotidianos, como lavarse las manos."
+        ],
+        "vocabulary": [
+          {
+            "term": "Célula",
+            "definition": "La unidad más pequeña que forma a los seres vivos."
+          },
+          {
+            "term": "Microbio",
+            "definition": "Un ser vivo tan pequeño que hace falta un microscopio para verlo."
+          },
+          {
+            "term": "Microscopio",
+            "definition": "Instrumento que amplía la imagen de cosas diminutas."
+          },
+          {
+            "term": "Salud",
+            "definition": "El buen funcionamiento y bienestar del cuerpo."
+          }
+        ],
+        "prerequisites": [
+          "Reconocer que las personas, los animales y las plantas son seres vivos.",
+          "Comparar tamaños grandes y pequeños.",
+          "Conocer hábitos de higiene, como lavarse las manos y cepillarse los dientes."
+        ],
+        "estimatedMinutes": 45,
+        "misconceptions": [
+          "Algunos microbios nos benefician; por ejemplo, ciertas bacterias del intestino.",
+          "Las células no son exclusivas de los seres humanos: todos los seres vivos tienen células.",
+          "Mirar más de cerca no basta para ver la mayoría de las células: se necesita un microscopio."
+        ],
+        "discussionBefore": [
+          "¿Cuál es el ser vivo más pequeño que conocen? ¿Puede estar vivo aunque no lo veamos?",
+          "¿Por qué nos lavamos las manos antes de comer? ¿Qué queremos quitar?",
+          "¿Alguna vez miraron algo con una lupa? ¿Qué vieron?"
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble descubriste hoy en el jardín?",
+          "¿Qué puerta o pista te dio curiosidad?",
+          "¿Qué cosa diminuta te gustaría mirar de cerca?"
+        ],
+        "turnAndTalk": [
+          "Cuéntale a tu pareja qué es una célula y algo que aprendiste sobre ella.",
+          "Comparte una manera de cuidar tu cuerpo."
+        ],
+        "materials": [
+          "Tabletas o computadoras con acceso a internet (una por estudiante o pareja).",
+          "Opcional: lupas para explorar objetos.",
+          "Opcional: imágenes impresas o proyectadas de células vistas al microscopio."
+        ],
+        "pacingGuide": [
+          {
+            "label": "Calentamiento: ¿qué es lo más pequeño que conocen?",
+            "minutes": 5
+          },
+          {
+            "label": "Introducción: el pequeño mundo de las células",
+            "minutes": 5
+          },
+          {
+            "label": "Actividad en BrightBoost",
+            "minutes": 20
+          },
+          {
+            "label": "Conversación en grupo con las preguntas de cierre",
+            "minutes": 10
+          },
+          {
+            "label": "Salida: dibujar una célula y señalar sus partes",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-gotcha-gears": {
+      "en": {
+        "title": "Module 3 — Gotcha Gears",
+        "instructions": "Pick a gear and place it in the gap. Compare the turns, repair seven machines, then make a puzzle for a partner.",
+        "setup": "Point to the driving wheel and the bell. One turn at the start is the reference. Older learners predict the final speed first.",
+        "rephrase": "Ask, “How many turns should the last wheel make when the first turns once?”",
+        "whenStuck": "Let the child trace the direction of each wheel. Remove one gear and compare sizes. Allow another test.",
+        "prepMinutes": 3,
+        "objectives": [
+          "Students will understand that robots and AI follow instructions made by people.",
+          "Students will practice planning ahead and making decisions (strategic thinking).",
+          "Students will learn that debugging means finding and fixing mistakes in a plan."
+        ],
+        "vocabulary": [
+          {
+            "term": "Robot",
+            "definition": "A machine that follows instructions to do a job."
+          },
+          {
+            "term": "AI (Artificial Intelligence)",
+            "definition": "When a computer can learn and make decisions, like a smart helper."
+          },
+          {
+            "term": "Plan",
+            "definition": "Thinking about what to do before you do it."
+          },
+          {
+            "term": "Debug",
+            "definition": "Finding and fixing a mistake in your plan or code."
+          }
+        ],
+        "prerequisites": [
+          "Basic understanding that machines and computers are built by people.",
+          "Ability to follow simple game rules.",
+          "Understanding of cause and effect (if I do this, then that happens)."
+        ],
+        "estimatedMinutes": 45,
+        "misconceptions": [
+          "Students may think robots can think and feel like people — they only follow instructions.",
+          "Students might believe AI is magic — explain it's patterns and instructions made by people.",
+          "Some students may think debugging means something is broken forever — it's just finding the fix!"
+        ],
+        "discussionBefore": [
+          "Have you ever seen a robot? What did it do? Who do you think told it what to do?",
+          "What would you do if you were building a robot helper? What job would it have?",
+          "When you make a mistake on a drawing, what do you do? That's like debugging!"
+        ],
+        "discussionAfter": [
+          "What amazing thing did you notice while helping Gearbot?",
+          "How did the size of the last gear change its speed?",
+          "If Gearbot visited your class, what would you want to teach it?"
+        ],
+        "turnAndTalk": [
+          "Tell your partner: What is one job a robot could do at your house?",
+          "Think about the game you just played. What was your strategy? Share with your partner."
+        ],
+        "materials": [
+          "Tablets or computers with internet access (one per student or pair)",
+          "Optional: toy robot or pictures of different robots for discussion",
+          "Optional: paper and crayons for 'Design Your Robot' extension activity"
+        ],
+        "pacingGuide": [
+          {
+            "label": "Warm-up: What do you know about robots?",
+            "minutes": 5
+          },
+          {
+            "label": "Teacher intro: How do robots follow instructions?",
+            "minutes": 5
+          },
+          {
+            "label": "Students on BrightBoost platform",
+            "minutes": 20
+          },
+          {
+            "label": "Group debrief (use After questions)",
+            "minutes": 10
+          },
+          {
+            "label": "Exit ticket: Draw your own robot helper",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Módulo 3 — Gotcha Engranajes",
+        "instructions": "Elijan un engranaje y pónganlo en el hueco. Comparen las vueltas, reparen siete máquinas y creen un reto para otra persona.",
+        "setup": "Señalen la rueda inicial y la campana. La primera rueda da una vuelta. En los grados 3 a 5, predigan la velocidad de la última.",
+        "rephrase": "Pregunten cuántas vueltas debe dar la última rueda por cada vuelta de la primera.",
+        "whenStuck": "Sigan el sentido de giro con el dedo. Quiten un engranaje, comparen tamaños y vuelvan a probar.",
+        "prepMinutes": 3,
+        "objectives": [
+          "Reconocer que los robots y los sistemas de IA siguen instrucciones creadas por personas.",
+          "Planificar los pasos antes de actuar y tomar decisiones durante el juego.",
+          "Aprender que depurar consiste en encontrar y corregir errores en un plan."
+        ],
+        "vocabulary": [
+          {
+            "term": "Robot",
+            "definition": "Máquina que sigue instrucciones para realizar una tarea."
+          },
+          {
+            "term": "Inteligencia artificial (IA)",
+            "definition": "Tecnología que permite a una computadora aprender de ejemplos y tomar decisiones."
+          },
+          {
+            "term": "Plan",
+            "definition": "Los pasos que pensamos seguir antes de actuar."
+          },
+          {
+            "term": "Depurar",
+            "definition": "Encontrar y corregir un error en un plan o en un programa."
+          }
+        ],
+        "prerequisites": [
+          "Saber que las personas construyen las máquinas y las computadoras.",
+          "Seguir reglas sencillas de un juego.",
+          "Reconocer una causa y su efecto: si hago esto, ocurre aquello."
+        ],
+        "estimatedMinutes": 45,
+        "misconceptions": [
+          "Los robots pueden parecer humanos, pero no sienten como las personas.",
+          "La IA no es magia: las personas diseñan instrucciones y usan ejemplos para que reconozca patrones.",
+          "Encontrar un error no significa que algo esté roto para siempre: se puede probar otra solución."
+        ],
+        "discussionBefore": [
+          "¿Han visto un robot? ¿Qué hacía? ¿Quién le dio las instrucciones?",
+          "Si construyeran un robot para ayudarles, ¿qué tarea le darían?",
+          "Cuando se equivocan en un dibujo, ¿cómo lo corrigen? ¿En qué se parece a depurar?"
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste mientras ayudabas a Gearbot?",
+          "¿Cómo cambió la velocidad de la última rueda al cambiar su tamaño?",
+          "Si Gearbot visitara tu clase, ¿qué te gustaría enseñarle?"
+        ],
+        "turnAndTalk": [
+          "Dile a tu pareja qué tarea podría hacer un robot en tu casa.",
+          "Recuerda la partida y comparte con tu pareja qué estrategia usaste."
+        ],
+        "materials": [
+          "Tabletas o computadoras con acceso a internet (una por estudiante o pareja).",
+          "Opcional: un robot de juguete o imágenes de distintos robots para conversar.",
+          "Opcional: papel y crayones para diseñar un robot."
+        ],
+        "pacingGuide": [
+          {
+            "label": "Calentamiento: ¿qué saben de los robots?",
+            "minutes": 5
+          },
+          {
+            "label": "Introducción: ¿cómo siguen instrucciones los robots?",
+            "minutes": 5
+          },
+          {
+            "label": "Actividad en BrightBoost",
+            "minutes": 20
+          },
+          {
+            "label": "Conversación en grupo con las preguntas de cierre",
+            "minutes": 10
+          },
+          {
+            "label": "Salida: dibujar un robot que ayude con una tarea",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-tank-trek": {
+      "en": {
+        "title": "Tank Trek",
+        "instructions": "Build a list of moves for Bolt, then run it to reach the goal. A turn changes which way Bolt faces; a forward move travels one square.",
+        "setup": "Open the first maze and find Bolt and the goal. Make room on the table for a finger to trace a route.",
+        "rephrase": "Say, “Point the way Bolt is facing. What is one move you want to put in the list?”",
+        "whenStuck": "Pause before Run. Let the child trace the first unexpected move, choose one block to change, and press Run themselves.",
+        "objectives": ["Plan and revise an ordered sequence of moves."],
+        "vocabulary": [
+          {
+            "term": "Sequence",
+            "definition": "Steps that happen in order."
+          },
+          {
+            "term": "Turn",
+            "definition": "Face a new direction without moving forward."
+          }
+        ],
+        "prerequisites": ["Notice which way a character faces."],
+        "misconceptions": [
+          "A turn changes direction but does not travel to the next square."
+        ],
+        "materials": [
+          "A device for one child or a pair; optional paper arrow."
+        ],
+        "discussionBefore": [
+          "Where might Bolt go if it takes one step forward?"
+        ],
+        "turnAndTalk": [
+          "Trace your plan for a partner. Where would you like to pause and look?"
+        ],
+        "discussionAfter": [
+          "What was one amazing thing you discovered about giving Bolt directions?",
+          "Which part of your route would you show a friend?",
+          "What other path would you like to try?"
+        ],
+        "prepMinutes": 4,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Trace a route",
+            "minutes": 3
+          },
+          {
+            "label": "Build and revise a program",
+            "minutes": 12
+          },
+          {
+            "label": "Share a route",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Tank Trek",
+        "instructions": "Armen una lista de movimientos para que Bolt llegue a la meta. Al girar, Bolt cambia de dirección; al avanzar, recorre una casilla.",
+        "setup": "Abran el primer laberinto y localicen a Bolt y la meta. Dejen espacio para trazar un camino con el dedo.",
+        "rephrase": "Digan: «Señala hacia dónde mira Bolt. ¿Qué movimiento quieres poner primero?»",
+        "whenStuck": "Antes de iniciar, hagan una pausa. Inviten al niño a señalar dónde cambió el rumbo, escoger un bloque y volver a iniciar por su cuenta.",
+        "objectives": ["Planificar una secuencia de movimientos y revisarla."],
+        "vocabulary": [
+          {
+            "term": "Secuencia",
+            "definition": "Pasos que ocurren en orden."
+          },
+          {
+            "term": "Giro",
+            "definition": "Cambio de dirección sin avanzar."
+          }
+        ],
+        "prerequisites": ["Observar hacia dónde mira un personaje."],
+        "misconceptions": [
+          "Un giro no lleva a Bolt a otra casilla; solo cambia su orientación."
+        ],
+        "materials": [
+          "Un dispositivo por niño o pareja; una flecha de papel es opcional."
+        ],
+        "discussionBefore": [
+          "¿Adónde podría llegar Bolt con un paso hacia delante?"
+        ],
+        "turnAndTalk": [
+          "Traza tu plan para un compañero. ¿Dónde te gustaría detenerte a mirar?"
+        ],
+        "discussionAfter": [
+          "¿Qué descubriste hoy al darle instrucciones a Bolt que te pareció increíble?",
+          "¿Qué parte del camino le mostrarías a un amigo?",
+          "¿Qué otro camino te gustaría probar?"
+        ],
+        "prepMinutes": 4,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Trazar un camino",
+            "minutes": 3
+          },
+          {
+            "label": "Crear y revisar el programa",
+            "minutes": 12
+          },
+          {
+            "label": "Compartir un recorrido",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-quantum-quest": {
+      "en": {
+        "title": "Quantum Quest",
+        "instructions": "Read or listen to the space puzzle. Work out a number and choose the target that shows it.",
+        "setup": "Open the first sector. Set out a few counters or leave space for children to use their fingers.",
+        "rephrase": "Say, “Let’s listen to the puzzle once more. Show the number you are thinking of before you choose a target.”",
+        "whenStuck": "Read the prompt without naming an answer. Offer counters and time to regroup after a missed target; let the child make the next selection.",
+        "objectives": [
+          "Represent a number problem and choose the matching answer."
+        ],
+        "vocabulary": [
+          {
+            "term": "Target",
+            "definition": "A choice on the game screen."
+          },
+          {
+            "term": "Count on",
+            "definition": "Start at a number and count forward."
+          }
+        ],
+        "prerequisites": ["Count a small group and recognize numerals."],
+        "misconceptions": [
+          "A fast target is not a clue to the answer; use the number in the puzzle."
+        ],
+        "materials": ["A device and optional counters or scrap paper."],
+        "discussionBefore": ["How do you like to keep track when you count?"],
+        "turnAndTalk": [
+          "Show a partner how you pictured that puzzle with fingers, marks, or counters."
+        ],
+        "discussionAfter": [
+          "What was one amazing thing you noticed about numbers in space today?",
+          "Which puzzle would you like to tell someone about?",
+          "What might your own space puzzle sound like?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Explore a number puzzle",
+            "minutes": 3
+          },
+          {
+            "label": "Play a sector and try a strategy",
+            "minutes": 12
+          },
+          {
+            "label": "Share a discovery",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Quantum Quest",
+        "instructions": "Lean o escuchen el reto espacial. Piensen en un número y elijan el objetivo que lo muestra.",
+        "setup": "Abran el primer sector. Preparen unas fichas o dejen espacio para contar con los dedos.",
+        "rephrase": "Digan: «Escuchemos el reto otra vez. Muéstrame el número que tienes en mente antes de elegir».",
+        "whenStuck": "Lean la consigna sin dar la respuesta. Ofrezcan fichas y tiempo para volver a intentarlo; dejen que el niño elija el siguiente objetivo.",
+        "objectives": [
+          "Representar un problema numérico y elegir la respuesta correspondiente."
+        ],
+        "vocabulary": [
+          {
+            "term": "Objetivo",
+            "definition": "Una opción en la pantalla del juego."
+          },
+          {
+            "term": "Contar hacia delante",
+            "definition": "Empezar en un número y seguir contando."
+          }
+        ],
+        "prerequisites": [
+          "Contar un grupo pequeño y reconocer números escritos."
+        ],
+        "misconceptions": [
+          "La velocidad del objetivo no indica la respuesta; el número se descubre con el reto."
+        ],
+        "materials": [
+          "Un dispositivo; fichas o papel de borrador si se desea."
+        ],
+        "discussionBefore": ["¿Cómo te gusta llevar la cuenta?"],
+        "turnAndTalk": [
+          "Muéstrale a un compañero cómo imaginaste el reto con dedos, marcas o fichas."
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste hoy sobre los números en el espacio?",
+          "¿De qué reto te gustaría hablar con alguien?",
+          "¿Cómo sería un reto espacial inventado por ti?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Explorar un problema numérico",
+            "minutes": 3
+          },
+          {
+            "label": "Jugar un sector y probar una estrategia",
+            "minutes": 12
+          },
+          {
+            "label": "Compartir un descubrimiento",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-maze-maps": {
+      "en": {
+        "title": "Maze Maps & Smart Paths",
+        "instructions": "Move one square at a time, collect the idea orbs, and reach the flag. Watch the Sweeper’s route. A pin saves a place to return to if caught.",
+        "setup": "Find an orb, the checkpoint pin, and the finish flag on the map. Give pairs a chance to point to each.",
+        "rephrase": "Say, “Watch where the Sweeper goes. Where would you like your next step to land?”",
+        "whenStuck": "If a Sweeper catches the child, point to the orbs they kept. Invite them to trace one possible next step from the checkpoint without moving for them.",
+        "objectives": ["Use a repeating route to plan a path through a maze."],
+        "vocabulary": [
+          {
+            "term": "Checkpoint",
+            "definition": "A saved spot where you return if caught."
+          },
+          {
+            "term": "Route",
+            "definition": "A path from one place to another."
+          }
+        ],
+        "prerequisites": ["Move one square using a direction."],
+        "misconceptions": [
+          "The pin saves a place; the Sweeper can still catch the player there."
+        ],
+        "materials": [
+          "A device with the maze open; optional scrap paper for tracing."
+        ],
+        "discussionBefore": [
+          "Which places do you notice between the start and the flag?"
+        ],
+        "turnAndTalk": [
+          "Point to a place where you might wait and tell a partner what you are watching."
+        ],
+        "discussionAfter": [
+          "What amazing thing did you notice about the Sweeper’s path?",
+          "Which part of the maze would you show a friend?",
+          "What route might you try another time?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Find the map symbols",
+            "minutes": 3
+          },
+          {
+            "label": "Watch and try routes",
+            "minutes": 12
+          },
+          {
+            "label": "Talk about a path",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Mapas y rutas inteligentes",
+        "instructions": "Avancen una casilla a la vez, recojan los orbes de ideas y lleguen a la bandera. Observen la ruta de la barredora. El marcador guarda el lugar al que regresan si los atrapa.",
+        "setup": "Busquen un orbe, el marcador del punto de control y la bandera de meta. Dejen que cada pareja los señale.",
+        "rephrase": "Digan: «Mira adónde va la barredora. ¿A qué casilla te gustaría ir ahora?»",
+        "whenStuck": "Si la barredora atrapa al niño, señalen los orbes que conservó. Invítenlo a trazar el siguiente paso desde el punto de control sin mover la ficha por él.",
+        "objectives": [
+          "Usar una ruta que se repite para planificar el paso por un laberinto."
+        ],
+        "vocabulary": [
+          {
+            "term": "Punto de control",
+            "definition": "Lugar guardado al que vuelves si te atrapan."
+          },
+          {
+            "term": "Ruta",
+            "definition": "Camino de un lugar a otro."
+          }
+        ],
+        "prerequisites": ["Avanzar una casilla en una dirección."],
+        "misconceptions": [
+          "El marcador guarda un lugar; la barredora aún puede atrapar al jugador allí."
+        ],
+        "materials": [
+          "Un dispositivo con el laberinto abierto; papel opcional para dibujar caminos."
+        ],
+        "discussionBefore": ["¿Qué lugares ves entre la salida y la bandera?"],
+        "turnAndTalk": [
+          "Señala dónde esperarías y cuéntale a tu compañero qué estás observando."
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste en la ruta de la barredora?",
+          "¿Qué parte del laberinto le mostrarías a un amigo?",
+          "¿Qué camino te gustaría probar otro día?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Buscar los símbolos del mapa",
+            "minutes": 3
+          },
+          {
+            "label": "Observar y probar rutas",
+            "minutes": 12
+          },
+          {
+            "label": "Conversar sobre un camino",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-move-measure": {
+      "en": {
+        "title": "Move, Measure & Improve",
+        "instructions": "Set power and aim for each flag. Change one setting, record a coach card, then try the new target.",
+        "setup": "Point out the ruler and flag. Ask older learners for a prediction before each test.",
+        "rephrase": "Ask, “Which landing was closer? What did you change?”",
+        "whenStuck": "Compare the distance to the flag. A longer throw can miss by more. Restore the first setting and test again.",
+        "objectives": [
+          "Compare two measurements and describe a change between attempts."
+        ],
+        "vocabulary": [
+          {
+            "term": "Retry",
+            "definition": "Try an event again."
+          },
+          {
+            "term": "Compare",
+            "definition": "Look at two results side by side."
+          }
+        ],
+        "prerequisites": [
+          "Notice when one number is larger, smaller, or the same."
+        ],
+        "misconceptions": [
+          "Trying something new may give the same or a lower score; it still gives you something to compare."
+        ],
+        "materials": ["A device and optional paper for two scores."],
+        "discussionBefore": [
+          "How could you tell if two tries turned out differently?"
+        ],
+        "turnAndTalk": [
+          "Point to your first result. What would you like to keep the same on your retry?"
+        ],
+        "discussionAfter": [
+          "What amazing thing did you learn from trying an event twice?",
+          "Which movement felt different the second time?",
+          "What experiment would you try if you had one more turn?"
+        ],
+        "prepMinutes": 4,
+        "estimatedMinutes": 21,
+        "pacingGuide": [
+          {
+            "label": "Explore the controls",
+            "minutes": 4
+          },
+          {
+            "label": "Try each event and retry one",
+            "minutes": 12
+          },
+          {
+            "label": "Compare two results",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Mueve, Mide y Mejora",
+        "instructions": "Elijan la potencia y apunten a cada bandera. Cambien un ajuste, guarden una tarjeta y prueben la nueva meta.",
+        "setup": "Señalen la regla y la bandera. En los grados 3 a 5, pidan una predicción antes de cada prueba.",
+        "rephrase": "Pregunten qué resultado quedó más cerca y qué cambió.",
+        "whenStuck": "Comparen la distancia a la bandera. Llegar más lejos puede alejarse de la meta. Recuperen el ajuste inicial y prueben de nuevo.",
+        "objectives": [
+          "Comparar dos medidas y describir un cambio entre intentos."
+        ],
+        "vocabulary": [
+          {
+            "term": "Reintento",
+            "definition": "Hacer una prueba otra vez."
+          },
+          {
+            "term": "Comparar",
+            "definition": "Mirar dos resultados uno junto al otro."
+          }
+        ],
+        "prerequisites": [
+          "Reconocer cuándo un número es mayor, menor o igual a otro."
+        ],
+        "misconceptions": [
+          "Un cambio puede dar una puntuación igual o menor; aun así se pueden comparar los intentos."
+        ],
+        "materials": [
+          "Un dispositivo y, si se desea, papel para anotar dos marcas."
+        ],
+        "discussionBefore": [
+          "¿Cómo te darías cuenta de que dos intentos salieron distintos?"
+        ],
+        "turnAndTalk": [
+          "Señala tu primera marca. ¿Qué te gustaría mantener igual al repetir?"
+        ],
+        "discussionAfter": [
+          "¿Qué descubriste que te pareció increíble al hacer dos veces una prueba?",
+          "¿Qué movimiento se sintió distinto la segunda vez?",
+          "¿Qué experimentarías si tuvieras otro turno?"
+        ],
+        "prepMinutes": 4,
+        "estimatedMinutes": 21,
+        "pacingGuide": [
+          {
+            "label": "Explorar los controles",
+            "minutes": 4
+          },
+          {
+            "label": "Probar los eventos y repetir uno",
+            "minutes": 12
+          },
+          {
+            "label": "Comparar dos resultados",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-sky-shield": {
+      "en": {
+        "title": "Sky Shield Patterns",
+        "instructions": "Watch which lanes the lights fall in. Look for a repeating part and place the shield where you think the next light will fall.",
+        "setup": "Point out the lanes and the shield. Practice tapping out a short repeating rhythm together.",
+        "rephrase": "Say, “Show me the bit you saw happen again. Where might the next light land?”",
+        "whenStuck": "Slow down off-screen: point to the lanes in the order the child noticed. Invite them to make a guess and move their own shield.",
+        "objectives": [
+          "Notice a repeating sequence and use it to predict the next lane."
+        ],
+        "vocabulary": [
+          {
+            "term": "Pattern",
+            "definition": "A part that repeats in order."
+          },
+          {
+            "term": "Predict",
+            "definition": "Make a guess from what you noticed."
+          }
+        ],
+        "prerequisites": ["Follow a short order of sounds or places."],
+        "misconceptions": [
+          "The last light is only one clue; the repeating part can include several lights."
+        ],
+        "materials": ["A device; optional counters for marking lanes."],
+        "discussionBefore": [
+          "What pattern could you make with two claps and a tap?"
+        ],
+        "turnAndTalk": [
+          "Point or tap along as the lights fall. Which part would you like to watch again?"
+        ],
+        "discussionAfter": [
+          "What amazing thing did you notice in the falling lights?",
+          "Which pattern would you like to act out for a friend?",
+          "What pattern would you invent for the sky?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Make a pattern",
+            "minutes": 3
+          },
+          {
+            "label": "Watch, predict, and place the shield",
+            "minutes": 12
+          },
+          {
+            "label": "Share a pattern",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Escudo del Cielo",
+        "instructions": "Observen por qué carriles caen las luces. Busquen la parte que se repite y coloquen el escudo donde crean que caerá la siguiente luz.",
+        "setup": "Señalen los carriles y el escudo. Practiquen juntos un ritmo corto que se repita.",
+        "rephrase": "Digan: «Muéstrame la parte que viste otra vez. ¿Dónde podría caer la próxima luz?»",
+        "whenStuck": "Fuera de la pantalla, señalen despacio los carriles en el orden que notó el niño. Invítenlo a hacer una predicción y colocar su propio escudo.",
+        "objectives": [
+          "Notar una secuencia que se repite y predecir el siguiente carril."
+        ],
+        "vocabulary": [
+          {
+            "term": "Patrón",
+            "definition": "Una parte que se repite en orden."
+          },
+          {
+            "term": "Predecir",
+            "definition": "Imaginar qué sigue a partir de lo observado."
+          }
+        ],
+        "prerequisites": ["Seguir un orden breve de sonidos o lugares."],
+        "misconceptions": [
+          "La última luz es solo una pista; la parte que se repite puede incluir varias luces."
+        ],
+        "materials": [
+          "Un dispositivo; fichas opcionales para marcar carriles."
+        ],
+        "discussionBefore": [
+          "¿Qué patrón podrías hacer con dos palmadas y un golpecito?"
+        ],
+        "turnAndTalk": [
+          "Marca el ritmo de las luces con el dedo. ¿Qué parte te gustaría observar otra vez?"
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste al ver caer las luces?",
+          "¿Qué patrón te gustaría representar para un amigo?",
+          "¿Qué patrón inventarías para el cielo?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Crear un patrón",
+            "minutes": 3
+          },
+          {
+            "label": "Observar, predecir y colocar el escudo",
+            "minutes": 12
+          },
+          {
+            "label": "Compartir un patrón",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-fast-lane": {
+      "en": {
+        "title": "Fast Lane Signals",
+        "instructions": "Look at the signals, then pick a lane for the cart. A check means open, a cross means blocked, and a warning means it may close. When a preview appears, look ahead.",
+        "setup": "Find the three lanes and their symbols. Name or point to each symbol before starting.",
+        "rephrase": "Say, “Show a lane the cart can use now. What does the next signal make you wonder?”",
+        "whenStuck": "Cover the preview briefly if there is too much to look at. Let the child compare two current symbols, uncover the preview, and choose the lane themselves.",
+        "objectives": ["Use signs and a preview to make a route choice."],
+        "vocabulary": [
+          {
+            "term": "Signal",
+            "definition": "A sign that tells you about a lane."
+          },
+          {
+            "term": "Caution",
+            "definition": "A warning that a lane may close."
+          }
+        ],
+        "prerequisites": ["Match a symbol in the legend to one in a lane."],
+        "misconceptions": [
+          "A warning is different from a blocked lane. An open lane now can change on the next turn."
+        ],
+        "materials": [
+          "A device; optional paper with a check, cross, and warning symbol."
+        ],
+        "discussionBefore": [
+          "Where have you seen a sign that helped you choose a way to go?"
+        ],
+        "turnAndTalk": [
+          "Show a partner a lane you are thinking about. What caught your eye?"
+        ],
+        "discussionAfter": [
+          "What amazing thing did you notice when you looked ahead?",
+          "Which signal would you like to redesign?",
+          "Where else might looking ahead help your cart?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 18,
+        "pacingGuide": [
+          {
+            "label": "Look at the signs",
+            "minutes": 3
+          },
+          {
+            "label": "Choose lanes and preview changes",
+            "minutes": 10
+          },
+          {
+            "label": "Share a choice",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Señales de Carril",
+        "instructions": "Miren las señales y elijan un carril para el carrito. Una marca de verificación indica paso libre; una cruz, paso cerrado; y una advertencia, que podría cerrarse. Cuando aparezca la vista previa, miren qué viene.",
+        "setup": "Busquen los tres carriles y sus símbolos. Nombren o señalen cada símbolo antes de empezar.",
+        "rephrase": "Digan: «Señala un carril que puedas usar ahora. ¿Qué te hace pensar la señal que viene?»",
+        "whenStuck": "Si hay demasiado que mirar, tapen la vista previa un momento. Dejen que el niño compare dos símbolos; luego destapen la vista previa y dejen que elija el carril.",
+        "objectives": ["Usar señales y una vista previa para elegir una ruta."],
+        "vocabulary": [
+          {
+            "term": "Señal",
+            "definition": "Signo que da información sobre un carril."
+          },
+          {
+            "term": "Precaución",
+            "definition": "Aviso de que un carril podría cerrarse."
+          }
+        ],
+        "prerequisites": [
+          "Relacionar un símbolo de la leyenda con el de un carril."
+        ],
+        "misconceptions": [
+          "Una advertencia no significa que el carril ya esté cerrado. Un carril abierto ahora puede cambiar en el próximo turno."
+        ],
+        "materials": [
+          "Un dispositivo; papel con los tres símbolos si se desea."
+        ],
+        "discussionBefore": [
+          "¿Dónde has visto una señal que te ayudó a escoger un camino?"
+        ],
+        "turnAndTalk": [
+          "Señálale a un compañero un carril que estás considerando. ¿Qué te llamó la atención?"
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste al mirar lo que venía?",
+          "¿Qué señal te gustaría diseñar de otra manera?",
+          "¿En qué otro lugar ayudaría al carrito mirar hacia delante?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 18,
+        "pacingGuide": [
+          {
+            "label": "Observar las señales",
+            "minutes": 3
+          },
+          {
+            "label": "Elegir carriles y anticipar cambios",
+            "minutes": 10
+          },
+          {
+            "label": "Compartir una decisión",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-qualify-tune-race": {
+      "en": {
+        "title": "Qualify, Tune, Race",
+        "instructions": "Steer through a first run, choose one upgrade, then drive again and compare the results.",
+        "setup": "Open the steering controls. Make a space for each run on a scrap of paper and let partners choose who steers first.",
+        "rephrase": "Say, “What one thing would you like to change? Let’s see what happens when you drive again.”",
+        "whenStuck": "If the second run feels harder, point to one part the child wants to revisit. Invite them to tell or show what they might try; leave the steering and upgrade choice to them.",
+        "objectives": [
+          "Change one feature and compare observations across two runs."
+        ],
+        "vocabulary": [
+          {
+            "term": "Upgrade",
+            "definition": "A change you can try on the racer."
+          },
+          {
+            "term": "Test",
+            "definition": "Try something and notice what happens."
+          }
+        ],
+        "prerequisites": ["Steer left and right and notice a change."],
+        "misconceptions": [
+          "An upgrade does not guarantee a better result; driving choices can change the run too."
+        ],
+        "materials": ["A device and optional paper to sketch two runs."],
+        "discussionBefore": [
+          "What might you notice on the first run before changing anything?"
+        ],
+        "turnAndTalk": [
+          "Tell or show a partner what you want to watch on your second run."
+        ],
+        "discussionAfter": [
+          "What amazing thing did you notice when you changed the racer?",
+          "Which part of the two runs would you show someone?",
+          "What would you like to change in a future race?"
+        ],
+        "prepMinutes": 4,
+        "estimatedMinutes": 21,
+        "pacingGuide": [
+          {
+            "label": "Try steering and make a prediction",
+            "minutes": 4
+          },
+          {
+            "label": "Drive, choose one upgrade, and drive again",
+            "minutes": 12
+          },
+          {
+            "label": "Compare observations",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Prueba, Ajusta, Compite",
+        "instructions": "Conduzcan una primera carrera, elijan una mejora y vuelvan a conducir para comparar los resultados.",
+        "setup": "Abran los controles de dirección. Reserven un espacio en papel para cada carrera y dejen que la pareja decida quién conduce primero.",
+        "rephrase": "Digan: «¿Qué cosa te gustaría cambiar? Veamos qué pasa cuando vuelvas a conducir».",
+        "whenStuck": "Si la segunda carrera resulta difícil, señalen una parte que el niño quiera volver a ver. Invítenlo a contar o mostrar qué probaría; dejen que él conduzca y elija la mejora.",
+        "objectives": [
+          "Cambiar una característica y comparar lo observado en dos carreras."
+        ],
+        "vocabulary": [
+          {
+            "term": "Mejora",
+            "definition": "Cambio que puedes probar en el vehículo."
+          },
+          {
+            "term": "Prueba",
+            "definition": "Intento que permite observar lo que sucede."
+          }
+        ],
+        "prerequisites": [
+          "Girar a la izquierda y a la derecha y notar un cambio."
+        ],
+        "misconceptions": [
+          "Una mejora no garantiza una mejor marca; las decisiones al conducir también influyen."
+        ],
+        "materials": [
+          "Un dispositivo y papel opcional para dibujar las dos carreras."
+        ],
+        "discussionBefore": [
+          "¿En qué te gustaría fijarte durante la primera carrera, antes de cambiar algo?"
+        ],
+        "turnAndTalk": [
+          "Cuéntale o muéstrale a un compañero qué observarás en tu segunda carrera."
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste al cambiar tu vehículo?",
+          "¿Qué parte de las dos carreras le mostrarías a alguien?",
+          "¿Qué te gustaría cambiar en otra carrera?"
+        ],
+        "prepMinutes": 4,
+        "estimatedMinutes": 21,
+        "pacingGuide": [
+          {
+            "label": "Probar los controles y hacer una predicción",
+            "minutes": 4
+          },
+          {
+            "label": "Conducir, elegir una mejora y volver a conducir",
+            "minutes": 12
+          },
+          {
+            "label": "Comparar observaciones",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-track-maker": {
+      "en": {
+        "title": "Boost Track Builder",
+        "instructions": "Place track pieces, ride the track, and change a piece after watching what the bike does.",
+        "setup": "Open the builder and point out a straight and a bend. Leave room to trace a route with a finger.",
+        "rephrase": "Say, “Make a turn you want to try. What happens when the bike reaches it?”",
+        "whenStuck": "Let the child trace the bend where the ride changed. Offer to read the piece names; let the child edit and ride again.",
+        "objectives": [
+          "Design and revise a track using observations from a ride."
+        ],
+        "vocabulary": [
+          {
+            "term": "Curve",
+            "definition": "A bend in a path."
+          }
+        ],
+        "prerequisites": ["Notice straight and curved paths."],
+        "misconceptions": [
+          "A wobble is feedback about the track; it does not mean the whole track must be rebuilt."
+        ],
+        "materials": [
+          "One device per child or pair; optional paper for a track sketch."
+        ],
+        "discussionBefore": ["What kind of ride would you like to make?"],
+        "turnAndTalk": [
+          "Show your partner one spot you want to watch on the next ride."
+        ],
+        "discussionAfter": [
+          "What amazing thing did you notice on your track?",
+          "Which bend would you show a friend?",
+          "What might you change for another ride?"
+        ],
+        "prepMinutes": 4,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Explore the pieces",
+            "minutes": 4
+          },
+          {
+            "label": "Build, ride, and revise",
+            "minutes": 12
+          },
+          {
+            "label": "Share a track idea",
+            "minutes": 4
+          }
+        ]
+      },
+      "es": {
+        "title": "Constructor de pistas de Boost",
+        "instructions": "Coloquen piezas, prueben la pista y cambien una pieza después de observar la moto.",
+        "setup": "Abran el constructor y señalen una recta y una curva. Dejen espacio para trazar la ruta con el dedo.",
+        "rephrase": "Digan: «Crea una curva que quieras probar. ¿Qué pasa cuando llega la moto?»",
+        "whenStuck": "Inviten al niño a señalar dónde cambió el recorrido. Lean los nombres de las piezas si hace falta y dejen que el niño edite y vuelva a probar.",
+        "objectives": [
+          "Diseñar y revisar una pista a partir de lo observado durante el recorrido."
+        ],
+        "vocabulary": [
+          {
+            "term": "Curva",
+            "definition": "Parte del camino que cambia de dirección."
+          }
+        ],
+        "prerequisites": ["Distinguir caminos rectos y curvos."],
+        "misconceptions": [
+          "Si la moto se tambalea, da una pista sobre esa parte del recorrido; no hace falta empezar de cero."
+        ],
+        "materials": [
+          "Un dispositivo por niño o pareja; papel opcional para dibujar una pista."
+        ],
+        "discussionBefore": ["¿Qué clase de recorrido te gustaría crear?"],
+        "turnAndTalk": [
+          "Muéstrale a tu compañero un lugar que quieras observar al volver a probar."
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste en tu pista?",
+          "¿Qué curva le mostrarías a un amigo?",
+          "¿Qué te gustaría cambiar para otro recorrido?"
+        ],
+        "prepMinutes": 4,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Explorar las piezas",
+            "minutes": 4
+          },
+          {
+            "label": "Crear, probar y revisar",
+            "minutes": 12
+          },
+          {
+            "label": "Compartir una idea",
+            "minutes": 4
+          }
+        ]
+      }
+    },
+    "k2-stem-great-work": {
+      "en": {
+        "title": "The Great Work",
+        "instructions": "Build a machine, arrange its instructions, run it, then revise and save a version.",
+        "setup": "Open the studio and locate the parts, instructions, and Run control.",
+        "rephrase": "Say, “Show me a part you want to move. What should it do first?”",
+        "whenStuck": "Follow one part for one step together. Let the child pick an instruction to change and keep control of the next run.",
+        "objectives": [
+          "Use an ordered set of instructions to test and revise a machine."
+        ],
+        "vocabulary": [
+          {
+            "term": "Instruction",
+            "definition": "One action a machine is asked to take."
+          }
+        ],
+        "prerequisites": ["Recognize first and next."],
+        "misconceptions": [
+          "A machine follows the steps it was given even when the result is unexpected."
+        ],
+        "materials": ["A device with the studio open; optional paper arrows."],
+        "discussionBefore": ["What would you like your machine to do?"],
+        "turnAndTalk": [
+          "Point to one instruction and show your partner what you notice on the next run."
+        ],
+        "discussionAfter": [
+          "What amazing thing did your machine do today?",
+          "Which version would you like someone to see?",
+          "What might your next machine do differently?"
+        ],
+        "prepMinutes": 4,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Meet the parts",
+            "minutes": 4
+          },
+          {
+            "label": "Build, run, and save a version",
+            "minutes": 12
+          },
+          {
+            "label": "Discuss a change",
+            "minutes": 4
+          }
+        ]
+      },
+      "es": {
+        "title": "La Gran Obra",
+        "instructions": "Construyan una máquina, ordenen sus instrucciones, pónganla en marcha y guarden una versión después de revisarla.",
+        "setup": "Abran el taller y busquen las piezas, las instrucciones y el control para iniciar.",
+        "rephrase": "Digan: «Señala la pieza que quieres mover. ¿Qué debería hacer primero?»",
+        "whenStuck": "Observen una sola pieza durante un paso. Dejen que el niño elija qué instrucción cambiar y que inicie la siguiente prueba.",
+        "objectives": [
+          "Usar instrucciones ordenadas para probar y revisar una máquina."
+        ],
+        "vocabulary": [
+          {
+            "term": "Instrucción",
+            "definition": "Una acción que le pides a la máquina."
+          }
+        ],
+        "prerequisites": ["Reconocer qué ocurre primero y qué sigue."],
+        "misconceptions": [
+          "La máquina sigue los pasos indicados aunque el resultado sorprenda."
+        ],
+        "materials": [
+          "Un dispositivo con el taller abierto; flechas de papel opcionales."
+        ],
+        "discussionBefore": ["¿Qué te gustaría que hiciera tu máquina?"],
+        "turnAndTalk": [
+          "Señala una instrucción y muéstrale a tu compañero qué notas en la siguiente prueba."
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble hizo hoy tu máquina?",
+          "¿Qué versión te gustaría mostrar?",
+          "¿Qué podría hacer de otra manera tu próxima máquina?"
+        ],
+        "prepMinutes": 4,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Conocer las piezas",
+            "minutes": 4
+          },
+          {
+            "label": "Construir, probar y guardar una versión",
+            "minutes": 12
+          },
+          {
+            "label": "Conversar sobre un cambio",
+            "minutes": 4
+          }
+        ]
+      }
+    },
+    "k2-stem-echo-avenue": {
+      "en": {
+        "title": "Echo Avenue",
+        "instructions": "Give two performers sounds and movements, play their duet, then revise something you heard or saw.",
+        "setup": "Open the duet editor and check the volume. Partners can follow the movements if they prefer to play quietly.",
+        "rephrase": "Say, “Show what the first performer will do. When would you like the second to join?”",
+        "whenStuck": "Try one performer and one beat first. Read the choices aloud and invite the child to pick the next sound or movement.",
+        "objectives": [
+          "Arrange actions in time and describe how changing one affects a duet."
+        ],
+        "vocabulary": [
+          {
+            "term": "Duet",
+            "definition": "A piece made by two performers together."
+          }
+        ],
+        "prerequisites": ["Follow a short rhythm by tapping or pointing."],
+        "misconceptions": [
+          "The performers do not have to do the same thing on every beat."
+        ],
+        "materials": [
+          "A device; a quiet volume setting or headphones if preferred."
+        ],
+        "discussionBefore": ["What could two performers do together?"],
+        "turnAndTalk": [
+          "Tap or point when each performer joins. What would you like to change?"
+        ],
+        "discussionAfter": [
+          "What amazing thing did you notice about your duet?",
+          "Which moment would you like to play again?",
+          "What would a different ending look or sound like?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Try a beat",
+            "minutes": 4
+          },
+          {
+            "label": "Build and revise a duet",
+            "minutes": 11
+          },
+          {
+            "label": "Play or describe a favorite part",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Avenida del Eco",
+        "instructions": "Elijan sonidos y movimientos para dos artistas, reproduzcan el dúo y revisen algo que hayan oído o visto.",
+        "setup": "Abran el editor del dúo y ajusten el volumen. Se pueden seguir los movimientos si prefieren jugar en silencio.",
+        "rephrase": "Digan: «Muéstrame qué hará el primer artista. ¿Cuándo te gustaría que entrara el segundo?»",
+        "whenStuck": "Prueben primero con un artista y un pulso. Lean las opciones y dejen que el niño elija el siguiente sonido o movimiento.",
+        "objectives": [
+          "Ordenar acciones en el tiempo y observar cómo un cambio afecta al dúo."
+        ],
+        "vocabulary": [
+          {
+            "term": "Dúo",
+            "definition": "Una pieza que hacen dos artistas juntos."
+          }
+        ],
+        "prerequisites": [
+          "Seguir un ritmo breve señalando o dando golpecitos."
+        ],
+        "misconceptions": [
+          "Los artistas no tienen que hacer lo mismo en cada pulso."
+        ],
+        "materials": [
+          "Un dispositivo; volumen bajo o auriculares, según se prefiera."
+        ],
+        "discussionBefore": ["¿Qué podrían hacer juntos dos artistas?"],
+        "turnAndTalk": [
+          "Marca cuándo entra cada artista. ¿Qué te gustaría cambiar?"
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste en tu dúo?",
+          "¿Qué momento te gustaría repetir?",
+          "¿Cómo se vería o sonaría otro final?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Probar un pulso",
+            "minutes": 4
+          },
+          {
+            "label": "Crear y revisar un dúo",
+            "minutes": 11
+          },
+          {
+            "label": "Compartir una parte favorita",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-waterworks": {
+      "en": {
+        "title": "Waterworks",
+        "instructions": "Build a route from the water source to a field. Run the water, watch where it goes, and revise the channel.",
+        "setup": "Find the source, channel tool, field tool, and flow button. Let the child trace a possible path before building.",
+        "rephrase": "Say, “Where does the water start? Show a path you want it to take to your field.”",
+        "whenStuck": "Follow the water to the last wet square. Ask where the child wants to place the next piece and let them try it.",
+        "objectives": ["Design and test a channel that waters a field."],
+        "vocabulary": [
+          {
+            "term": "Channel",
+            "definition": "A path that carries water."
+          }
+        ],
+        "prerequisites": ["Follow a route between neighboring squares."],
+        "misconceptions": [
+          "Putting a field on the board does not connect it to the water source."
+        ],
+        "materials": ["One device; optional paper for drawing the route."],
+        "discussionBefore": [
+          "Where would you put a field if you wanted water to reach it?"
+        ],
+        "turnAndTalk": [
+          "Point to where the water goes first. Where would you like it to go next?"
+        ],
+        "discussionAfter": [
+          "What amazing thing did you notice when the water flowed?",
+          "Which part of your waterway would you show someone?",
+          "What other route might you try?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Find the source and field",
+            "minutes": 3
+          },
+          {
+            "label": "Build, run, and change a waterway",
+            "minutes": 12
+          },
+          {
+            "label": "Share a discovery",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Taller de agua",
+        "instructions": "Construyan una ruta desde la fuente hasta un campo. Dejen correr el agua, observen adónde llega y revisen el canal.",
+        "setup": "Localicen la fuente, las herramientas de canal y campo y el botón para soltar el agua. Inviten al niño a trazar una ruta antes de construir.",
+        "rephrase": "Digan: «¿De dónde sale el agua? Muéstrame el camino que quieres que siga hasta tu campo».",
+        "whenStuck": "Sigan el agua hasta la última casilla mojada. Pregunten dónde quiere poner el niño la siguiente pieza y dejen que lo pruebe.",
+        "objectives": ["Diseñar y probar un canal que riegue un campo."],
+        "vocabulary": [
+          {
+            "term": "Canal",
+            "definition": "Un camino por el que pasa el agua."
+          }
+        ],
+        "prerequisites": ["Seguir una ruta entre casillas vecinas."],
+        "misconceptions": [
+          "Colocar un campo no lo conecta por sí solo a la fuente."
+        ],
+        "materials": ["Un dispositivo; papel opcional para dibujar la ruta."],
+        "discussionBefore": [
+          "¿Dónde pondrías un campo para que le llegara agua?"
+        ],
+        "turnAndTalk": [
+          "Señala adónde va primero el agua. ¿Adónde te gustaría que fuera después?"
+        ],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste cuando fluyó el agua?",
+          "¿Qué parte de tu canal le mostrarías a alguien?",
+          "¿Qué otra ruta te gustaría probar?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Buscar la fuente y el campo",
+            "minutes": 3
+          },
+          {
+            "label": "Construir, probar y cambiar un canal",
+            "minutes": 12
+          },
+          {
+            "label": "Compartir un descubrimiento",
+            "minutes": 5
+          }
+        ]
+      }
+    },
+    "k2-stem-biome-buddy": {
+      "en": {
+        "title": "Biome Buddy",
+        "instructions": "Choose a home, build a creature, and test it. Change a trait or its home and review what the test shows.",
+        "setup": "Open the creature builder. Locate the home choices, body parts, and Test control.",
+        "rephrase": "Say, “What is one thing you want to change? Let’s look at what happens in this home.”",
+        "whenStuck": "Invite the child to point to one part and one result. Offer to read the explanation while they choose the next change.",
+        "objectives": [
+          "Compare how a change in a creature or its environment affects its fit."
+        ],
+        "vocabulary": [
+          {
+            "term": "Trait",
+            "definition": "A feature of a creature, such as fins or ears."
+          }
+        ],
+        "prerequisites": [
+          "Notice a difference between two creatures or homes."
+        ],
+        "misconceptions": [
+          "There is no single best creature for every home; the results describe a fit."
+        ],
+        "materials": ["A device; optional paper for sketching a creature."],
+        "discussionBefore": ["What might help a creature move in water?"],
+        "turnAndTalk": [
+          "Point to one thing that stayed the same and one thing you changed."
+        ],
+        "discussionAfter": [
+          "What amazing thing did you notice about your buddy?",
+          "Which trait would you like to tell someone about?",
+          "What other home would you like to try?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Choose a home",
+            "minutes": 3
+          },
+          {
+            "label": "Build, test, and compare",
+            "minutes": 12
+          },
+          {
+            "label": "Share a creature idea",
+            "minutes": 5
+          }
+        ]
+      },
+      "es": {
+        "title": "Compañero de bioma",
+        "instructions": "Elijan un hábitat, creen una criatura y pónganla a prueba. Cambien un rasgo o su hábitat y revisen el resultado.",
+        "setup": "Abran el constructor y localicen los hábitats, las partes del cuerpo y el control para hacer una prueba.",
+        "rephrase": "Digan: «¿Qué cosa quieres cambiar? Veamos qué ocurre en este hábitat».",
+        "whenStuck": "Inviten al niño a señalar una parte y un resultado. Lean la explicación si lo desea y dejen que elija el siguiente cambio.",
+        "objectives": [
+          "Comparar cómo cambia la adaptación de una criatura al modificar un rasgo o su entorno."
+        ],
+        "vocabulary": [
+          {
+            "term": "Rasgo",
+            "definition": "Una característica de una criatura, como las aletas o las orejas."
+          }
+        ],
+        "prerequisites": [
+          "Notar una diferencia entre dos criaturas o dos hábitats."
+        ],
+        "misconceptions": [
+          "No hay una criatura ideal para todos los hábitats; el resultado describe cómo se adapta."
+        ],
+        "materials": [
+          "Un dispositivo; papel opcional para dibujar la criatura."
+        ],
+        "discussionBefore": [
+          "¿Qué podría ayudar a una criatura a moverse por el agua?"
+        ],
+        "turnAndTalk": ["Señala algo que quedó igual y algo que cambiaste."],
+        "discussionAfter": [
+          "¿Qué cosa increíble notaste en tu criatura?",
+          "¿De qué rasgo te gustaría hablar con alguien?",
+          "¿Qué otro hábitat te gustaría probar?"
+        ],
+        "prepMinutes": 3,
+        "estimatedMinutes": 20,
+        "pacingGuide": [
+          {
+            "label": "Elegir un hábitat",
+            "minutes": 3
+          },
+          {
+            "label": "Crear, probar y comparar",
+            "minutes": 12
+          },
+          {
+            "label": "Compartir una idea",
+            "minutes": 5
+          }
+        ]
+      }
+    }
+  }
+}

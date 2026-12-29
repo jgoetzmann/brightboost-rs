@@ -1,0 +1,81 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH me AS MATERIALIZED (\n                 SELECT id FROM \"User\"\n                 WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3))\n               ), made AS (\n                 INSERT INTO \"PathwayDailyGoal\" (id, \"userId\", date, goals, \"createdAt\", \"updatedAt\")\n                 SELECT $5, id, $6,\n                        CASE (SELECT \"dailyGoalLevel\" FROM \"PathwayOnboarding\" WHERE \"userId\" = me.id)\n                          WHEN 'light' THEN $8::text::jsonb WHEN 'heavy' THEN $9::text::jsonb\n                          ELSE $10::text::jsonb END, $7, $7\n                 FROM me\n                 WHERE NOT EXISTS (\n                   SELECT 1 FROM \"PathwayDailyGoal\" WHERE \"userId\" = me.id AND date = $6)\n                 ON CONFLICT DO NOTHING\n                 RETURNING *\n               )\n               SELECT d.id AS \"id!\", d.\"userId\" AS \"userId!\", d.date AS \"date!\",\n                      d.goals::text AS \"goals!: Json\", d.\"allComplete\" AS \"allComplete!\",\n                      d.\"bonusAwarded\" AS \"bonusAwarded!\", d.\"createdAt\" AS \"createdAt!: Date\",\n                      d.\"updatedAt\" AS \"updatedAt!: Date\"\n               FROM me JOIN (\n                 SELECT * FROM \"PathwayDailyGoal\" WHERE \"userId\" = $1 AND date = $6\n                 UNION ALL SELECT * FROM made) d ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "userId!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "date!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "goals!: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "allComplete!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "bonusAwarded!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "createdAt!: Date",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "updatedAt!: Date",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Date",
+        "Timestamp",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "913e7c6c1d0ec82c4f686ea79649d7f7df222138d895cc6340a05ca3aee4e03a"
+}

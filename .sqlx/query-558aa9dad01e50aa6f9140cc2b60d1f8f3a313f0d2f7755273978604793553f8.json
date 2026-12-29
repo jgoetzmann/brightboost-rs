@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ARRAY(SELECT \"activityId\" FROM \"Progress\"\n                        WHERE \"studentId\" = $1 AND status = 'COMPLETED') AS \"completed!\",\n                  (SELECT archetype::text FROM \"Avatar\"\n                   WHERE \"studentId\" = $1 AND stage = 'SPECIALIZED') AS specialty",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "completed!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "specialty",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "558aa9dad01e50aa6f9140cc2b60d1f8f3a313f0d2f7755273978604793553f8"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH changed AS (\n             UPDATE \"User\" SET password = $3, \"updatedAt\" = $4 WHERE id = $1 RETURNING id)\n           UPDATE \"PasswordResetToken\" r SET \"usedAt\" = $4 FROM changed\n           WHERE r.id = $2 AND r.\"userId\" = changed.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1f3295cc91e20f586ea52725e91b8f3dfc31fb9bcc15f7849ef762b1b2903192"
+}

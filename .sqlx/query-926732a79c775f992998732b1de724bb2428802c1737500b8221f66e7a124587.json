@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id AS \"id?\", c.content::text AS \"content: Json\",\n                  c.\"updatedAt\" AS \"updatedAt?: Date\"\n           FROM \"Enrollment\" e\n           LEFT JOIN \"Creation\" c ON c.\"courseId\" = e.\"courseId\" AND c.\"authorId\" = e.\"studentId\"\n             AND c.type = $3\n           WHERE e.\"studentId\" = $1 AND e.\"courseId\" = $2\n           ORDER BY c.\"updatedAt\" DESC, c.id ASC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "content: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "updatedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "updatedAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "926732a79c775f992998732b1de724bb2428802c1737500b8221f66e7a124587"
+}

@@ -1,0 +1,179 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id AS class, c.name, c.\"gradeBand\", a.id AS \"id?\", v.id AS \"variant?\",\n                  f.key AS \"key?\", f.title AS \"family?\", f.\"iconEmoji\" AS \"iconEmoji?\",\n                  v.title AS \"title?\", v.subtitle AS \"subtitle?\", v.\"moduleSlug\" AS \"moduleSlug?\",\n                  v.\"contentConfig\"::text AS \"contentConfig: Json\",\n                  a.\"orderIndex\" AS \"orderIndex?\", a.\"dueAt\" AS \"dueAt?: Date\"\n           FROM (SELECT \"courseId\", row_number() OVER () AS n FROM \"Enrollment\"\n                 WHERE \"studentId\" = $1) e\n           JOIN \"Course\" c ON c.id = e.\"courseId\"\n           LEFT JOIN (\"ClassModuleAssignment\" a\n                      JOIN \"ModuleVariant\" v ON v.id = a.\"moduleVariantId\" AND v.status = 'active'\n                      JOIN \"ModuleFamily\" f ON f.id = v.\"familyId\")\n             ON a.\"courseId\" = c.id AND NOT a.\"isLocked\" AND v.band = c.\"gradeBand\"\n           ORDER BY e.n, a.\"orderIndex\" ASC, a.id ASC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "class",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "gradeBand",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "gradeBand"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ClassModuleAssignment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "variant?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "key?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleFamily\"",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "family?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleFamily\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "iconEmoji?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleFamily\"",
+            "name": "iconEmoji"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "title?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "subtitle?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "subtitle"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "moduleSlug?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "contentConfig: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "orderIndex?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"ClassModuleAssignment\"",
+            "name": "orderIndex"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "dueAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"ClassModuleAssignment\"",
+            "name": "dueAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      false,
+      true
+    ]
+  },
+  "hash": "d39de93a788439cc38ad58949e9a6b9d702fd5e27c9f1d34931d41264459aa65"
+}

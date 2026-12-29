@@ -1,0 +1,104 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"PulseResponse\"\n             (id, \"respondentId\", \"courseId\", kind, score, answers, \"createdAt\")\n           SELECT $6, $1, e.\"courseId\", $7, $8, $9::text::jsonb, $10\n           FROM \"Enrollment\" e\n           WHERE e.\"studentId\" = $1 AND e.\"courseId\" = $5 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           RETURNING id, \"respondentId\", \"courseId\", kind, score,\n                     answers::text AS \"answers: Json\", \"createdAt\" AS \"createdAt: Date\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PulseResponse\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "respondentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PulseResponse\"",
+            "name": "respondentId"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "courseId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PulseResponse\"",
+            "name": "courseId"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PulseResponse\"",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "score",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PulseResponse\"",
+            "name": "score"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "answers: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PulseResponse\"",
+            "name": "createdAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "7e27e2da7cbeaa14baed4208d1dc89f8fe6e1d1eaf6d1fce75149feba87e0d49"
+}
