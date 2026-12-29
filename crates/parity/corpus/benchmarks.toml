@@ -32,3 +32,89 @@ step = [
   { get = ["/api/teacher/benchmark-templates", "/api/teacher/courses/px-full/benchmarks", "/api/teacher/courses/px-full/benchmarks/growth"], as = "teacher", expect = 500 },
   { get = ["/api/student/courses/px-full/benchmarks", "/api/student/benchmarks/px-ba-pre"], as = "student", expect = 500 },
 ]
+
+[[scenario]]
+name = "assigning, closing and opening"
+as = "teacher"
+step = [
+  { post = "/api/teacher/courses/px-empty/benchmarks", json = { templateId = "px-bt-1", kind = "PRE", status = "CLOSED", id = "px-mine" }, expect = 201, but = [{}, { kind = "POST" }, { templateId = "px-bt-4" }] },
+  { post = "/api/teacher/courses/px-empty/benchmarks", json = { templateId = "px-bt-1", kind = "PRE" }, expect = 409, repeat = 2 },
+  { get = "/api/teacher/courses/px-empty/benchmarks", expect = 200 },
+  # Every issue is in the answer here, not only the first.
+  { post = "/api/teacher/courses/px-empty/benchmarks", json = { templateId = "px-bt-2", kind = "PRE" }, expect = 400, but = [
+    { templateId = "<absent>" }, { templateId = "" }, { templateId = 5, kind = "pre" }, { templateId = "<null>", kind = "<null>" }, { kind = "<absent>" }, { kind = 1 }, { templateId = "<absent>", kind = "<absent>" },
+  ] },
+  { post = "/api/teacher/courses/px-empty/benchmarks", bodies = ["", "[]", "null"], expect = 400 },
+  { post = "/api/teacher/courses/px-empty/benchmarks", json = { templateId = "nope", kind = "PRE" }, expect = 404 },
+  { post = "/api/teacher/courses/px-gone/benchmarks", bodies = ["{}"], expect = 404 },
+  { post = "/api/teacher/courses/px-empty/benchmarks", json = { templateId = "px-bt-2", kind = "PRE" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  { post = "/api/teacher/courses/px-empty/benchmarks", bodies = ["{\"templateId\":\"\\u0000\",\"kind\":\"PRE\"}"], expect = 500 },
+  { patch = "/api/teacher/courses/px-full/benchmarks/px-ba-pre", json = { status = "CLOSED", kind = "POST" }, expect = 200, repeat = 2 },
+  { post = "/api/student/benchmarks/px-ba-pre/submit", as = "student", bodies = ["{}"], expect = 400 },
+  { patch = "/api/teacher/courses/px-full/benchmarks/px-ba-pre", json = { status = "OPEN" }, expect = 200 },
+  { patch = "/api/teacher/courses/px-full/benchmarks/px-ba-pre", bodies = ["", "[]", "{}", "{\"status\":\"open\"}", "{\"status\":null}", "{\"status\":1}", "{\"status\":\"\"}"], expect = 400 },
+  { patch = ["/api/teacher/courses/px-full/benchmarks/px-ba-small", "/api/teacher/courses/px-full/benchmarks/nope", "/api/teacher/courses/px-gone/benchmarks/px-ba-pre"], json = { status = "OPEN" }, expect = 404 },
+  { patch = "/api/teacher/courses/px-gone/benchmarks/px-ba-pre", bodies = ["{}"], expect = 404 },
+  { patch = "/api/teacher/courses/px-full/benchmarks/px-ba-pre", json = { status = "OPEN" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  # "growth" is a name like any other here.
+  { patch = "/api/teacher/courses/px-full/benchmarks/growth", json = { status = "OPEN" }, expect = 404 },
+]
+
+[[scenario]]
+name = "submitting"
+as = "student"
+step = [
+  { post = "/api/student/benchmarks/px-ba-pre/submit", json = { answers = [{ questionId = "q2", selectedIndex = 0 }, { questionId = "q1", selectedIndex = 1 }], timeSpentS = 61, score = 99, studentId = "px-s01" }, expect = 201 },
+  { post = "/api/student/benchmarks/px-ba-pre/submit", json = { answers = [{ questionId = "q1", selectedIndex = 1 }, { questionId = "q2", selectedIndex = 0 }], timeSpentS = 61 }, expect = 409, repeat = 2 },
+  # The second check opens once the first is done, even if that is closed by then.
+  { patch = "/api/teacher/courses/px-full/benchmarks/px-ba-pre", as = "teacher", json = { status = "CLOSED" }, expect = 200 },
+  { post = "/api/student/benchmarks/px-ba-post/submit", json = { answers = [{ questionId = "q1", selectedIndex = 0, isCorrect = true }, { questionId = "q2", selectedIndex = 0.0 }], timeSpentS = 0 }, as = { student = 201, home = 201, s13 = 403, lonely = 403, teacher = 403, guest = 401 } },
+  { get = "/api/teacher/courses/px-full/benchmarks/growth", as = "teacher", expect = 200 },
+  { get = "/api/student/courses/px-full/benchmarks", expect = 200 },
+  # The defects in the order in which they are looked for. None writes.
+  { post = "/api/student/benchmarks/px-ba-odd/submit", as = "class_pin", expect = 400, json = { answers = [{ questionId = "a", selectedIndex = 1 }, { questionId = "b", selectedIndex = 0 }, { questionId = "c", selectedIndex = 0 }], timeSpentS = 1 }, but = [
+    {}, { answers = [{ questionId = "a", selectedIndex = 2 }, { questionId = "b", selectedIndex = 0 }, { questionId = "c", selectedIndex = 0 }] }, { answers = [{ questionId = "a", selectedIndex = 0 }, { questionId = "a", selectedIndex = 9 }, { questionId = "zz", selectedIndex = 0 }] },
+    { answers = [{ questionId = "zz", selectedIndex = 0 }] }, { answers = [{ questionId = "A", selectedIndex = 0 }] }, { answers = [{ questionId = "a", selectedIndex = 0 }] }, { answers = [{ questionId = "c", selectedIndex = 0 }] },
+  ] },
+  { sql = """UPDATE "BenchmarkTemplate" SET questions = '[{"id":"c","choices":["x"],"correctIndex":0,"skillTag":""},{"id":"a","choices":["x","y"],"skillTag":"tag"},{"id":"d","choices":["x","y"],"correctIndex":1,"skillTag":null}]' WHERE id = 'px-bt-4'""" },
+  { post = "/api/student/benchmarks/px-ba-odd/submit", as = { class_pin = 201, home = 201 }, json = { answers = [{ questionId = "d", selectedIndex = 0 }, { questionId = "a", selectedIndex = 0 }, { questionId = "c", selectedIndex = 0 }], timeSpentS = 86400 } },
+  { post = "/api/student/benchmarks/px-ba-many/submit", as = "class_pin", expect = 400, json = { answers = [{ questionId = "m1", selectedIndex = 0 }], timeSpentS = 1 }, but = [
+    {}, { answers = [] }, { answers = "<absent>" }, { answers = "<null>" }, { answers = { questionId = "m1" } }, { answers = ["m1"] }, { answers = [{}] }, { answers = [{ questionId = "", selectedIndex = 0 }] }, { answers = [{ questionId = "{{times:101:m}}", selectedIndex = 0 }] },
+    { answers = [{ questionId = 1, selectedIndex = -1 }, { questionId = "m1", selectedIndex = 101 }, { questionId = "m1", selectedIndex = 0.5 }, { questionId = "m1", selectedIndex = "1" }] }, { answers = [{ questionId = "m1", selectedIndex = "<raw:-1.5e3>" }] },
+    { timeSpentS = "<absent>" }, { timeSpentS = -1 }, { timeSpentS = 86401 }, { timeSpentS = 1.5 }, { timeSpentS = "1" }, { timeSpentS = "<null>" }, { timeSpentS = -1.5 }, { answers = [], timeSpentS = -1 }, { timeSpentS = "<raw:1e400>" },
+  ] },
+  { post = "/api/student/benchmarks/px-ba-many/submit", as = "class_pin", expect = 400, body_of = ["[", 200] },
+  { post = "/api/student/benchmarks/px-ba-many/submit", as = "class_pin", expect = 400, body = "{\"answers\":[{{times:200:{\"questionId\":\"m1\",\"selectedIndex\":0},}}{\"questionId\":\"m1\",\"selectedIndex\":0}],\"timeSpentS\":1}" },
+  { post = "/api/student/benchmarks/px-ba-many/submit", as = "class_pin", expect = 400, body = "{\"answers\":[{{times:199:{\"questionId\":\"m1\",\"selectedIndex\":0},}}{\"questionId\":\"m1\",\"selectedIndex\":0}],\"timeSpentS\":1}" },
+  { post = "/api/student/benchmarks/px-ba-many/submit", as = "class_pin", bodies = ["", "[]"], expect = 400 },
+  { post = "/api/student/benchmarks/px-ba-many/submit", as = "class_pin", expect = 201, json = { timeSpentS = 12, answers = [
+    { questionId = "m1", selectedIndex = 1 }, { questionId = "m2", selectedIndex = 1 }, { questionId = "m3", selectedIndex = 1 }, { questionId = "m4", selectedIndex = 1 }, { questionId = "m5", selectedIndex = 1 }, { questionId = "m6", selectedIndex = 1 },
+    { questionId = "m7", selectedIndex = 1 }, { questionId = "m8", selectedIndex = 1 }, { questionId = "m9", selectedIndex = 1 }, { questionId = "m10", selectedIndex = 1 }, { questionId = "m11", selectedIndex = 1 }, { questionId = "m12", selectedIndex = 1 },
+  ] } },
+  # What comes before the body: the assignment, whether it is open, the class.
+  { post = "/api/student/benchmarks/nope/submit", bodies = ["{}"], expect = 404 },
+  { post = "/api/student/benchmarks/px-ba-zero/submit", as = "lonely", bodies = ["{}"], expect = 400 },
+  { post = "/api/student/benchmarks/px-ba-many/submit", bodies = ["{}"], expect = 403 },
+  { post = "/api/student/benchmarks/px-ba-zpost/submit", as = { s01 = 400, student = 403 }, json = { answers = [{ questionId = "q1", selectedIndex = 0 }], timeSpentS = 1 } },
+  { post = "/api/student/benchmarks/px-ba-zpost/submit", bodies = ["{}"], expect = 400 },
+  { sql = 'ALTER TABLE "BenchmarkAttempt" RENAME TO "BenchmarkAttempt_off"' },
+  { post = "/api/student/benchmarks/px-ba-post/submit", json = { answers = [{ questionId = "q1", selectedIndex = 0 }, { questionId = "q2", selectedIndex = 0 }], timeSpentS = 0 }, expect = 500 },
+  { sql = 'ALTER TABLE "BenchmarkAssignment" RENAME TO "BenchmarkAssignment_off"' },
+  { post = "/api/teacher/courses/px-empty/benchmarks", as = "teacher", json = { templateId = "px-bt-2", kind = "PRE" }, expect = 500 },
+  { patch = "/api/teacher/courses/px-full/benchmarks/px-ba-pre", as = "teacher", json = { status = "OPEN" }, expect = 500 },
+]
+
+[[scenario]]
+name = "at once: one check submitted or assigned twice"
+as = "student"
+step = [
+  # The unique key decides. The answers that come second are not kept.
+  { together = [{ post = "/api/student/benchmarks/px-ba-pre/submit", repeat = 2, json = { answers = [{ questionId = "q1", selectedIndex = 1 }, { questionId = "q2", selectedIndex = 0 }], timeSpentS = 5 } }], hold = """INSERT INTO "BenchmarkAttempt" (id, "assignmentId", "studentId", answers, score, "totalQuestions", "timeSpentS") VALUES ('px-held', 'px-ba-pre', 'student-123', '[]', 0, 2, 1)""", statuses = { 201 = 1, 409 = 1 } },
+  { together = [{ post = "/api/teacher/courses/px-empty/benchmarks", as = "teacher", repeat = 2, json = { templateId = "px-bt-1", kind = "PRE" } }], hold = """INSERT INTO "BenchmarkAssignment" (id, "courseId", "templateId", kind) VALUES ('px-held', 'px-empty', 'px-bt-1', 'PRE')""", statuses = { 201 = 1, 409 = 1 } },
+  # Two different sheets from two tabs: one of them counts, whole.
+  { together = [
+    { post = "/api/student/benchmarks/px-ba-pre/submit", as = "s13", json = { answers = [{ questionId = "q1", selectedIndex = 1 }, { questionId = "q2", selectedIndex = 0 }], timeSpentS = 5 } },
+    { post = "/api/student/benchmarks/px-ba-pre/submit", as = "s13", json = { answers = [{ questionId = "q1", selectedIndex = 0 }, { questionId = "q2", selectedIndex = 0 }], timeSpentS = 6 } },
+  ], chance = true, statuses = { 201 = 1, 409 = 1 } },
+  { holds = """SELECT count(*) = 1 AND bool_and((score, "timeSpentS") IN ((2, 5), (1, 6))) FROM "BenchmarkAttempt" WHERE "assignmentId" = 'px-ba-pre' AND "studentId" = 'px-s13'""" },
+]

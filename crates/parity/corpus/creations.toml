@@ -32,3 +32,155 @@ step = [
   { sql = 'ALTER TABLE "Creation" RENAME TO "Creation_off"' },
   { get = ["/api/creations?courseId=px-full", "/api/creations/px-c-track", "/api/great-work/machines?courseId=px-full"], as = "student", expect = 500 },
 ]
+
+[[scenario]]
+name = "making something"
+as = "s04"
+step = [
+  { post = "/api/creations", json = { courseId = "px-full", type = "race_track", title = "Mine", status = "SHARED", authorId = "px-s01", content = { v = 1, name = "  Río 🏁 ", grid = { w = 4, h = 5 }, pieces = [{ x = 0, y = 0, type = "start", rot = 0 }, { x = 1, y = 0, type = "gentleCurve", rot = 180 }, { x = 1, y = 1, type = "straight", rot = 90 }, { x = 1, y = 2, type = "sharpCurve", rot = 0 }, { x = 2, y = 2, type = "boost", rot = 180 }, { x = 3, y = 2, type = "finish", rot = 270 }] } }, expect = 201, save = { track = "/id" } },
+  { post = "/api/creations", as = "s03", json = { courseId = "px-full", type = "sound_duet", content = { v = 1, name = "Duo", band = "k2", pulses = 4, layers = { lead = [{ t = 7, soundId = "clap" }, { t = 0, soundId = "step" }], partner = [] }, spots = ["tunnel", "tunnel"], coverPose = "highFive" } }, expect = 201, save = { duet = "/id" } },
+  { post = "/api/creations", json = { courseId = "px-full", type = "coach_card", content = { v = 1, band = "k2", event = "dash", power = 55, setting = 2, thought = "farther" } }, expect = 201, save = { card = "/id" } },
+  { post = "/api/creations", json = { courseId = "px-full", type = "gear_pair", content = { v = 1, band = "g3_5", drive = 16, goal = 2, fault = 12, fix = "<null>" } }, expect = 201, save = { gears = "/id" } },
+  { get = ["/api/creations/{{track}}", "/api/creations/{{card}}", "/api/creations/{{gears}}", "/api/creations?courseId=px-full"], expect = 200 },
+  { get = ["/api/creations/{{track}}", "/api/creations/{{duet}}"], as = "teacher", expect = 403 },
+  # What the body may be. All of these count for the limiter, so several learners send them.
+  { post = "/api/creations", as = "s01", json = { courseId = "px-full", type = "race_track", content = {} }, expect = 400, but = [
+    { courseId = "<absent>" }, { courseId = "" }, { courseId = 1, type = 1 }, { type = "<absent>" }, { type = "data_dash_challenge" }, { type = "great_work_machine" }, { type = "<null>" }, { title = "{{times:121:t}}" }, { title = "<null>" }, { title = 1 },
+  ] },
+  { post = "/api/creations", as = "s02", bodies = ["", "[]", "{}"], expect = 400 },
+  { post = "/api/creations", as = "s02", json = { courseId = "px-small", type = "race_track", content = 1 }, expect = 403, but = [{}, { courseId = "nope" }] },
+  { post = "/api/creations", as = "s02", json = { courseId = "px-full", type = "race_track", content = "<absent>" }, expect = 422, but = [{}, { content = "<null>" }, { content = [] }, { content = "x" }, { content = {}, title = "{{times:120:t}}" }] },
+  { post = "/api/creations", json = { courseId = "px-full", type = "coach_card" }, as = { teacher = 403, lonely = 403, guest = 401 } },
+  { sql = 'ALTER TABLE "Creation" RENAME TO "Creation_off"' },
+  { post = "/api/creations", as = "s03", json = { courseId = "px-full", type = "coach_card", content = { v = 1, band = "k2", event = "dash", power = 55, setting = 2, thought = "farther" } }, expect = 500 },
+  { patch = "/api/creations/px-c-duet", as = "s02", json = { status = "SHARED" }, expect = 500 },
+  { post = "/api/creations/px-c-duet/encourage", as = "teacher", expect = 500 },
+]
+
+[[scenario]]
+name = "changing something"
+step = [
+  { patch = "/api/creations/px-c-track", as = "s01", json = { status = "IN_PROGRESS" }, expect = 200, but = [{}, { status = "COMPLETE" }, { status = "SHARED", title = "No", secret = 1 }, { status = "<absent>", title = "<null>" }, { status = "<absent>", title = "" }] },
+  # The title is the name in what is stored; what has none loses its title.
+  { patch = "/api/creations/px-c-array", as = "s03", json = { status = "COMPLETE" }, expect = 200 },
+  { patch = "/api/creations/px-c-text", as = "s04", json = { title = "Kept?" }, expect = 200 },
+  { patch = "/api/creations/px-c-mystery", as = "s05", json = { status = "COMPLETE" }, expect = 200 },
+  { patch = "/api/creations/px-c-mystery", as = "s05", json = { content = { a = 1 } }, expect = 422 },
+  { patch = "/api/creations/px-c-coach", as = "student", json = { content = { v = 1, band = "g3_5", event = "toss", power = 0, setting = 0, thought = "same" } }, expect = 200, but = [{ status = "IN_PROGRESS" }, { content = { event = "jump", power = 100, setting = 1, thought = "shorter" } }] },
+  { patch = "/api/creations/px-c-coach", as = "student", json = { status = "IN_PROGRESS" }, expect = 200 },
+  { patch = "/api/creations/px-c-coach", as = "student", expect = 422, json = { status = "SHARED" }, but = [{}, { status = "COMPLETE", content = 1 }, { status = "<absent>", title = "x" }, { status = "<absent>", title = "<null>" }] },
+  { patch = "/api/creations/px-c-gear", as = "home", json = { content = { v = 1, band = "k2", drive = 8, goal = 0.5, fault = 8, fix = 16 } }, expect = 200, but = [{}, { content = { drive = 12, goal = 1, fault = 16, fix = 12 } }] },
+  { patch = "/api/creations/px-c-gear", as = "home", expect = 422, json = { title = "x" } },
+  { patch = "/api/creations/11111111-1111-4111-8111-111111111111", as = "home", expect = 403, json = { status = "SHARED" }, but = [{}, { content = 1 }, { title = "x", status = "<absent>" }] },
+  { patch = ["/api/creations/px-c-dash", "/api/creations/nope"], as = "s06", json = { status = "SHARED" }, expect = 404 },
+  { patch = "/api/creations/px-c-track", as = { s02 = 403, lonely = 403, teacher = 403, admin = 403, guest = 401 }, json = { status = "SHARED" } },
+  { patch = "/api/creations/px-c-track", as = "s01", expect = 400, json = { status = "SHARED" }, but = [{ status = "<absent>" }, { status = "<absent>", authorId = "px-s02" }, { status = "shared" }, { status = "<null>" }, { status = 1 }, { title = "{{times:121:t}}" }, { title = 1 }, { status = "", title = 1 }] },
+  { patch = "/api/creations/px-c-track", as = "s01", bodies = ["", "[]", "null"], expect = 400 },
+  # Nobody has to be in the class any more to change their own.
+  { sql = """DELETE FROM "Enrollment" WHERE "studentId" = 'px-s01'""" },
+  { patch = "/api/creations/px-c-track", as = "s01", json = { status = "COMPLETE" }, expect = 200 },
+]
+
+[[scenario]]
+name = "what a track may be"
+as = "s01"
+step = [
+  { patch = "/api/creations/px-c-track", expect = 200, json = { content = { v = 1, name = "T", grid = { w = 12, h = 12 }, pieces = [{ x = 11, y = 11, type = "start", rot = 180 }, { x = 10, y = 11, type = "finish", rot = 0 }] } }, but = [
+    {}, { content = { name = "   " } }, { content = { name = "{{times:12:🦊}}", v = 1.0 } }, { content = { pieces = [{ x = 0, y = 0, type = "start", rot = 90 }, { x = 0, y = 1, type = "gentleCurve", rot = 0 }, { x = 1, y = 1, type = "gentleCurve", rot = 270 }, { x = 1, y = 0, type = "finish", rot = 90 }, { x = 5, y = 5, type = "finish", rot = 0 }] } },
+    { content = { pieces = [{ x = 3, y = 3, type = "start", rot = 270 }, { x = 3, y = 2, type = "boost", rot = 270 }, { x = 3, y = 1, type = "sharpCurve", rot = 90 }, { x = 4, y = 1, type = "straight", rot = 0 }, { x = 5, y = 1, type = "finish", rot = 0 }] } },
+  ] },
+  { get = "/api/creations?courseId=px-full", as = "teacher", expect = 200 },
+  { patch = "/api/creations/px-c-track", expect = 422, json = { content = { v = 1, name = "T", grid = { w = 4, h = 4 }, pieces = [{ x = 0, y = 0, type = "start", rot = 0 }, { x = 1, y = 0, type = "finish", rot = 0 }] } }, but = [
+    { content = { v = 2 } }, { content = { v = "1" } }, { content = { v = "<absent>" } }, { content = { name = "" } }, { content = { name = "{{times:25:n}}" } }, { content = { name = "{{times:13:🦊}}" } }, { content = { name = 1 } }, { content = { extra = 1 } }, { content = { extra = 1, more = 2, v = 2 } },
+    { content = { grid = { w = 3 } } }, { content = { grid = { h = 13 } } }, { content = { grid = { w = 4.5 } } }, { content = { grid = { d = 1 } } }, { content = { grid = "<null>" } }, { content = { grid = [] } },
+    { content = { pieces = "<absent>" } }, { content = { pieces = [] } }, { content = { pieces = {} } }, { content = { pieces = [1, 2] } }, { content = { pieces = [{ x = -1, y = 0, type = "start", rot = 0 }, { x = 1, y = 12, type = "finish", rot = 0 }] } },
+    { content = { pieces = [{ x = 0, y = 0, type = "tunnel", rot = 0 }, { x = 1, y = 0, type = "finish", rot = 45 }] } }, { content = { pieces = [{ x = 0, y = 0, type = "start", rot = 360 }, { x = 1, y = 0, type = "finish", rot = 0 }] } }, { content = { pieces = [{ x = 0, y = 0, type = "start", rot = 0, id = 1 }, { x = 1, y = 0, type = "finish", rot = 0 }] } },
+    # The rules of the road, in their order.
+    { content = { pieces = [{ x = 4, y = 0, type = "start", rot = 0 }, { x = 1, y = 0, type = "finish", rot = 0 }] } }, { content = { pieces = [{ x = 0, y = 4, type = "start", rot = 0 }, { x = 1, y = 0, type = "finish", rot = 0 }] } }, { content = { pieces = [{ x = 0, y = 0, type = "start", rot = 0 }, { x = 0, y = 0, type = "finish", rot = 0 }] } },
+    { content = { pieces = [{ x = 0, y = 0, type = "boost", rot = 0 }, { x = 1, y = 0, type = "finish", rot = 0 }] } }, { content = { pieces = [{ x = 0, y = 0, type = "start", rot = 0 }, { x = 1, y = 0, type = "start", rot = 0 }] } }, { content = { pieces = [{ x = 0, y = 0, type = "start", rot = 0 }, { x = 1, y = 0, type = "straight", rot = 0 }] } },
+    { content = { pieces = [{ x = 0, y = 0, type = "start", rot = 180 }, { x = 1, y = 0, type = "finish", rot = 0 }] } }, { content = { pieces = [{ x = 0, y = 0, type = "start", rot = 90 }, { x = 1, y = 0, type = "finish", rot = 0 }] } }, { content = { pieces = [{ x = 0, y = 0, type = "start", rot = 0 }, { x = 1, y = 0, type = "straight", rot = 90 }, { x = 2, y = 0, type = "finish", rot = 0 }] } },
+    { content = { pieces = [{ x = 1, y = 0, type = "start", rot = 0 }, { x = 2, y = 0, type = "gentleCurve", rot = 180 }, { x = 2, y = 1, type = "gentleCurve", rot = 270 }, { x = 1, y = 1, type = "gentleCurve", rot = 0 }, { x = 3, y = 3, type = "finish", rot = 0 }] } },
+  ] },
+  { patch = "/api/creations/px-c-track", expect = 422, body = "{\"content\":{\"v\":1,\"name\":\"T\",\"grid\":{\"w\":12,\"h\":12},\"pieces\":[{{times:64:{\"x\":0,\"y\":0,\"type\":\"start\",\"rot\":0},}}{\"x\":0,\"y\":0,\"type\":\"start\",\"rot\":0}]}}" },
+  { patch = "/api/creations/px-c-track", expect = 422, body = "{\"content\":{\"v\":1,\"name\":\"T\",\"grid\":{\"w\":12,\"h\":12},\"pieces\":[{{times:63:{\"x\":0,\"y\":0,\"type\":\"start\",\"rot\":0},}}{\"x\":0,\"y\":0,\"type\":\"start\",\"rot\":0}]}}" },
+  { patch = "/api/creations/px-c-track", expect = 500, bodies = ["{\"content\":{\"v\":1,\"name\":\"\\u0000\",\"grid\":{\"w\":4,\"h\":4},\"pieces\":[{\"x\":0,\"y\":0,\"type\":\"start\",\"rot\":0},{\"x\":1,\"y\":0,\"type\":\"finish\",\"rot\":0}]}}"] },
+]
+
+[[scenario]]
+name = "what a duet, a card and a pair of gears may be"
+step = [
+  { patch = "/api/creations/px-c-duet", as = "s02", expect = 200, json = { content = { v = 1, name = "D", band = "k2", pulses = 4, layers = { lead = [], partner = [{ t = 7, soundId = "breeze" }] }, spots = [], coverPose = "sideBySide" } }, but = [
+    {}, { content = { band = "g35", pulses = 8, layers = { lead = [{ t = 15, soundId = "whoosh" }, { t = 15, soundId = "whoosh" }, { t = 8, soundId = "stomp" }] }, spots = ["puddle", "tunnel"], coverPose = "backToBack" } }, { content = { name = " a ", layers = { lead = [{ t = 1, soundId = "tap" }, { t = 2, soundId = "chime" }, { t = 3, soundId = "twinkle" }] } } },
+  ] },
+  { patch = "/api/creations/px-c-duet", as = "s02", expect = 422, json = { content = { v = 1, name = "D", band = "k2", pulses = 4, layers = { lead = [{ t = 0, soundId = "step" }], partner = [] }, spots = [], coverPose = "sideBySide" } }, but = [
+    { content = { band = "g3_5" } }, { content = { band = "g35" } }, { content = { pulses = 8 } }, { content = { pulses = 5 } }, { content = { pulses = "<absent>" } }, { content = { layers = { lead = [] } } }, { content = { layers = { lead = [{ t = 8, soundId = "step" }] } } }, { content = { layers = { lead = [{ t = 16, soundId = "step" }] } } }, { content = { layers = { partner = [{ t = 9, soundId = "tap" }] } } },
+    { content = { layers = { lead = [{ t = -1, soundId = "boom" }] } } }, { content = { layers = { lead = [{ t = 0.5, soundId = "step" }] } } }, { content = { layers = { lead = [{ t = 0, soundId = "boom" }] } } }, { content = { layers = { lead = [{ t = 0, soundId = "tap", v = 1 }] } } }, { content = { layers = { third = [] } } }, { content = { layers = { partner = "<absent>" } } }, { content = { layers = "<null>" } },
+    { content = { spots = ["tunnel", "puddle", "tunnel"] } }, { content = { spots = ["pond"] } }, { content = { spots = "tunnel" } }, { content = { coverPose = "x" } }, { content = { name = "" } }, { content = { name = "{{times:25:n}}" } }, { content = { v = 0 } }, { content = { extra = "<null>" } }, { content = [] },
+  ] },
+  # The size is that of the text JSON.stringify makes: 8192 characters are still looked at.
+  { patch = "/api/creations/px-c-duet", as = "s02", expect = 422, bodies = [
+    "{\"content\":{\"v\":1,\"pad\":\"{{times:8176:x}}\"}}", "{\"content\":{\"v\":1,\"pad\":\"{{times:8177:x}}\"}}", "{\"content\":{\"v\":1,\"pad\":\"{{times:4088:🦊}}\"}}", "{\"content\":{\"v\":1,\"pad\":\"{{times:4088:🦊}}x\"}}",
+    "{\"content\":{\"v\":1.0,\"pad\":\"{{times:4088:\\n}}\"}}", "{\"content\":{\"v\":1.0,\"pad\":\"{{times:4088:\\n}}x\"}}", "{\"content\":{\"v\":1,\"pad\":\"{{times:8176:\\u0041}}\"}}", "{\"content\":{\"v\":1,\"pad\":\"{{times:1362:\\u0001}}{{times:4:x}}\"}}", "{\"content\":{\"v\":1,\"pad\":\"{{times:1362:\\u0001}}{{times:5:x}}\"}}",
+  ] },
+  { patch = "/api/creations/px-c-duet", as = "s02", expect = 422, body = "{\"content\":{\"v\":1,\"name\":\"D\",\"band\":\"k2\",\"pulses\":4,\"layers\":{\"lead\":[{{times:64:{\"t\":0,\"soundId\":\"step\"},}}{\"t\":0,\"soundId\":\"step\"}],\"partner\":[]},\"spots\":[],\"coverPose\":\"highFive\"}}" },
+  { patch = "/api/creations/px-c-duet", as = "s02", expect = 200, body = "{\"content\":{\"v\":1,\"name\":\"D\",\"band\":\"k2\",\"pulses\":4,\"layers\":{\"lead\":[{{times:63:{\"t\":0,\"soundId\":\"step\"},}}{\"t\":0,\"soundId\":\"step\"}],\"partner\":[]},\"spots\":[],\"coverPose\":\"highFive\"}}" },
+  { patch = "/api/creations/px-c-coach", as = "student", expect = 422, body = "{\"content\":{\"v\":{{times:1990:[}}{{times:1990:]}}}}" },
+  { patch = "/api/creations/px-c-coach", as = "student", expect = 422, json = { content = { v = 1, band = "k2", event = "dash", power = 55, setting = 2, thought = "farther" } }, but = [
+    { content = { v = 2 } }, { content = { band = "g35" } }, { content = { event = "swim" } }, { content = { power = -1 } }, { content = { power = 101 } }, { content = { power = 5.5 } }, { content = { power = "5" } }, { content = { setting = 3 } }, { content = { setting = "1" } }, { content = { thought = "" } }, { content = { extra = 1 } }, { content = { thought = "<absent>" } }, { content = { thought = "<absent>", other = "same" } }, { content = [1] }, { content = "x" }, { content = "<null>" },
+  ] },
+  { patch = "/api/creations/px-c-gear", as = "home", expect = 422, json = { content = { v = 1, band = "k2", drive = 16, goal = 2, fault = 12, fix = "<null>" } }, but = [
+    { content = { v = 2 } }, { content = { band = "" } }, { content = { drive = 10 } }, { content = { fault = 9 } }, { content = { goal = 3 } }, { content = { goal = 0.5 } }, { content = { fault = 8 } }, { content = { fix = 12 } }, { content = { fix = "8" } }, { content = { fix = "<absent>" } }, { content = { drive = 8, goal = 2 } }, { content = { extra = "<null>" } },
+  ] },
+]
+
+[[scenario]]
+name = "a boost from an adult"
+as = "teacher"
+step = [
+  { post = "/api/creations/px-c-track/encourage", as = { teacher = 200, admin = 200, other_teacher = 403, student = 403, s01 = 403, guest = 401 } },
+  { post = ["/api/creations/px-c-hidden/encourage", "/api/creations/px-c-coach/encourage", "/api/creations/11111111-1111-4111-8111-111111111111/encourage"], bodies = ["", "{\"by\":5}", "[]"], expect = 200 },
+  { post = ["/api/creations/nope/encourage", "/api/creations/px-c-dash/encourage"], expect = 404 },
+  { sql = """UPDATE "Creation" SET encouragements = 2147483646 WHERE id = 'px-c-duet'""" },
+  { post = "/api/creations/px-c-duet/encourage", expect = 200 },
+  { post = "/api/creations/px-c-duet/encourage", expect = 500 },
+  { get = "/api/creations?courseId=px-full", as = "student", expect = 200 },
+]
+
+[[scenario]]
+name = "the limiters count per account"
+step = [
+  # Ten new things, a refused one counts too, and a machine counts with the rest.
+  { post = "/api/creations", as = "s01", json = { courseId = "px-full", type = "coach_card", content = { v = 1, band = "k2", event = "dash", power = 55, setting = 2, thought = "farther" } }, repeat = 8, expect = 201 },
+  { post = "/api/creations", as = "s01", bodies = ["{}"], expect = 400 },
+  { put = "/api/great-work/machines/nope", as = "s01", json = { expectedRevision = "<null>" }, expect = 400 },
+  { post = "/api/creations", as = "s01", bodies = ["{}"], expect = 429 },
+  { put = "/api/great-work/machines/nope", as = "s01", json = { expectedRevision = "<null>" }, expect = 429 },
+  { post = "/api/creations", as = "s01", from = 1, bodies = ["{}"], expect = 429 },
+  { post = "/api/creations", as = "s02", bodies = ["{}"], expect = 400 },
+  { patch = "/api/creations/px-c-track", as = "s01", bodies = ["{}"], repeat = 119, expect = 400 },
+  { put = "/api/great-work/machines/nope", as = "s01", json = { expectedRevision = 1 }, expect = 400 },
+  { patch = "/api/creations/px-c-track", as = "s01", bodies = ["{}"], expect = 429 },
+  { put = "/api/great-work/machines/nope", as = "s01", bodies = ["", "[]", "{\"expectedRevision\":0}"], expect = 429 },
+  { patch = "/api/creations/px-c-track", as = "s02", bodies = ["{}"], expect = 400 },
+  # Counted before anybody asks whether the caller is an adult.
+  { post = "/api/creations/nope/encourage", as = "s01", repeat = 60, expect = 403 },
+  { post = "/api/creations/nope/encourage", as = "s01", expect = 429 },
+  { post = "/api/creations/nope/encourage", as = "teacher", repeat = 60, expect = 404 },
+  { post = "/api/creations/px-c-track/encourage", as = "teacher", expect = 429 },
+  { post = "/api/creations/px-c-track/encourage", as = "admin", expect = 200 },
+]
+
+[[scenario]]
+name = "at once: creations"
+step = [
+  # Never more than ten, however they arrive.
+  { together = [{ post = "/api/creations", as = "s01", repeat = 13, json = { courseId = "px-full", type = "coach_card", content = { v = 1, band = "k2", event = "dash", power = 55, setting = 2, thought = "farther" } } }], statuses = { 201 = 10, 429 = 3 } },
+  { holds = """SELECT count(*) = 10 FROM "Creation" WHERE "authorId" = 'px-s01' AND type = 'coach_card'""" },
+  # Every boost counts, and the last change wins whole.
+  { together = [{ post = "/api/creations/px-c-track/encourage", as = "teacher" }, { post = "/api/creations/px-c-track/encourage", as = "admin" }], hold = """SELECT 1 FROM "Creation" WHERE id = 'px-c-track' FOR UPDATE""", statuses = { 200 = 2 } },
+  { together = [
+    { patch = "/api/creations/px-c-duet", as = "s02", json = { status = "SHARED" } },
+    { patch = "/api/creations/px-c-duet", as = "s02", json = { status = "IN_PROGRESS", content = { v = 1, name = "Last", band = "k2", pulses = 4, layers = { lead = [], partner = [{ t = 7, soundId = "breeze" }] }, spots = [], coverPose = "sideBySide" } } },
+  ], hold = """SELECT 1 FROM "Creation" WHERE id = 'px-c-duet' FOR UPDATE""", statuses = { 200 = 2 } },
+  { together = [{ post = "/api/creations/px-c-gear/encourage", as = "teacher" }], hold = """DELETE FROM "Creation" WHERE id = 'px-c-gear'""", keep = true, statuses = { 500 = 1 } },
+]

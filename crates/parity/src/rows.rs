@@ -99,6 +99,8 @@ impl Template {
     }
 }
 
+/// A number per table that changes whenever a row is written: each version of a row has its own
+/// place and transaction. It costs a sixth of hashing the contents, and it runs after every request.
 async fn hashes(
     db: &mut PgConnection,
     tables: &[Table],
@@ -110,7 +112,7 @@ async fn hashes(
         .map(|t| {
             let n = &t.name;
             format!(
-                r#"SELECT '{n}' AS name, md5(string_agg(t::text, E'\n' ORDER BY t.ctid)) AS hash FROM "{n}" t"#
+                r#"SELECT '{n}' AS name, count(*) || '/' || sum(hashtextextended(xmin::text || ctid::text, 0)) AS hash FROM "{n}""#
             )
         })
         .collect();
@@ -168,6 +170,31 @@ impl Tracker {
             .map(|t| t.name.clone())
             .collect();
         Ok(())
+    }
+
+    /// How many connections to this database wait for a lock.
+    pub async fn waiting(&mut self, database: &str) -> Result<usize> {
+        // The view of activity is kept for a transaction unless it is thrown away.
+        sqlx::raw_sql("SELECT pg_stat_clear_snapshot()")
+            .execute(&mut self.connection)
+            .await?;
+        let n: i64 = sqlx::query_scalar(
+            "SELECT count(DISTINCT l.pid) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+             WHERE NOT l.granted AND a.datname = $1",
+        )
+        .bind(database)
+        .fetch_one(&mut self.connection)
+        .await?;
+        Ok(usize::try_from(n)?)
+    }
+
+    /// The one boolean a query returns.
+    pub async fn truth(&mut self, query: &str) -> Result<bool> {
+        let answer: Option<bool> = sqlx::query_scalar(sql(query.to_owned()))
+            .fetch_one(&mut self.connection)
+            .await
+            .map_err(|e| format!("{query}: {e}"))?;
+        Ok(answer.unwrap_or_default())
     }
 
     /// Takes what is there now as the new baseline.

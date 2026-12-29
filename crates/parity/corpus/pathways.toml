@@ -65,6 +65,128 @@ step = [
 ]
 
 [[scenario]]
+name = "a cohort paused, archived and with an unknown status"
+step = [
+  { sql = '''UPDATE "PathwayCohort" SET status = 'paused' WHERE id = 'px-co-main'''' },
+  { get = ["/api/pathways/cohorts", "/api/pathways/cohorts/px-co-main", "/api/pathways/facilitator/cohort/px-co-main/progress", "/api/pathways/facilitator/cohorts/px-co-main/export", "/api/pathways/facilitator/cohorts/px-co-main/gamification", "/api/pathways/facilitator/cohorts/px-co-main/challenges", "/api/pathways/facilitator/reports/cohort/px-co-main", "/api/pathways/facilitator/reports/outcomes"], as = "facilitator", expect = 200 },
+  { get = ["/api/pathways/enroll/preview?joinCode=PXMAIN", "/api/pathways/student/home"], as = "learner", expect = 200 },
+  { sql = '''UPDATE "PathwayCohort" SET status = 'archived' WHERE id IN ('px-co-main', 'px-co-empty', 'px-co-other')''' },
+  { get = ["/api/pathways/cohorts", "/api/pathways/cohorts/px-co-main", "/api/pathways/facilitator/learners", "/api/pathways/facilitator/learners/px-l01", "/api/pathways/facilitator/tracks", "/api/pathways/facilitator/reports/weekly", "/api/pathways/facilitator/reports/cohort/px-co-main", "/api/pathways/facilitator/reports/outcomes", "/api/pathways/facilitator/reports/engagement"], as = "facilitator", expect = 200 },
+  { get = ["/api/pathways/enroll/preview?joinCode=PXMAIN", "/api/pathways/enroll/preview?cohortId=px-co-other", "/api/pathways/student/home", "/api/pathways/student/invitations"], as = "learner", expect = 200 },
+]
+
+[[scenario]]
+name = "learners of another facilitator, and ids no text column holds"
+step = [
+  { get = ["/api/pathways/facilitator/learners/px-l12", "/api/pathways/facilitator/learners/px-pin"], as = "other_teacher", expect = 200 },
+  { get = ["/api/pathways/facilitator/learners/px-l01", "/api/pathways/facilitator/learners/px-learner"], as = { other_teacher = 404, idle_teacher = 404, admin = 404 } },
+  { get = "/api/pathways/facilitator/learners/%00", as = "facilitator", expect = 404 },
+  { get = ["/api/pathways/cohorts/%00", "/api/pathways/facilitator/cohort/%00/progress", "/api/pathways/facilitator/cohorts/%00/export"], as = "facilitator", expect = 500 },
+]
+
+# Everyone below consents at one moment, so lists that no ORDER BY decides are full of ties.
+[[scenario]]
+name = "a large cohort full of ties"
+as = "facilitator"
+step = [
+  { sql = '''
+    INSERT INTO "User" (id, name, email, role, "userType", "createdAt", "updatedAt")
+      SELECT format('px-t%s', n), CASE WHEN n = 3 THEN '🦊 Ω,"' ELSE format('T %s', n) END, format('T%s@parity.example', n), 'student', 'pathways', now(), now() FROM generate_series(30, 1, -1) n;
+    INSERT INTO "PathwayEnrollment" (id, "userId", "cohortId", "enrolledAt", status, source, "acceptedAt", "trackBoundaries")
+      SELECT format('px-t%s-%s', n, c.id), format('px-t%s', n), c.id, c."updatedAt" - interval '9 days', CASE WHEN n % 4 = 0 THEN 'completed' ELSE 'active' END, 'join_code', c."updatedAt" - (n % 2 * 5 + 3) * interval '1 day', '{"cyber-launch":"2020-01-01"}'
+      FROM generate_series(1, 30) n JOIN "PathwayCohort" c ON c.id = 'px-co-ended' OR (c.id = 'px-co-main' AND n % 3 = 0);
+    INSERT INTO "PathwayMilestone" (id, "userId", "trackSlug", "moduleSlug", status, score, "completedAt", "homeworkResponse", "createdAt", "updatedAt")
+      SELECT format('px-t%s-%s', n, m), format('px-t%s', n), 'cyber-launch', CASE m WHEN 1 THEN 'capstone-security-plan' WHEN 2 THEN '12' WHEN 3 THEN 'cyber-foundations' ELSE '7' END,
+             CASE WHEN (n + m) % 3 = 0 THEN 'in_progress' ELSE 'completed' END, CASE WHEN n % 5 > 0 THEN n * m % 101 END, CASE WHEN (n + m) % 3 > 0 THEN c."updatedAt" - (n % 4) * interval '1 day' END, 'text',
+             c."updatedAt" - (n % 7 + 2) * interval '1 day', c."updatedAt" - (n % 4) * interval '1 day'
+      FROM generate_series(1, 30) n, generate_series(4, 1, -1) m, "PathwayCohort" c WHERE c.id = 'px-co-ended';
+    INSERT INTO "PathwayXpEvent" (id, "userId", amount, source, "sourceRefId", metadata, "createdAt")
+      SELECT format('px-t%s-%s', n, e), format('px-t%s', n), CASE WHEN n > 24 THEN 9000 ELSE 10 * (n % 4) END, (ARRAY['section', 'quiz', 'homework'])[e], 'cyber-foundations', '{"section":"hook","trackSlug":"cyber-launch"}', c."updatedAt" - (e + n % 5) * interval '1 day'
+      FROM generate_series(30, 1, -1) n, generate_series(1, 3) e, "PathwayCohort" c WHERE c.id = 'px-co-ended';
+    INSERT INTO "PathwayBadge" (id, "userId", slug, "earnedAt") SELECT format('px-t%s-%s', n, b), format('px-t%s', n), b, c."updatedAt" FROM generate_series(1, 6) n, unnest('{helper,polyglot}'::text[]) b, "PathwayCohort" c WHERE c.id = 'px-co-ended';
+    INSERT INTO "PathwayCtfSolve" (id, "userId", "challengeSlug", category, difficulty, "solvedAt", "hintsUsed") SELECT format('px-t%s-%s', n, s), format('px-t%s', n), format('s%s', s), (ARRAY['networks', 'px-b', 'px-a', 'web'])[s], 'easy', c."updatedAt", s % 3 FROM generate_series(1, 9) n, generate_series(1, 4) s, "PathwayCohort" c WHERE c.id = 'px-co-ended';
+    INSERT INTO "PathwayCtfAttempt" (id, "userId", "challengeSlug", "submittedFlag", "submittedAt") SELECT format('px-t%s-%s', n, s), format('px-t%s', n), format('s%s', s), 'x', c."updatedAt" FROM generate_series(1, 9) n, generate_series(4, 1, -1) s, "PathwayCohort" c WHERE c.id = 'px-co-ended';
+    UPDATE "PathwayCohort" SET name = '🦊é' WHERE id = 'px-co-ended';
+    ANALYZE''' },
+  { get = ["/api/pathways/cohorts/px-co-ended", "/api/pathways/facilitator/cohort/px-co-ended/progress", "/api/pathways/facilitator/cohorts/px-co-ended/export", "/api/pathways/facilitator/cohorts/px-co-ended/gamification", "/api/pathways/facilitator/cohorts/px-co-ended/challenges", "/api/pathways/facilitator/reports/cohort/px-co-ended"], expect = 200 },
+  { get = ["/api/pathways/facilitator/learners", "/api/pathways/facilitator/learners/px-t3", "/api/pathways/facilitator/learners/px-t24", "/api/pathways/facilitator/tracks", "/api/pathways/facilitator/reports/weekly", "/api/pathways/facilitator/reports/outcomes", "/api/pathways/facilitator/reports/engagement"], expect = 200 },
+]
+
+[[scenario]]
+name = "a learner's lists full of ties"
+as = "learner"
+step = [
+  { sql = '''
+    UPDATE "PathwayLabAttempt" SET "completedAt" = (SELECT "createdAt" FROM "PathwayLabAttempt" WHERE id = 'px-lab-7') WHERE id <> 'px-lab-9';
+    -- Of events at one moment the one with the last id comes first.
+    UPDATE "PathwayXpEvent" SET "createdAt" = (SELECT "createdAt" FROM "PathwayXpEvent" WHERE id = 'px-evl-3'), id = 'px-tie-' || (1000 - substr(id, 8)::int) WHERE id LIKE 'px-evl-%';
+    UPDATE "PathwayMilestone" SET "createdAt" = (SELECT "createdAt" FROM "PathwayMilestone" WHERE id = 'px-ms-px-learner-42-m3') WHERE id <> 'px-ms-px-learner-42-m5';
+    UPDATE "PathwayInvite" SET "createdAt" = (SELECT "createdAt" FROM "PathwayInvite" WHERE id = 'px-in-2');
+    UPDATE "PathwayCohort" SET "createdAt" = (SELECT "createdAt" FROM "PathwayCohort" WHERE id = 'px-co-main')''' },
+  { get = ["/api/pathways/student/labs", "/api/pathways/gamification/me/events", "/api/pathways/student/home", "/api/pathways/student/milestones", "/api/pathways/student/invitations", "/api/pathways/challenges"], expect = 200 },
+  { get = ["/api/pathways/cohorts", "/api/pathways/cohorts/px-co-main"], as = "facilitator", expect = 200 },
+]
+
+[[scenario]]
+name = "boundaries an operator could write"
+step = [
+  { sql = '''
+    UPDATE "PathwayCohort" SET "trackIds" = '{cyber-launch,0,cyber-launch,42}' WHERE id = 'px-co-main';
+    UPDATE "PathwayCohort" SET "trackIds" = NULL WHERE id = 'px-co-ended';
+    UPDATE "PathwayEnrollment" SET "trackBoundaries" = 'null' WHERE id = 'px-en-px-l03-px-co-main';
+    UPDATE "PathwayEnrollment" SET "trackBoundaries" = '{}' WHERE id = 'px-en-px-l04-px-co-main';
+    UPDATE "PathwayEnrollment" SET "trackBoundaries" = '"cyber-launch"' WHERE id = 'px-en-px-l11-px-co-main';
+    UPDATE "PathwayEnrollment" SET "trackBoundaries" = '{"cyber-launch":"2020-01-01T00:00:00+02:00","0":"2020-01-01"}' WHERE id = 'px-en-px-l05-px-co-main';
+    UPDATE "PathwayMilestone" SET "trackSlug" = '0' WHERE id = 'px-ms-px-l05-cyber-launch-cyber-foundations';
+    UPDATE "PathwayEnrollment" e SET "acceptedAt" = m."updatedAt" FROM "PathwayMilestone" m WHERE e.id = 'px-en-px-l12-px-co-main' AND m.id = 'px-ms-px-l12-cyber-launch-cyber-foundations';
+    UPDATE "PathwayMilestone" SET "updatedAt" = "updatedAt" + interval '9 days', "createdAt" = "createdAt" + interval '9 days' WHERE id = 'px-ms-px-l01-42-9'''' },
+  { get = ["/api/pathways/cohorts", "/api/pathways/cohorts/px-co-main", "/api/pathways/cohorts/px-co-ended", "/api/pathways/facilitator/cohort/px-co-main/progress", "/api/pathways/facilitator/cohort/px-co-ended/progress", "/api/pathways/facilitator/cohorts/px-co-main/export", "/api/pathways/facilitator/cohorts/px-co-main/gamification", "/api/pathways/facilitator/cohorts/px-co-main/challenges", "/api/pathways/facilitator/reports/cohort/px-co-main", "/api/pathways/facilitator/learners", "/api/pathways/facilitator/learners/px-l12", "/api/pathways/facilitator/tracks", "/api/pathways/facilitator/reports/weekly", "/api/pathways/facilitator/reports/outcomes", "/api/pathways/facilitator/reports/engagement"], as = "facilitator", expect = 200 },
+  { get = "/api/pathways/facilitator/learners/px-l04", as = "facilitator", expect = 404 },
+  { get = ["/api/pathways/enroll/preview?joinCode=PXMAIN", "/api/pathways/enroll/preview?joinCode=PXENDE", "/api/pathways/student/home"], as = "learner", expect = 200 },
+]
+
+# A list of boundaries answers to its indexes.
+[[scenario]]
+name = "a list of boundaries on a track named 0"
+step = [
+  { sql = '''UPDATE "PathwayCohort" SET "trackIds" = '{0,1}' WHERE id = 'px-co-main'; UPDATE "PathwayEnrollment" SET "trackBoundaries" = '["2020-01-01T00:00:00.000Z", 5]' WHERE "userId" IN ('px-learner', 'px-l10') AND "cohortId" = 'px-co-main'''' },
+  { get = ["/api/pathways/cohorts/px-co-main", "/api/pathways/facilitator/learners"], as = "facilitator", expect = 200 },
+  { get = ["/api/pathways/enroll/preview?joinCode=PXMAIN", "/api/pathways/student/home"], as = "learner", expect = 200 },
+]
+
+# Node looks these names up in plain objects, which have them already.
+[[scenario]]
+name = "tracks and modules named as every object's properties"
+own = true
+as = "facilitator"
+step = [
+  { sql = '''UPDATE "PathwayMilestone" SET "moduleSlug" = 'toString' WHERE id = 'px-ms-px-l01-cyber-launch-cyber-foundations'; UPDATE "PathwayMilestone" SET "moduleSlug" = 'constructor' WHERE id = 'px-ms-px-l12-cyber-launch-cyber-foundations'''' },
+  { get = ["/api/pathways/facilitator/reports/cohort/px-co-main", "/api/pathways/facilitator/reports/outcomes", "/api/pathways/facilitator/tracks"], expect = 200 },
+  { sql = '''UPDATE "PathwayCohort" SET "trackIds" = '{valueOf}' WHERE id = 'px-co-empty'''' },
+  { get = "/api/pathways/facilitator/tracks", expect = 500 },
+  { get = "/api/pathways/facilitator/learners", expect = 200 },
+]
+
+[[scenario]]
+name = "consent preview with odd values"
+as = "learner"
+step = [
+  { get = ["/api/pathways/enroll/preview?joinCode=nope&joinCode=PXMAIN", "/api/pathways/enroll/preview?joinCode[a]=1&cohortId=px-co-main", "/api/pathways/enroll/preview?cohortId=px-co-other"], expect = 200 },
+  { get = ["/api/pathways/enroll/preview?joinCode=%00", "/api/pathways/enroll/preview?cohortId=%00"], expect = 500 },
+  { get = ["/api/pathways/enroll/preview?joinCode=nope&cohortId=px-co-main", "/api/pathways/enroll/preview?joinCode=stra%C3%9Fe", "/api/pathways/enroll/preview?cohortId=PX-CO-MAIN", "/api/pathways/enroll/preview?cohortId=%20"], expect = 404 },
+  { get = "/api/pathways/enroll/preview?cohortId[]=", expect = 400 },
+]
+
+[[scenario]]
+name = "whose address an invitation finds"
+step = [
+  { sql = '''UPDATE "PathwayInvite" SET "cohortId" = 'px-co-other' WHERE id = 'px-in-9'; UPDATE "User" SET email = 'LEARNER@Parity.example', "managedByParent" = true, "homeAccessEnabled" = true WHERE id = 'px-learner'; UPDATE "User" SET "managedByParent" = false WHERE id = 'px-managed'; UPDATE "User" SET "sessionVersion" = 0 WHERE id IN ('px-learner', 'px-managed')''' },
+  { get = "/api/pathways/student/invitations", as = { learner = 200, managed = 200, home = 200 } },
+  { sql = '''UPDATE "User" SET "parentEmail" = 'learner@parity.EXAMPLE' WHERE id = 'px-learner'; UPDATE "User" SET "sessionVersion" = 0 WHERE id = 'px-learner'''' },
+  { get = "/api/pathways/student/invitations", as = "learner", expect = 200 },
+]
+
+[[scenario]]
 name = "without the tables"
 step = [
   { sql = 'ALTER TABLE "PathwayMilestone" RENAME TO "PathwayMilestone_off"' },

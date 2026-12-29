@@ -41,3 +41,178 @@ step = [
   { get = ["/api/teacher/courses", "/api/teacher/courses/px-full", "/api/teacher/courses/px-full/attention", "/api/teacher/courses/px-full/login-cards"], as = "teacher", expect = 500 },
   { get = "/api/student/courses", as = "student", expect = 500 },
 ]
+
+[[scenario]]
+name = "making and renaming a class"
+as = "teacher"
+step = [
+  { post = "/api/teacher/courses", json = { name = "Clase 🦊", defaultLanguage = "es", gradeBand = "g3_5", kind = "home", id = "px-mine", teacherId = "px-other", joinCode = "MINE" }, expect = 201, save = { course = "/id", code = "/joinCode" }, but = [{}] },
+  { get = ["/api/teacher/courses", "/api/teacher/courses/{{course}}", "/api/teacher/courses/{{course}}/login-cards", "/api/classes/by-code/{{code}}"], expect = 200 },
+  { post = "/api/teacher/courses", json = { name = " " }, expect = 201, but = [
+    {}, { defaultLanguage = "en", gradeBand = "k2", kind = "class" }, { name = "{{times:200:n}}" }, { name = "<b>&\"'\\" }, { name = " " },
+  ] },
+  # Each message a client can show, and which comes first.
+  { post = "/api/teacher/courses", json = { name = "x" }, expect = 400, but = [
+    { name = "<absent>" }, { name = "" }, { name = "<null>" }, { name = 7 }, { name = ["x"] }, { name = "{{times:201:n}}" }, { name = "{{times:101:🦊}}" },
+    { defaultLanguage = "vi" }, { defaultLanguage = "" }, { defaultLanguage = "<null>" }, { defaultLanguage = 1 },
+    { gradeBand = "K2" }, { gradeBand = "<null>" }, { gradeBand = {} }, { kind = "group" }, { kind = "<null>" }, { kind = true },
+    { name = "", gradeBand = "x", kind = "y" }, { gradeBand = "x", defaultLanguage = "y" },
+  ] },
+  { post = "/api/teacher/courses", bodies = ["", "{}", "[]", "null", "\"x\"", "{\"name\":\"x\"", "{\"name\":\"a\u0001\"}"], expect = 400 },
+  { post = "/api/teacher/courses", bodies = ["{\"name\":\"\\u0000\"}", "{\"name\":\"\\ud800\"}"], expect = 500 },
+  { put = "/api/teacher/courses/px-empty", json = { name = "Otra" }, expect = 200, but = [{}, { name = "Ñ", gradeBand = "g3_5", kind = "home", defaultLanguage = "es", joinCode = "MINE" }, { name = "Ñ" }] },
+  { put = "/api/teacher/courses/px-full", json = { name = "x" }, expect = 200 },
+  { put = "/api/teacher/courses/px-empty", json = { name = "x" }, expect = 400, but = [{ name = "<absent>" }, { name = "" }, { name = "<null>" }, { name = "{{times:201:n}}" }, { gradeBand = "x" }, { kind = 1 }, { defaultLanguage = "vi" }] },
+  # The body is read before the class is looked up.
+  { put = "/api/teacher/courses/px-gone", bodies = ["{}", "[]"], expect = 400 },
+  { put = ["/api/teacher/courses/px-gone", "/api/teacher/courses/px-theirs", "/api/teacher/courses/{{star_class}}"], json = { name = "x" }, expect = 404 },
+  { put = "/api/teacher/courses/%00", json = { name = "x" }, expect = 500 },
+  { put = "/api/teacher/courses/px-empty", json = { name = "x" }, as = { other_teacher = 404, facilitator = 404, student = 403, admin = 404, guest = 401 } },
+  { post = "/api/teacher/courses", json = { name = "By others" }, as = { other_teacher = 201, facilitator = 201, admin = 201, student = 403, class_pin = 403, guest = 401 } },
+]
+
+[[scenario]]
+name = "deleting a class"
+as = "teacher"
+step = [
+  { delete = ["/api/teacher/courses/px-gone", "/api/teacher/courses/px-theirs"], expect = 404 },
+  { delete = "/api/teacher/courses/px-empty", as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  # Creations and attempts keep a class.
+  { delete = ["/api/teacher/courses/px-full", "/api/teacher/courses/px-small"], expect = 409 },
+  { sql = """DELETE FROM "Creation" WHERE "courseId" IN ('px-full', 'px-small')""" },
+  { delete = "/api/teacher/courses/px-full", expect = 409 },
+  { get = "/api/teacher/courses/px-full", expect = 200 },
+  # Its invitations are revoked: those that were open, wherever their enrollment is.
+  { delete = "/api/teacher/courses/px-small", expect = 200 },
+  { delete = "/api/teacher/courses/px-small", expect = 404 },
+  { get = "/api/auth/home-access/invite/px-i-open", expect = 410 },
+  { sql = """DELETE FROM "BenchmarkAttempt" WHERE "assignmentId" LIKE 'px-ba-%'""" },
+  { delete = "/api/teacher/courses/px-full", expect = 200 },
+  { get = "/api/teacher/courses", expect = 200 },
+  { delete = "/api/teacher/courses/px-empty", body = "[1]", expect = 200 },
+  { get = "/api/classes/by-code/PXFULL", expect = 404 },
+  { delete = "/api/teacher/courses/px-theirs", as = "other_teacher", expect = 200 },
+]
+
+[[scenario]]
+name = "at once: a class that is deleted while others use it"
+as = "teacher"
+step = [
+  # Somebody joins between the deletion of the enrollments and that of the class.
+  { together = [{ delete = "/api/teacher/courses/px-empty" }], hold = """INSERT INTO "Enrollment" (id, "studentId", "courseId") VALUES ('px-held', 'px-lonely', 'px-empty')""", keep = true, statuses = { 409 = 1 } },
+  { get = "/api/teacher/courses/px-empty", expect = 200 },
+  { together = [{ delete = "/api/teacher/courses/px-empty" }], hold = """INSERT INTO "Creation" (id, "authorId", "courseId", type, content, "updatedAt") VALUES ('px-held', 'px-lonely', 'px-empty', 'x', '{}', now())""", keep = true, statuses = { 409 = 1 } },
+  { sql = """DELETE FROM "Creation" WHERE id = 'px-held'""" },
+  # Another tab was first.
+  { together = [{ delete = "/api/teacher/courses/px-empty", repeat = 2 }], hold = """SELECT 1 FROM "Course" WHERE id = 'px-empty' FOR UPDATE""", statuses = { 200 = 1, 404 = 1 } },
+  { together = [{ post = "/api/student/join-course", as = "lonely", json = { joinCode = "PXTHEI" } }], hold = """DELETE FROM "Enrollment" WHERE "courseId" = 'px-theirs'; DELETE FROM "Course" WHERE id = 'px-theirs'""", keep = true, statuses = { 500 = 1 } },
+]
+
+[[scenario]]
+name = "joining a class"
+as = "lonely"
+step = [
+  { post = "/api/student/join-course", json = { joinCode = "PXFULL" }, expect = 201 },
+  { post = "/api/student/join-course", json = { joinCode = "PXFULL" }, expect = 200, repeat = 2 },
+  { post = "/api/student/join-course", json = { joinCode = "PXSMAL", studentId = "px-s01", courseId = "px-full" }, expect = 201 },
+  { get = "/api/student/courses", expect = 200 },
+  # The code is taken as it is written.
+  { post = "/api/student/join-course", json = { joinCode = "x" }, expect = 404, but = [
+    {}, { joinCode = "pxfull" }, { joinCode = " PXFULL" }, { joinCode = "PXFULL " }, { joinCode = "🦊" }, { joinCode = "{{times:50:x}}" }, { joinCode = "px-full" },
+  ] },
+  { post = "/api/student/join-course", json = { joinCode = "x" }, expect = 400, but = [
+    { joinCode = "<absent>" }, { joinCode = "" }, { joinCode = "<null>" }, { joinCode = 5 }, { joinCode = ["PXFULL"] }, { joinCode = { contains = "P" } }, { joinCode = "{{times:51:x}}" }, { joinCode = "{{times:26:🦊}}" },
+  ] },
+  { post = "/api/student/join-course", bodies = ["", "[]", "{\"joincode\":\"PXFULL\"}"], expect = 400 },
+  { post = "/api/student/join-course", bodies = ["{\"joinCode\":\"\\u0000\"}", "{\"joinCode\":\"\\udfff\"}"], expect = 500 },
+  { post = "/api/student/join-course", json = { joinCode = "PXTHEI" }, as = { class_code = 201, class_pin = 201, home = 201, learner = 201, s01 = 200, student = 201, admin = 201, teacher = 403, guest = 401 } },
+  { post = "/api/student/join-course", json = { joinCode = "PXSMAL" }, as = { class_pin = 200, home = 200 } },
+]
+
+[[scenario]]
+name = "at once: joining a class twice"
+as = "lonely"
+step = [
+  # Both find no enrollment. The second breaks on the unique key and is not told that it is in.
+  { together = [{ post = "/api/student/join-course", repeat = 2, json = { joinCode = "PXFULL" } }], hold = """INSERT INTO "Enrollment" (id, "studentId", "courseId") VALUES ('px-held', 'px-lonely', 'px-full')""", statuses = { 201 = 1, 500 = 1 } },
+  { post = "/api/student/join-course", json = { joinCode = "PXFULL" }, expect = 200 },
+  { together = [{ post = "/api/student/join-course", json = { joinCode = "PXSMAL" } }], hold = """INSERT INTO "Enrollment" (id, "studentId", "courseId") VALUES ('px-held', 'px-lonely', 'px-small')""", keep = true, statuses = { 500 = 1 } },
+  { get = "/api/student/courses", expect = 200 },
+]
+
+[[scenario]]
+name = "adding students"
+as = "teacher"
+step = [
+  { post = "/api/teacher/courses/px-empty/add-students", json = { students = [{ name = "Ana", icon = "🐶" }, { name = "Bảo", icon = "🐱", pin = "0000" }, { name = "Ana", icon = "🐶", pin = "9876", role = "teacher", email = "x@parity.example" }] }, expect = 201, save = { ana = "/students/0/id", bao = "/students/1/id", third = "/students/2/id" } },
+  { get = ["/api/teacher/courses/px-empty", "/api/teacher/courses/px-empty/login-cards", "/api/classes/by-code/PXEMPT"], expect = 200 },
+  { post = "/api/auth/class-login", json = { courseId = "px-empty", studentId = "{{ana}}" }, expect = 200, save = { session = "/token" } },
+  { get = ["/api/profile", "/api/avatar/me", "/api/student/courses"], as = "raw:Bearer {{session}}", expect = 200 },
+  { post = "/api/auth/class-login", json = { courseId = "px-empty", studentId = "{{bao}}", pin = "0000" }, expect = 200 },
+  { post = "/api/auth/class-login", json = { courseId = "px-empty", studentId = "{{third}}", pin = "0000" }, expect = 401 },
+  # The language of the class becomes theirs. Nobody is a list too.
+  { post = "/api/teacher/courses/px-full/add-students", json = { students = [{ name = "{{times:100:a}}", icon = "abcd" }, { name = " <b> ", icon = "🦊🐢" }] }, expect = 201 },
+  { post = "/api/teacher/courses/px-empty/add-students", json = { students = [] }, expect = 201 },
+  { post = "/api/teacher/courses/px-empty/add-students", json = { students = [{ name = "A", icon = "🐶" }] }, expect = 400, but = [
+    { students = "<absent>" }, { students = "<null>" }, { students = {} }, { students = "x" }, { students = ["x"] }, { students = [{}] },
+    { students = [{ name = "", icon = "🐶" }] }, { students = [{ name = "{{times:101:a}}", icon = "🐶" }] }, { students = [{ name = 1, icon = 2 }] }, { students = [{ name = "A" }] },
+    { students = [{ name = "A", icon = "" }] }, { students = [{ name = "A", icon = "👩‍🚀" }] }, { students = [{ name = "A", icon = "🐶", pin = "" }] },
+    { students = [{ name = "A", icon = "🐶", pin = "12345" }] }, { students = [{ name = "A", icon = "🐶", pin = "12a4" }] }, { students = [{ name = "A", icon = "🐶", pin = "١٢٣٤" }] },
+    { students = [{ name = "A", icon = "🐶", pin = 1234 }] }, { students = [{ name = "A", icon = "🐶", pin = "<null>" }] }, { students = [{ name = "A", icon = "🐶", pin = "123\n" }] },
+    { students = [{ name = "A", icon = "🐶" }, { name = "", icon = "" }] }, { students = [{ name = "A", icon = "🐶", pin = "ab" }] },
+  ] },
+  { post = "/api/teacher/courses/px-empty/add-students", bodies = ["", "[]", "[{\"name\":\"A\",\"icon\":\"b\"}]"], expect = 400 },
+  { post = "/api/teacher/courses/px-gone/add-students", json = { students = 1 }, expect = 400 },
+  { post = ["/api/teacher/courses/px-gone/add-students", "/api/teacher/courses/px-theirs/add-students"], json = { students = [{ name = "A", icon = "b" }] }, expect = 404 },
+  { post = "/api/teacher/courses/px-empty/add-students", json = { students = [{ name = "A", icon = "b" }] }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  # Not one transaction: those before the one that fails stay.
+  { post = "/api/teacher/courses/px-empty/add-students", bodies = ["{\"students\":[{\"name\":\"Stays\",\"icon\":\"b\"},{\"name\":\"\\u0000\",\"icon\":\"b\"},{\"name\":\"Never\",\"icon\":\"b\"}]}"], expect = 500 },
+  { sql = 'ALTER TABLE "Enrollment" RENAME TO "Enrollment_off"' },
+  { post = "/api/teacher/courses/px-empty/add-students", json = { students = [{ name = "In no class", icon = "b" }, { name = "Never", icon = "b" }] }, expect = 500 },
+]
+
+[[scenario]]
+name = "icons and PINs"
+as = "teacher"
+step = [
+  { get = "/api/profile", as = "class_pin", expect = 200 },
+  # An icon alone keeps the session, a PIN ends it.
+  { post = "/api/teacher/courses/px-small/setup-icons", json = { students = [{ studentId = "px-pin", icon = "🐢" }] }, expect = 200 },
+  { get = "/api/profile", as = "class_pin", expect = 200 },
+  { post = "/api/teacher/courses/px-small/setup-icons", json = { students = [{ studentId = "px-pin", icon = "🐢", pin = "4321" }] }, expect = 200 },
+  { get = "/api/profile", as = "class_pin", expect = 403 },
+  { post = "/api/auth/class-login", json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, expect = 401 },
+  { post = "/api/auth/class-login", json = { courseId = "px-small", studentId = "px-pin", pin = "4321" }, expect = 200, save = { session = "/token" } },
+  { get = "/api/profile", as = "raw:Bearer {{session}}", expect = 200 },
+  # Strangers are passed over but counted; one learner twice gets the last.
+  { post = "/api/teacher/courses/px-full/setup-icons", json = { students = [
+    { studentId = "px-lonely", icon = "a", pin = "1111" }, { studentId = "nobody", icon = "b" }, { studentId = "px-s01", icon = "c" }, { studentId = "px-s01", icon = "d", pin = "2222" },
+    { studentId = "student-123", icon = "🇻🇳" }, { studentId = "px-s02", icon = "🦊", pin = "0000", name = "Other", role = "teacher" },
+  ] }, expect = 200 },
+  { get = ["/api/teacher/courses/px-full/login-cards", "/api/classes/by-code/PXFULL"], expect = 200 },
+  { get = "/api/student/courses", as = { student = 200, s01 = 403, s02 = 403 } },
+  { post = "/api/teacher/courses/px-small/setup-icons", json = { students = [] }, expect = 200 },
+  { post = "/api/teacher/courses/px-small/setup-icons", json = { students = [{ studentId = "px-pin", icon = "🐶" }] }, expect = 400, but = [
+    { students = "<absent>" }, { students = "<null>" }, { students = { a = 1 } }, { students = ["<null>"] }, { students = [{}] }, { students = [{ studentId = "", icon = "" }] }, { students = [{ studentId = 1, icon = "a" }] },
+    { students = [{ studentId = "px-pin", icon = "" }] }, { students = [{ studentId = "px-pin", icon = "🐶🐶🐶" }] }, { students = [{ studentId = "px-pin", icon = "a", pin = "123" }] },
+    { students = [{ studentId = "px-pin", icon = "a", pin = "abcd" }] }, { students = [{ studentId = "px-pin", icon = "a", pin = "<null>" }] },
+  ] },
+  { post = "/api/teacher/courses/px-small/setup-icons", bodies = ["", "[]", "nope"], expect = 400 },
+  { post = ["/api/teacher/courses/px-gone/setup-icons", "/api/teacher/courses/px-theirs/setup-icons"], json = { students = [{ studentId = "px-s01", icon = "z" }] }, expect = 404 },
+  { post = "/api/teacher/courses/px-small/setup-icons", json = { students = [] }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  # Not one transaction either.
+  { post = "/api/teacher/courses/px-small/setup-icons", bodies = ["{\"students\":[{\"studentId\":\"px-home\",\"icon\":\"k\"},{\"studentId\":\"px-pin\",\"icon\":\"\\u0000\"},{\"studentId\":\"px-home\",\"icon\":\"n\"}]}"], expect = 500 },
+]
+
+[[scenario]]
+name = "changing a class without the tables"
+as = "teacher"
+step = [
+  { sql = 'ALTER TABLE "Enrollment" RENAME TO "Enrollment_off"' },
+  { put = "/api/teacher/courses/px-empty", json = { name = "x" }, expect = 500 },
+  { delete = "/api/teacher/courses/px-empty", expect = 500 },
+  { post = "/api/student/join-course", as = "lonely", json = { joinCode = "PXFULL" }, expect = 500 },
+  { post = "/api/teacher/courses/px-small/setup-icons", json = { students = [{ studentId = "px-pin", icon = "🐢" }] }, expect = 500 },
+  { sql = 'ALTER TABLE "Course" RENAME TO "Course_off"' },
+  { post = "/api/teacher/courses", json = { name = "x" }, expect = 500 },
+]

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Reads the V8 coverage of a corpus run and says which branches of the read endpoints it missed.
+ * Reads the V8 coverage of a corpus run and says which branches of the endpoints below it missed.
  *
  *   node report.mjs ROOT COVERAGE_DIR UNREACHED < routes.json     (use `cargo bright coverage`)
  *
- * In scope is what a step 2 route can run: its handler and middleware, every top-level function or
+ * In scope is what a step 2 route, or any route of a file in WHOLE, can run: its handler and middleware, every top-level function or
  * class they name, directly or through another file of the backend, and the middleware of the whole
  * application. Names are followed without asking whether the call happens, so the scope errs on the
  * large side. What a file does once, while it loads, is not measured. A branch that stays uncovered must be in UNREACHED with its reason, and an entry
@@ -174,6 +174,8 @@ function barrel(file) {
 }
 
 const reads = routes.filter((r) => r.step === 2);
+/** Files whose writing endpoints have cases for every branch too. */
+const WHOLE = ["backend/src/routes/pathways.ts"];
 let handlers = 0;
 const VERBS = ["get", "post", "put", "patch", "delete", "options"];
 for (const source of new Set(routes.map((r) => r.source))) {
@@ -200,11 +202,12 @@ for (const source of new Set(routes.map((r) => r.source))) {
       // The mount point is the whole path of a "/" inside a router.
       const read =
         route &&
-        at &&
-        verb === "get" &&
-        reads.some(
-          (r) => r.source === source && (r.path.endsWith(at) || at === "/"),
-        );
+        (WHOLE.includes(source) ||
+          (at &&
+            verb === "get" &&
+            reads.some(
+              (r) => r.source === source && (r.path.endsWith(at) || at === "/"),
+            )));
       if (read) handlers += 1;
       if (read || (!route && verb !== "listen"))
         for (const a of args) reach(file, a);

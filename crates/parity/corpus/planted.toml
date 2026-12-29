@@ -28,3 +28,31 @@ name = "a signup"
 step = [
   { post = "/api/signup/teacher", json = { name = "Nora Nueva", email = "nora@parity.example", password = "Password1" }, expect = 201 },
 ]
+
+[[scenario]]
+name = "a password reset without mail"
+step = [
+  { outside = { mail = "refuse" } },
+  { post = "/api/forgot-password", json = { email = "student@test.com" }, expect = 200 },
+]
+
+[[scenario]]
+name = "two finishes that wait for one avatar"
+as = "almost"
+step = [
+  { together = [
+    { post = "/api/progress/complete-activity", json = { moduleSlug = "px-play", activityId = "px-play-b" } },
+    { post = "/api/progress/complete-activity", json = { moduleSlug = "px-play", activityId = "px-play-c" } },
+  ], hold = """SELECT 1 FROM "Avatar" WHERE "studentId" = 'px-almost' FOR UPDATE""", statuses = { 200 = 2 } },
+]
+
+[[scenario]]
+name = "two finishes in any order"
+as = "lonely"
+step = [
+  { together = [
+    { post = "/api/progress/complete-activity", json = { moduleSlug = "px-play", activityId = "px-play-b" } },
+    { post = "/api/progress/complete-activity", json = { moduleSlug = "px-play", activityId = "px-play-c" } },
+  ], chance = true, statuses = { 200 = 2 } },
+  { holds = """SELECT count(*) = 1 AND min(xp) = 200 FROM "Avatar" WHERE "studentId" = 'px-lonely'""" },
+]

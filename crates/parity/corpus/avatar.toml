@@ -10,3 +10,116 @@ step = [
   { sql = 'ALTER TABLE "Avatar" RENAME TO "Avatar_off"' },
   { get = "/api/avatar/specialty-status", as = "student", expect = 500 },
 ]
+
+# The two GETs create an avatar for whoever has none, from what is already completed.
+[[scenario]]
+name = "an avatar on first sight"
+step = [
+  { get = "/api/user/xp", repeat = 2, as = { lonely = 200, s01 = 200, class_code = 200, teacher = 200 } },
+  { get = "/api/avatar/me", repeat = 2, as = { student = 200, s02 = 200, class_pin = 200, admin = 200, learner = 200, facilitator = 200 } },
+  { get = ["/api/avatar/me", "/api/user/xp"], as = { explorer = 200, bio_upper = 200, ai_ready = 200, lonely = 200, s01 = 200 } },
+]
+
+[[scenario]]
+name = "an avatar that lost its XP is repaired"
+as = "behind"
+step = [
+  { get = "/api/user/xp", expect = 200 },
+  { get = "/api/avatar/me", repeat = 2, expect = 200 },
+  # The level is already higher than the completions say: it stays.
+  { sql = """UPDATE "Avatar" SET xp = 0, level = 9 WHERE "studentId" = 'px-behind'""" },
+  { get = "/api/avatar/me", expect = 200 },
+  # Nothing completed, nothing to repair. The studio does not count.
+  { sql = """UPDATE "Avatar" SET xp = 0 WHERE "studentId" = 'px-behind'; DELETE FROM "Progress" WHERE id = 'px-pr-px-behind-px-play-c'; UPDATE "Progress" SET "activityId" = 'great-work' WHERE "studentId" = 'px-behind'""" },
+  { get = "/api/avatar/me", expect = 200 },
+  # Below zero is not zero.
+  { sql = """UPDATE "Avatar" SET xp = -5 WHERE "studentId" = 'px-behind'; UPDATE "Progress" SET "activityId" = 'x' WHERE "studentId" = 'px-behind'""" },
+  { get = ["/api/avatar/me", "/api/user/xp"], expect = 200 },
+]
+
+[[scenario]]
+name = "choosing a specialty"
+step = [
+  { post = "/api/avatar/select-archetype", as = "bio_general", expect = 400, json = { archetype = "AI" }, but = [{ archetype = "<absent>" }, { archetype = "ai" }, { archetype = "" }, { archetype = "<null>" }, { archetype = 1 }, { archetype = ["AI"] }, { archetype = "GENERAL" }] },
+  { post = "/api/avatar/select-archetype", as = "bio_general", expect = 400, bodies = ["", "null", "[]", "\"AI\"", "{"] },
+  # Set 3 is not done: nobody may choose, whatever his role. A bad body is refused first.
+  { post = "/api/avatar/select-archetype", as = { student = 403, bio_short = 403, lonely = 403, teacher = 403, admin = 403, class_code = 403, behind = 403 }, json = { archetype = "AI" } },
+  { post = "/api/avatar/select-archetype", as = "student", json = { archetype = "x" }, expect = 400 },
+  # An avatar there is, and one there is not. The choice is made once.
+  { post = "/api/avatar/select-archetype", as = "bio_general", json = { archetype = "AI", more = 1 }, expect = 200 },
+  { post = "/api/avatar/select-archetype", as = "bio_general", expect = 400, json = { archetype = "AI" }, but = [{}, { archetype = "BIOTECH" }] },
+  { post = "/api/avatar/select-archetype", as = "s01", json = { archetype = "QUANTUM" }, expect = 200 },
+  { post = "/api/avatar/select-archetype", as = { s01 = 400, bio_upper = 400, ai_ready = 400 }, json = { archetype = "QUANTUM" } },
+  # At level 2 a second ability comes with it, unless it is already there.
+  { sql = """UPDATE "Avatar" SET stage = 'GENERAL', level = 2 WHERE "studentId" IN ('px-s01', 'px-bio-upper')""" },
+  { post = "/api/avatar/select-archetype", as = { s01 = 200, bio_upper = 200 }, json = { archetype = "QUANTUM" } },
+  { sql = """UPDATE "Avatar" SET stage = 'GENERAL', level = 0 WHERE "studentId" = 'px-bio-k2'; DELETE FROM "Ability" WHERE archetype = 'BIOTECH'""" },
+  { post = "/api/avatar/select-archetype", as = "bio_k2", json = { archetype = "BIOTECH" }, expect = 200 },
+  { get = ["/api/avatar/me", "/api/avatar/specialty-status"], as = { bio_general = 200, s01 = 200, bio_k2 = 200, bio_upper = 200 } },
+]
+
+[[scenario]]
+name = "sensitiveOpsLimiter is one for every route that has it"
+as = "student"
+step = [
+  { post = "/api/avatar/select-archetype", body = "{}", repeat = 47, expect = 400 },
+  { post = "/api/edit-profile", as = "teacher", body = "[]", expect = 400 },
+  { post = "/api/auth/home-access/credentials", as = "teacher", body = "{}", expect = 403 },
+  { patch = "/api/user/avatar", as = "home", body = "[]", expect = 400 },
+  { post = ["/api/avatar/select-archetype", "/api/edit-profile", "/api/user/avatar/upload", "/api/auth/home-access/credentials", "/api/teacher/courses/x/students/x/home-access/invite"], body = "{}", expect = 429 },
+  { patch = "/api/user/avatar", body = "{}", expect = 429 },
+  { delete = "/api/user/avatar", expect = 429 },
+  { delete = "/api/user/avatar", from = 1, expect = 200 },
+]
+
+[[scenario]]
+name = "at once: the first sight of an avatar"
+step = [
+  # All of them found none, so all try to create it. One does.
+  { together = [
+    { get = "/api/user/xp", as = "s02", repeat = 3 },
+  ], hold = """INSERT INTO "Avatar" (id, "studentId") VALUES ('px-held', 'px-s02')""", statuses = { 200 = 3 } },
+  { together = [
+    { get = "/api/avatar/me", as = "s01", repeat = 3 },
+  ], hold = """INSERT INTO "Avatar" (id, "studentId") VALUES ('px-held', 'px-s01')""", statuses = { 200 = 3 } },
+]
+
+[[scenario]]
+name = "at once: a first finish, a first sight and a first choice"
+step = [
+  { together = [
+    { get = "/api/avatar/me", as = "s01" },
+    { post = "/api/avatar/select-archetype", as = "s01", json = { archetype = "AI" } },
+    { post = "/api/progress/complete-activity", as = "s01", json = { moduleSlug = "px-play", activityId = "px-play-a" } },
+  ], chance = true, statuses = { 200 = 3 } },
+  # Whoever creates it, the learner has one avatar, the choice, and one award for the finish. The XP
+  # of the past counts only if the choice did not create the avatar first.
+  { holds = """SELECT count(*) = 1 AND bool_and(stage = 'SPECIALIZED' AND archetype = 'AI' AND xp >= 60) FROM "Avatar" WHERE "studentId" = 'px-s01'""" },
+  { holds = """SELECT count(*) >= 1 FROM "UnlockedAbility" u JOIN "Avatar" a ON a.id = u."avatarId" WHERE a."studentId" = 'px-s01'""" },
+]
+
+[[scenario]]
+name = "at once: two specialties"
+step = [
+  # The first to ask gets the avatar; the other is told that it is taken.
+  { together = [
+    { post = "/api/avatar/select-archetype", as = "bio_general", json = { archetype = "AI" } },
+    { post = "/api/avatar/select-archetype", as = "bio_general", json = { archetype = "BIOTECH" } },
+  ], hold = """SELECT 1 FROM "Avatar" WHERE "studentId" = 'px-bio-general' FOR UPDATE""", statuses = { 200 = 1, 400 = 1 } },
+  { together = [
+    { post = "/api/avatar/select-archetype", as = "s01", repeat = 4, json = { archetype = "QUANTUM" } },
+  ], statuses = { 200 = 1, 400 = 3 } },
+]
+
+[[scenario]]
+name = "a lost table"
+step = [
+  { sql = 'ALTER TABLE "Avatar" RENAME TO "Avatar_off"' },
+  { get = ["/api/user/xp", "/api/avatar/me"], as = "student", expect = 500 },
+  { post = "/api/avatar/select-archetype", as = "s01", json = { archetype = "AI" }, expect = 500 },
+  { sql = 'ALTER TABLE "Avatar_off" RENAME TO "Avatar"; ALTER TABLE "Ability" RENAME TO "Ability_off"' },
+  # The avatar was already changed when the abilities failed: all of it is taken back.
+  { post = "/api/avatar/select-archetype", as = { s01 = 500, bio_general = 500 }, json = { archetype = "AI" } },
+  { sql = 'ALTER TABLE "Progress" RENAME TO "Progress_off"' },
+  { get = "/api/user/xp", as = { student = 500, bio_upper = 200 } },
+]

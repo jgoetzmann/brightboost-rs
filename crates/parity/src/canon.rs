@@ -30,6 +30,7 @@ static TOKENS: LazyLock<Regex> = LazyLock::new(|| {
       | (?P<cuid>\bc[a-z0-9]{24}\b)
       | (?P<mail>\bstudent_[0-9a-z]{1,6}@brightboost\.local\b)
       | "joinCode":"(?P<code>[^"]*)"
+      | joinCode:\ "(?P<was>[^"]*)"\ =>\ "(?P<now>[^"]*)"
     "#,
     )
     .expect("a constant pattern")
@@ -149,6 +150,12 @@ impl Canon {
                     let shown = self.name(code.as_str(), "code", unseen, table);
                     return format!("\"joinCode\":\"{shown}\"");
                 }
+                // A row that got another code.
+                if let (Some(was), Some(now)) = (c.name("was"), c.name("now")) {
+                    let was = self.name(was.as_str(), "code", unseen, table);
+                    let now = self.name(now.as_str(), "code", unseen, table);
+                    return format!("joinCode: \"{was}\" => \"{now}\"");
+                }
                 let class = ["jwt", "bcrypt", "time", "uuid", "hex", "cuid", "mail"]
                     .into_iter()
                     .find(|k| c.name(k).is_some())
@@ -183,9 +190,15 @@ impl Canon {
         if unseen == Unseen::ClassOnly {
             return format!("<{kind}>");
         }
-        let count = self.counts.entry(class).or_default();
-        *count += 1;
-        let name = format!("<{kind}#{count}>");
+        let name = if class == "jwt" {
+            // Two sign-ins within one second give one text twice, two seconds two texts. The
+            // name already says every claim and that the signature is right.
+            format!("<{kind}>")
+        } else {
+            let count = self.counts.entry(class).or_default();
+            *count += 1;
+            format!("<{kind}#{count}>")
+        };
         self.names.insert(raw.to_owned(), name.clone());
         name
     }
@@ -398,7 +411,7 @@ mod tests {
         let mut c = canon(false);
         assert_eq!(
             c.text(&good),
-            r#"<jwt {"alg":"HS256","typ":"JWT"}.{"id":"u","iat":<iat>,"exp":<iat+60s>}#1>"#
+            r#"<jwt {"alg":"HS256","typ":"JWT"}.{"id":"u","iat":<iat>,"exp":<iat+60s>}>"#
         );
         assert_eq!(c.text(&bad), bad);
     }
@@ -427,6 +440,15 @@ mod tests {
         assert_eq!(
             c.row(r#""joinCode":"abc""#, "PathwayCohort"),
             r#""joinCode":"abc""#
+        );
+        let changed = r#"[joinCode: "ABC234" => "0O1"] {"joinCode":"0O1"}"#;
+        assert_eq!(
+            c.row(changed, "PathwayCohort"),
+            r#"[joinCode: "<join code#1>" => "<join code#2>"] {"joinCode":"<join code#2>"}"#
+        );
+        assert_eq!(
+            c.row(r#"[joinCode: "ABC234" => "bad"]"#, "PathwayCohort"),
+            r#"[joinCode: "<join code#1>" => "bad"]"#
         );
     }
 }

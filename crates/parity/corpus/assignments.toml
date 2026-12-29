@@ -13,3 +13,30 @@ step = [
   { get = "/api/teacher/courses/px-full/assignments", as = "teacher", expect = 500 },
   { get = "/api/student/assignments", as = "student", expect = 500 },
 ]
+
+[[scenario]]
+name = "giving an assignment"
+as = "teacher"
+step = [
+  { post = "/api/teacher/courses/px-empty/assignments", json = { title = "Título 🦊", description = "Con \"palabras\"\n<b>", activityId = "tank-trek", dueDate = "mañana", status = "Draft", id = "px-mine", courseId = "px-full" }, expect = 201, but = [
+    {}, { description = "<absent>" }, { description = "" }, { description = "{{times:1000:d}}", title = "{{times:200:t}}", activityId = "{{times:100:a}}", dueDate = "{{times:30:9}}" }, { title = " ", dueDate = "2026-02-30" },
+  ] },
+  { get = "/api/teacher/courses/px-empty/assignments", expect = 200 },
+  { post = "/api/teacher/courses/px-full/assignments", json = { title = "Now", activityId = "sky-shield", dueDate = "2027-01-01" }, expect = 201 },
+  { get = "/api/student/assignments", as = "student", expect = 200 },
+  { post = "/api/teacher/courses/px-empty/assignments", json = { title = "T", activityId = "tank-trek", dueDate = "2027-01-01" }, expect = 400, but = [
+    { title = "<absent>" }, { title = "" }, { title = "<null>" }, { title = 1 }, { title = "{{times:201:t}}" }, { description = "<null>" }, { description = 5 }, { description = "{{times:1001:d}}" },
+    { activityId = "<absent>" }, { activityId = "" }, { activityId = ["a"] }, { activityId = "{{times:101:a}}" }, { dueDate = "<absent>" }, { dueDate = "" }, { dueDate = 20270101 }, { dueDate = "{{times:31:9}}" },
+    { title = "", description = 1, activityId = "", dueDate = "" }, { activityId = "", dueDate = 1 },
+  ] },
+  { post = "/api/teacher/courses/px-empty/assignments", bodies = ["", "[]", "null"], expect = 400 },
+  # The retired game, by its id and by its module.
+  { sql = """INSERT INTO "Activity" (id, "lessonId", title, kind, "order") VALUES ('px-dash-story', 'px-l-dash', 'Story', 'INFO', 2)""" },
+  { post = "/api/teacher/courses/px-empty/assignments", json = { title = "T", activityId = "data-dash-sort-discover", dueDate = "2027-01-01" }, expect = 404, but = [{}, { activityId = "px-dash-story" }] },
+  # The class is looked up before the body is read.
+  { post = ["/api/teacher/courses/px-gone/assignments", "/api/teacher/courses/px-theirs/assignments"], bodies = ["{}", "{\"title\":\"T\",\"activityId\":\"a\",\"dueDate\":\"d\"}"], expect = 404 },
+  { post = "/api/teacher/courses/px-empty/assignments", json = { title = "T", activityId = "a", dueDate = "d" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  { post = "/api/teacher/courses/px-empty/assignments", bodies = ["{\"title\":\"\\u0000\",\"activityId\":\"a\",\"dueDate\":\"d\"}", "{\"title\":\"t\",\"activityId\":\"\\ud800\",\"dueDate\":\"d\"}"], expect = 500 },
+  { sql = 'ALTER TABLE "Assignment" RENAME TO "Assignment_off"' },
+  { post = "/api/teacher/courses/px-empty/assignments", json = { title = "T", activityId = "a", dueDate = "d" }, expect = 500 },
+]

@@ -52,3 +52,340 @@ step = [
   { sql = """DELETE FROM "Avatar" WHERE "studentId" = 'px-bio-upper'""" },
   { get = "/api/progress/reedlight/journal", as = "bio_upper", expect = 403 },
 ]
+
+# --- completing an activity -----------------------------------------------------------------------
+
+[[scenario]]
+name = "finishing: what the body must be"
+as = "student"
+step = [
+  { post = "/api/progress/complete-activity", expect = 400, json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 5, attemptId = "00000000-0000-4000-8000-0000000000a1", gradeBand = "k2", result = { gameKey = "px_a", score = 1, total = 2, streakMax = 1, roundsCompleted = 1 } }, but = [
+    { moduleSlug = "<absent>" }, { moduleSlug = "" }, { moduleSlug = "Bad Slug" }, { moduleSlug = 7 }, { moduleSlug = "<null>" }, { moduleSlug = "{{times:101:x}}" }, { moduleSlug = "🦊" },
+    { activityId = "<absent>" }, { activityId = "" }, { activityId = "{{times:101:x}}" }, { activityId = "{{times:51:🦊}}" }, { activityId = ["px-play-a"] }, { activityId = "<null>" },
+    { lessonId = 5 }, { lessonId = "{{times:101:x}}" }, { lessonId = { a = 1 } },
+    { timeSpentS = -1 }, { timeSpentS = 1.5 }, { timeSpentS = 86401 }, { timeSpentS = "5" }, { timeSpentS = "<null>" }, { timeSpentS = "<raw:1e400>" }, { timeSpentS = "<raw:1e300>" }, { timeSpentS = "<raw:-0.0000001>" },
+    { attemptId = "x" }, { attemptId = "<null>" }, { attemptId = 1 }, { attemptId = "" }, { attemptId = "00000000-0000-4000-8000-0000000000a1 " },
+    { gradeBand = "g6_8" }, { gradeBand = "<null>" }, { gradeBand = "" },
+    { result = "<null>" }, { result = "won" }, { result = [1] },
+    { result = { gameKey = "Px" } }, { result = { gameKey = "" } }, { result = { gameKey = "a{{times:50:b}}" } }, { result = { gameKey = "px-a" } }, { result = { gameKey = "<null>" } }, { result = { gameKey = "é" } },
+    { result = { score = -1 } }, { result = { score = 10001 } }, { result = { score = 0.5 } }, { result = { score = "1" } }, { result = { score = "<null>" } },
+    { result = { total = -1 } }, { result = { total = 10001 } }, { result = { total = "<null>" } }, { result = { streakMax = -1 } }, { result = { streakMax = 10001 } }, { result = { roundsCompleted = -1 } }, { result = { roundsCompleted = 1001 } }, { result = { roundsCompleted = 1.5 } },
+    { moduleSlug = "", activityId = "", timeSpentS = -1, attemptId = "x", gradeBand = "x", result = { score = -1, total = "x", gameKey = "?" } },
+  ] },
+  { post = "/api/progress/complete-activity", expect = 400, bodies = ["", "null", "[]", "[1]", "{}", "\"x\"", "7", "true", "{", "{\"a\":1}x", "{'a':1}", "\uFEFF{}"] },
+  { post = "/api/progress/complete-activity", expect = 400 },
+  { post = "/api/progress/complete-activity", body = "moduleSlug=px-play&activityId=px-play-a", content_type = "application/x-www-form-urlencoded", expect = 400 },
+  { post = "/api/progress/complete-activity", body = "{}", content_type = "text/plain", expect = 400 },
+]
+
+[[scenario]]
+name = "finishing: what a game may say about itself"
+as = "student"
+step = [
+  # No key, a key without a schema, too large, and per game one value outside its bounds.
+  { post = "/api/progress/complete-activity", expect = 400, json = { moduleSlug = "k2-stem-tank-trek", activityId = "tank-trek", result = { gameKey = "tank_trek" } }, but = [
+    { result = { gameKey = "<absent>", gameSpecific = {} } }, { result = { gameKey = "px_a", gameSpecific = {} } }, { result = { gameKey = "px_a", gameSpecific = "<null>" } }, { result = { gameKey = "to_string", gameSpecific = {} } }, { result = { gameKey = "constructor", gameSpecific = {} } },
+    { result = { gameSpecific = "<null>" } }, { result = { gameSpecific = [] } }, { result = { gameSpecific = "x" } }, { result = { gameSpecific = 1 } }, { result = { gameSpecific = "{{times:4100:x}}" } }, { result = { gameSpecific = { totalChips = 1, retries = 1, note = "{{times:1025:🦊}}" } } },
+    { result = { gameSpecific = { totalChips = 1 } } }, { result = { gameSpecific = { totalChips = 1, retries = 1, x = 1 } } }, { result = { gameSpecific = { totalChips = 10001, retries = 1 } } }, { result = { gameSpecific = { totalChips = 1.5, retries = 1 } } },
+    { result = { gameKey = "gotcha_gears_unity", gameSpecific = { correctCount = 3, attempts = 4, requiredRounds = 2 } } }, { result = { gameKey = "gotcha_gears_unity", gameSpecific = { correctCount = 3, attempts = 2, requiredRounds = 4 } } }, { result = { gameKey = "gotcha_gears_unity", gameSpecific = { v = 1, correctCount = 1, attempts = 2, requiredRounds = 4 } } }, { result = { gameKey = "gotcha_gears_unity", gameSpecific = { correctCount = 0, attempts = 2, requiredRounds = 0 } } },
+    { result = { gameKey = "move_measure", gameSpecific = { dash = 1, jump = 2, toss = 3, impEvent = "run", impScore = 1, exitCorrect = true } } }, { result = { gameKey = "move_measure", gameSpecific = { dash = 11, jump = 2, toss = 3, impEvent = "dash", impScore = 1, exitCorrect = true } } }, { result = { gameKey = "move_measure", gameSpecific = { dash = 1, jump = 2, toss = 3, impEvent = "dash", impScore = 1, exitCorrect = "yes" } } },
+    { result = { gameKey = "quantum_quest", gameSpecific = { maxStreak = 201, totalAttempted = 1, sectorsCleared = 1, powerUpsUsed = 0 } } }, { result = { gameKey = "quantum_quest", gameSpecific = { maxStreak = 1, totalAttempted = 1, sectorsCleared = 51, powerUpsUsed = 0 } } },
+    { result = { gameKey = "qualify_tune_race", gameSpecific = { upgrade = "wings", run1 = "<null>", run2 = "<null>", exitCorrect = true } } }, { result = { gameKey = "qualify_tune_race", gameSpecific = { upgrade = "grip", run1 = { time = -0.1, bumps = 0, smoothness = 1 }, run2 = "<null>", exitCorrect = true } } }, { result = { gameKey = "qualify_tune_race", gameSpecific = { upgrade = "grip", run1 = { time = 1, bumps = 11, smoothness = 1 }, run2 = "<null>", exitCorrect = true } } }, { result = { gameKey = "qualify_tune_race", gameSpecific = { upgrade = "grip", run1 = { time = 1, bumps = 1, smoothness = 1, x = 1 }, run2 = "<null>", exitCorrect = true } } },
+    { result = { gameKey = "boost_path_planner", gameSpecific = { attempts = -1 } } },
+    { result = { gameKey = "sparbots", gameSpecific = { cardsKept = 25, revisions = 1, reflection = "clue" } } }, { result = { gameKey = "sparbots", gameSpecific = { cardsKept = 2, revisions = 1, reflection = "x" } } },
+    { result = { gameKey = "lantern_grove", gameSpecific = { examples = 3, revisions = 1, reflection = "crown" } } }, { result = { gameKey = "lantern_grove", gameSpecific = { examples = 4, revisions = 10001, reflection = "crown" } } },
+    { result = { gameKey = "lupas_lagoon", gameSpecific = { v = 1, band = "k2", solved = ["F"], kept = 1, changed = 1, ways = 1, reflection = "order" } } }, { result = { gameKey = "lupas_lagoon", gameSpecific = { v = 1, band = "k2", solved = ["F", "F", "F", "F", "F", "F", "F", "F", "X"], kept = 1, changed = 1, ways = 1, reflection = "order" } } },
+    # A machine and a field report have their own shape.
+    { result = { greatWorkSave = { id = "x", revision = 1 } } }, { result = { greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = 0 } } }, { result = { greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = "<raw:9007199254740992>" } } }, { result = { greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = 1, x = 1 } } },
+    { result = { reedlightReport = {} } }, { result = { reedlightReport = "<null>" } }, { result = { reedlightReport = { conditionId = "sunny", prediction = "mud", inflowMatched = 1, intervalMatched = "no", trials = [], controlAnswer = "x", claimAnswer = "x", more = 1 } } }, { result = { reedlightReport = { conditionId = "normal", prediction = "reed", inflowMatched = true, intervalMatched = true, trials = [[7, 1], [1], [1, 2, 3], [0.5, 1], 4, [1, 1]], controlAnswer = "<null>", claimAnswer = "reed" } } },
+  ] },
+]
+
+[[scenario]]
+name = "finishing: which activity and which game"
+as = "student"
+step = [
+  { post = "/api/progress/complete-activity", expect = 404, json = { moduleSlug = "px-play", activityId = "px-play-a" }, but = [{ activityId = "nope" }, { activityId = "set3-game-4" }, { activityId = "PX-PLAY-A" }, { activityId = "px-play-a " }, { activityId = "data-dash-sort-discover", moduleSlug = "g35-data-dash-sort-discover" }, { activityId = "data-dash-sort-discover" }, { activityId = "🦊" }] },
+  { post = "/api/progress/complete-activity", expect = 400, json = { moduleSlug = "px-play", activityId = "px-play-a" }, but = [
+    { moduleSlug = "px-odd" }, { moduleSlug = "nope" }, { lessonId = "px-l-dash" }, { lessonId = "" },
+    # The key of another game, a key for an activity that declares none, and content that is no object.
+    { result = { gameKey = "px_b" } }, { activityId = "px-play-info", result = { gameKey = "px_a" } },
+    { activityId = "px-a-bad", moduleSlug = "px-odd", result = { gameKey = "px_a" } }, { activityId = "px-a-list", moduleSlug = "px-odd", result = { gameKey = "px_a" } }, { activityId = "px-a-num", moduleSlug = "px-odd", result = { gameKey = "px_a" } }, { activityId = "px-a-null", moduleSlug = "px-odd", result = { gameKey = "px_a" } }, { activityId = "px-a-none", moduleSlug = "px-odd", result = { gameKey = "px_a" } },
+    # Lessons that check their evidence, by another activity.
+    { activityId = "px-play-lantern", result = { gameKey = "lantern_grove" } }, { activityId = "px-play-lagoon", result = { gameKey = "lupas_lagoon" } }, { activityId = "px-play-reedlight", result = { gameKey = "reedlight_expedition" } }, { activityId = "px-play-machine", result = { gameKey = "great_work" } }, { activityId = "px-play-machine" }, { activityId = "px-play-lantern" }, { activityId = "px-play-lagoon" },
+    { result = { reedlightReport = { conditionId = "normal", prediction = "reed", inflowMatched = true, intervalMatched = true, trials = [[5, 3]], controlAnswer = "<null>", claimAnswer = "reed" } } },
+    { activityId = "great-work", moduleSlug = "k2-stem-great-work" }, { activityId = "great-work", moduleSlug = "k2-stem-great-work", result = { gameKey = "great_work" } },
+  ] },
+  # A text Postgres cannot store.
+  { post = "/api/progress/complete-activity", expect = 500, json = { moduleSlug = "px-play" }, but = [{ activityId = "<raw:\"\\u0000\">" }, { activityId = "<raw:\"\\ud800\">" }] },
+  # Machines answer a result they do not need.
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-b", result = { greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = 1 } }, unknown = [1] } },
+]
+
+[[scenario]]
+name = "finishing: a first play, its retry and replays"
+step = [
+  { get = "/api/progress", as = "student", expect = 200 },
+  # Attempt a1 arrives three times; a2 and a play without an id are replays.
+  { post = "/api/progress/complete-activity", as = "student", repeat = 3, expect = 200, json = { moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 61, attemptId = "00000000-0000-4000-8000-0000000000a1", gradeBand = "k2", result = { gameKey = "px_a", score = 7, total = 10, streakMax = 3, roundsCompleted = 2 } } },
+  { post = "/api/progress/complete-activity", as = "student", repeat = 2, expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 9, attemptId = "00000000-0000-4000-8000-0000000000A2", gradeBand = "g3_5", result = { gameKey = "px_a", score = 9, total = 10, streakMax = 2, roundsCompleted = 5 } } },
+  { post = "/api/progress/complete-activity", as = "student", repeat = 2, expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a", result = { gameKey = "px_a", score = 1, streakMax = 8 } } },
+  { post = "/api/progress/complete-activity", as = "student", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a", lessonId = "<null>" }, but = [{ result = {} }, { result = { score = 3 } }, { attemptId = "00000000-0000-4000-8000-0000000000a3" }, { attemptId = "00000000-0000-4000-8000-0000000000a3", result = { gameKey = "px_a", score = 10000 } }, { result = { gameKey = "px_a", score = 10000 } }] },
+  # The second completion of a learner without an avatar, and the first of others.
+  { post = "/api/progress/complete-activity", as = "student", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-b", timeSpentS = 30, result = { score = 10, total = 10 } } },
+  { post = "/api/progress/complete-activity", as = { lonely = 200, class_code = 200, class_pin = 200, home = 200, s02 = 200, teacher = 200, admin = 200, learner = 200, almost = 200, behind = 200 }, json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 60, attemptId = "00000000-0000-4000-8000-0000000000b1", result = { gameKey = "px_a", score = 5, total = 10 } } },
+  { get = ["/api/avatar/me", "/api/user/xp", "/api/progress", "/api/game/personal-bests"], as = { student = 200, almost = 200, lonely = 200 } },
+]
+
+[[scenario]]
+name = "finishing: how much it is worth"
+step = [
+  # 60 XP in grades 3 to 5, 50 below; a share of it for some of the rounds.
+  { post = "/api/progress/complete-activity", as = { student = 200, fresh = 200 }, expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-rounds", timeSpentS = 31, gradeBand = "g3_5", result = { gameKey = "px_rounds", roundsCompleted = 3, score = 0, total = 0 } } },
+  { post = "/api/progress/complete-activity", as = "home", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-rounds", result = { roundsCompleted = 0 } } },
+  { post = "/api/progress/complete-activity", as = "class_code", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-rounds", result = { roundsCompleted = 1000, score = 10000, total = 1 } } },
+  { post = "/api/progress/complete-activity", as = "home", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-no-rounds", result = { roundsCompleted = 1 } }, but = [{}, { activityId = "px-play-odd-rounds" }, { activityId = "px-a-bad", moduleSlug = "px-odd" }, { activityId = "px-a-list", moduleSlug = "px-odd" }, { activityId = "px-a-none", moduleSlug = "px-odd" }] },
+  # `null` has no rounds to read.
+  { post = "/api/progress/complete-activity", as = "home", expect = 200, json = { moduleSlug = "px-odd", activityId = "px-a-null", result = { roundsCompleted = 1 } } },
+  # Halves round up, and the accuracy is not capped at 1.
+  { post = "/api/progress/complete-activity", as = "fresh", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 0, result = { score = 1, total = 4 } }, but = [{}, { activityId = "px-play-b", result = { score = 3 } }, { activityId = "px-play-c", result = { score = 1, total = 2 } }, { activityId = "px-play-d", timeSpentS = 86400, result = { score = 9, total = 2 } }] },
+  # Energy, health and the three statistics stop at 100.
+  { post = "/api/progress/complete-activity", as = "quantum_ready", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 1, result = { score = 10, total = 1 } } },
+  # A specialist two levels behind gets the abilities of every level reached.
+  { post = "/api/progress/complete-activity", as = "ai_ready", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a" }, but = [{}, { activityId = "px-play-b" }, { activityId = "px-play-c" }] },
+  { get = "/api/avatar/me", as = { ai_ready = 200, quantum_ready = 200, fresh = 200, home = 200 } },
+]
+
+[[scenario]]
+name = "finishing: what each game reports is stored"
+as = "home"
+step = [
+  { post = "/api/progress/complete-activity", repeat = 2, expect = 200, json = { moduleSlug = "k2-stem-tank-trek", activityId = "tank-trek", attemptId = "00000000-0000-4000-8000-0000000000c1", result = { gameKey = "tank_trek", score = 3, gameSpecific = { retries = 2, totalChips = 10000 } } } },
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "k2-stem-tank-trek", activityId = "tank-trek", attemptId = "00000000-0000-4000-8000-0000000000c2", result = { gameKey = "tank_trek", score = 2, gameSpecific = { retries = 0, totalChips = 0 } } } },
+  # Without an attempt id every play overwrites the report.
+  { post = "/api/progress/complete-activity", repeat = 2, expect = 200, json = { moduleSlug = "k2-stem-tank-trek", activityId = "tank-trek", result = { gameKey = "tank_trek", gameSpecific = { retries = 5, totalChips = 6 } } } },
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "k2-stem-gotcha-gears", activityId = "gotcha-gears", result = { gameKey = "gotcha_gears_unity", gameSpecific = { v = 2, correctCount = 3, attempts = 4, requiredRounds = 3 } } }, but = [
+    {}, { result = { gameSpecific = { v = "<absent>" } } },
+    { moduleSlug = "k2-stem-move-measure", activityId = "move-measure", result = { gameKey = "move_measure", gameSpecific = { v = "<absent>", correctCount = "<absent>", attempts = "<absent>", requiredRounds = "<absent>", dash = 1, jump = 2, toss = 3, impEvent = "<null>", impScore = 0, exitCorrect = false } } },
+    { moduleSlug = "k2-stem-quantum-quest", activityId = "quantum-quest", result = { gameKey = "quantum_quest", gameSpecific = { v = "<absent>", correctCount = "<absent>", attempts = "<absent>", requiredRounds = "<absent>", maxStreak = 200, totalAttempted = 7, sectorsCleared = 50, powerUpsUsed = 1 } } },
+    { moduleSlug = "k2-stem-qualify-tune-race", activityId = "qualify-tune-race", result = { gameKey = "qualify_tune_race", gameSpecific = { v = "<absent>", correctCount = "<absent>", attempts = "<absent>", requiredRounds = "<absent>", upgrade = "grip", run1 = { smoothness = 100, bumps = 10, time = 12.340 }, run2 = { time = "<raw:1e-7>", bumps = 0, smoothness = 0 }, exitCorrect = true } } },
+    # The stored key is an alias of the submitted one, both ways round.
+    { moduleSlug = "k2-stem-sequencing", activityId = "lost-steps", result = { gameKey = "sequence_drag_drop", gameSpecific = "<absent>" } }, { moduleSlug = "px-play", activityId = "px-play-alias", result = { gameKey = "boost_path_planner", gameSpecific = { v = "<absent>", correctCount = "<absent>", requiredRounds = "<absent>", attempts = 1.0 } } },
+    { moduleSlug = "k2-stem-rhyme-ride", activityId = "rhyme-ride", result = { gameKey = "rhyme_ride_unity", gameSpecific = "<absent>" } }, { moduleSlug = "k2-stem-bounce-buds", activityId = "bounce-buds", result = { gameKey = "bounce_buds_unity", gameSpecific = "<absent>" } },
+  ] },
+  { get = "/api/game/personal-bests", expect = 200 },
+]
+
+[[scenario]]
+name = "advanced lessons: who may play and what is evidence"
+step = [
+  # Not the lesson's own module, lesson or activity.
+  { post = "/api/progress/complete-activity", as = { student = 400 }, json = { moduleSlug = "advanced-ai-sparbots", activityId = "sparbots", lessonId = "biotrail-field-lab" } },
+  # Without the prerequisite, without Set 3, with another specialty, with no avatar.
+  { post = "/api/progress/complete-activity", as = { student = 403, ai_ready = 200, bio_short = 403, bio_general = 403, lonely = 403, teacher = 403, quantum_ready = 403 }, json = { moduleSlug = "advanced-ai-sparbots", activityId = "sparbots", result = { gameKey = "sparbots", gameSpecific = { cardsKept = 24, revisions = 3, reflection = "change" } } } },
+  { post = "/api/progress/complete-activity", as = { student = 403, ai_ready = 403, bio_ai = 403, quantum_ready = 403 }, json = { moduleSlug = "advanced-biotech-reedlight", activityId = "reedlight-expedition" } },
+  { post = "/api/progress/complete-activity", as = { student = 403, bio_ai = 403, quantum_ready = 403 }, json = { moduleSlug = "advanced-ai-lantern-grove", activityId = "lantern-grove" } },
+  { post = "/api/progress/complete-activity", as = { student = 403, ai_ready = 403 }, json = { moduleSlug = "advanced-quantum-lupas-lagoon", activityId = "lupas-lagoon" } },
+  { post = "/api/progress/complete-activity", as = "bio_upper", repeat = 2, expect = 200, json = { moduleSlug = "advanced-biotech-biotrail", activityId = "biotrail" } },
+  # Lantern Grove: every part of the guide counts.
+  { post = "/api/progress/complete-activity", as = "ai_ready", expect = 400, json = { moduleSlug = "advanced-ai-lantern-grove", activityId = "lantern-grove", result = { gameKey = "lantern_grove", score = 1, total = 1, roundsCompleted = 3, streakMax = 0, gameSpecific = { examples = 4, revisions = 2, reflection = "crown" } } }, but = [{ result = "<absent>" }, { result = { gameKey = "<absent>", gameSpecific = "<absent>" } }, { result = { score = 2 } }, { result = { total = "<absent>" } }, { result = { roundsCompleted = 4 } }, { result = { streakMax = 1 } }, { result = { gameSpecific = "<absent>" } }, { result = { greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = 1 } } }, { result = { reedlightReport = { conditionId = "normal", prediction = "reed", inflowMatched = true, intervalMatched = true, trials = [[5, 3]], controlAnswer = "<null>", claimAnswer = "reed" } } }] },
+  { post = "/api/progress/complete-activity", as = "ai_ready", repeat = 2, expect = 200, json = { moduleSlug = "advanced-ai-lantern-grove", activityId = "lantern-grove", attemptId = "00000000-0000-4000-8000-0000000000d1", result = { gameKey = "lantern_grove", score = 1, total = 1, roundsCompleted = 3, streakMax = 0, gameSpecific = { examples = 4, revisions = 2, reflection = "crown" } } } },
+  # Lupa's Lagoon: every path is computed again.
+  { post = "/api/progress/complete-activity", as = "quantum_ready", expect = 400, json = { moduleSlug = "advanced-quantum-lupas-lagoon", activityId = "lupas-lagoon", gradeBand = "k2", result = { gameKey = "lupas_lagoon", score = 1, total = 1, roundsCompleted = 7, streakMax = 0, gameSpecific = { v = 1, band = "k2", solved = ["F", "F__", "S_", "SS_", "SP_", "SSF", "SFS", "F__", "S__"], kept = 9, changed = 2, ways = 3, reflection = "order" } } }, but = [
+    { result = "<absent>" }, { result = { gameSpecific = "<absent>" } }, { result = { score = 0 } }, { result = { total = 2 } }, { result = { roundsCompleted = 6 } }, { result = { streakMax = 1 } }, { gradeBand = "g3_5" }, { result = { greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = 1 } } },
+    # Too few wishes for the band, a stone the place does not have, a missing stone, the wrong count of slots, the wrong light.
+    { gradeBand = "<absent>", result = { gameSpecific = { band = "g3_5" } } }, { result = { gameSpecific = { solved = ["S", "F__", "S_", "SS_", "SP_", "SSF", "SFS", "F__", "S__"] } } }, { result = { gameSpecific = { solved = ["F", "F__", "S_", "___", "SP_", "SSF", "SFS", "F__", "S__"] } } }, { result = { gameSpecific = { solved = ["F", "F_", "S_", "SS_", "SP_", "SSF", "SFS", "F__", "S__"] } } }, { result = { gameSpecific = { solved = ["F", "F__", "S_", "SS_", "S__", "SSF", "SFS", "F__", "S__"] } } }, { result = { gameSpecific = { solved = ["F", "F__", "S_", "SS_", "SP_", "SFS", "SSF", "F__", "S__"] } } }, { result = { gameSpecific = { solved = ["F", "F__", "S_", "SS_", "SP_", "F__", "SFS", "F__", "S__"] } } }, { result = { gameSpecific = { solved = ["F", "F__", "S_", "SS_", "SP_", "SSF", "SFS", "F__", "SP_"] } } },
+  ] },
+  { post = "/api/progress/complete-activity", as = "quantum_ready", expect = 200, json = { moduleSlug = "advanced-quantum-lupas-lagoon", activityId = "lupas-lagoon", result = { gameKey = "lupas_lagoon", score = 1, total = 1, roundsCompleted = 7, streakMax = 0, gameSpecific = { v = 1, band = "k2", solved = ["F", "F__", "S_", "SS_", "SP_", "SSF", "SFS", "F__", "S__"], kept = 9, changed = 2, ways = 3, reflection = "order" } } }, but = [{}, { gradeBand = "g3_5", result = { gameSpecific = { band = "g3_5", solved = ["F", "F__", "S_", "SS_", "SP_", "SSF", "SFS", "FSS", "SP_", "SS_"], reflection = "peek" } } }] },
+]
+
+[[scenario]]
+name = "advanced lessons: a field report"
+step = [
+  { post = "/api/progress/complete-activity", as = "bio_upper", expect = 400, json = { moduleSlug = "advanced-biotech-reedlight", activityId = "reedlight-expedition", attemptId = "00000000-0000-4000-8000-0000000000e1", gradeBand = "g3_5", result = { gameKey = "reedlight_expedition", reedlightReport = { conditionId = "storm", prediction = "close", inflowMatched = true, intervalMatched = true, trials = [[6, 5], [5, 4], [6, 5]], controlAnswer = "fixed", claimAnswer = "reed" } } }, but = [
+    { result = "<absent>" }, { attemptId = "<absent>" }, { result = { gameKey = "<absent>" } }, { result = { reedlightReport = "<absent>" } }, { result = { score = 1 } }, { result = { gameSpecific = {}, gameKey = "reedlight_expedition" } },
+    { gradeBand = "<absent>" }, { gradeBand = "k2" }, { result = { reedlightReport = { claimAnswer = "drink" } } }, { result = { reedlightReport = { inflowMatched = false } } }, { result = { reedlightReport = { intervalMatched = false } } },
+    { result = { reedlightReport = { trials = [[6, 5], [5, 4]] } } }, { result = { reedlightReport = { trials = [[6, 5], [5, 4], [6, 4]] } } }, { result = { reedlightReport = { controlAnswer = "module" } } }, { result = { reedlightReport = { controlAnswer = "<null>" } } }, { result = { reedlightReport = { claimAnswer = "close" } } }, { result = { reedlightReport = { claimAnswer = "mesh" } } },
+  ] },
+  # A new condition, the same attempt again, the same condition in a new attempt, five trials, a close finding.
+  { post = "/api/progress/complete-activity", as = "bio_upper", expect = 200, json = { moduleSlug = "advanced-biotech-reedlight", activityId = "reedlight-expedition", attemptId = "00000000-0000-4000-8000-0000000000e1", gradeBand = "g3_5", result = { gameKey = "reedlight_expedition", reedlightReport = { conditionId = "storm", prediction = "close", inflowMatched = true, intervalMatched = true, trials = [[6, 5], [5, 4], [6, 5]], controlAnswer = "fixed", claimAnswer = "reed" } } }, but = [{}, {}, { attemptId = "00000000-0000-4000-8000-0000000000e2", result = { reedlightReport = { trials = [[6, 5], [5, 4], [6, 5], [6, 4], [5, 4]] } } }, { attemptId = "00000000-0000-4000-8000-0000000000e3", result = { reedlightReport = { conditionId = "mixed", trials = [[4, 4], [3, 3], [4, 3]], claimAnswer = "close" } } }] },
+  { get = "/api/progress/reedlight/journal", as = { bio_upper = 200, bio_k2 = 200 } },
+  # Young classes need one trial and no answer about the control. The first condition is the normal one.
+  { post = "/api/progress/complete-activity", as = "bio_k2", expect = 403, json = { moduleSlug = "advanced-biotech-reedlight", activityId = "reedlight-expedition", attemptId = "00000000-0000-4000-8000-0000000000e4", gradeBand = "k2", result = { gameKey = "reedlight_expedition", reedlightReport = { conditionId = "storm", prediction = "reed", inflowMatched = true, intervalMatched = true, trials = [[6, 4]], controlAnswer = "<null>", claimAnswer = "reed" } } } },
+  # The lesson is new to this learner, so the report also earns the completion.
+  { sql = """DELETE FROM "Progress" WHERE id = 'px-pr-px-bio-k2-reedlight-expedition'""" },
+  { post = "/api/progress/complete-activity", as = "bio_k2", repeat = 2, expect = 200, json = { moduleSlug = "advanced-biotech-reedlight", activityId = "reedlight-expedition", timeSpentS = 12, attemptId = "00000000-0000-4000-8000-0000000000e4", gradeBand = "k2", result = { gameKey = "reedlight_expedition", reedlightReport = { conditionId = "normal", prediction = "reed", inflowMatched = true, intervalMatched = true, trials = [[5, 2]], controlAnswer = "<null>", claimAnswer = "reed" } } } },
+  { get = "/api/progress/reedlight/journal", as = "bio_k2", expect = 200 },
+  # In no class.
+  { post = "/api/progress/complete-activity", as = "bio_nowhere", expect = 403, json = { moduleSlug = "advanced-biotech-reedlight", activityId = "reedlight-expedition", attemptId = "00000000-0000-4000-8000-0000000000e4", gradeBand = "k2", result = { gameKey = "reedlight_expedition", reedlightReport = { conditionId = "normal", prediction = "reed", inflowMatched = true, intervalMatched = true, trials = [[5, 2]], controlAnswer = "<null>", claimAnswer = "reed" } } } },
+  # The band is that of the class the learner is in now.
+  { sql = """UPDATE "Course" SET "gradeBand" = 'g3_5' WHERE id = 'px-theirs'""" },
+  { get = "/api/progress/reedlight/journal", as = "bio_k2", expect = 200 },
+]
+
+[[scenario]]
+name = "a saved machine finishes the studio without a reward"
+as = "home"
+step = [
+  { post = "/api/progress/complete-activity", expect = 409, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", timeSpentS = 40, attemptId = "00000000-0000-4000-8000-0000000000f1", result = { gameKey = "great_work", greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = 2 } } }, but = [
+    # Another revision, a machine nobody has, one that never worked, one that stops before it returns.
+    { result = { greatWorkSave = { revision = 1 } } }, { result = { greatWorkSave = { revision = 3 } } }, { result = { greatWorkSave = { id = "99999999-1111-4111-8111-111111111111" } } }, { result = { greatWorkSave = { id = "22222222-2222-4222-8222-222222222222", revision = 7 } } },
+  ] },
+  { post = "/api/progress/complete-activity", as = "student", expect = 409, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", result = { greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = 2 } } } },
+  # Stored by an older engine.
+  { post = "/api/progress/complete-activity", expect = 500, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", result = { greatWorkSave = { id = "33333333-3333-4333-8333-333333333333", revision = 1 } } } },
+  { post = "/api/progress/checkpoint", expect = 200, json = { studentId = "px-home", moduleSlug = "k2-stem-great-work", lessonId = "great-work-studio", activityId = "great-work", timeSpentS = 5 } },
+  { post = "/api/progress/complete-activity", repeat = 2, expect = 200, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", timeSpentS = 40, attemptId = "00000000-0000-4000-8000-0000000000f1", result = { gameKey = "great_work", score = 3, greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = 2 } } } },
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", timeSpentS = 7, result = { greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = 2 } } }, but = [{}, { attemptId = "00000000-0000-4000-8000-0000000000f2" }] },
+  # It worked in one part and the challenge is not solved.
+  { sql = """UPDATE "Creation" SET content = jsonb_set(content, '{lastRun,produced}', '[{"canonical":"water","count":1,"firstTick":2}]') WHERE id = '22222222-2222-4222-8222-222222222222'""" },
+  { post = "/api/progress/complete-activity", expect = 409, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", result = { greatWorkSave = { id = "22222222-2222-4222-8222-222222222222", revision = 7 } } } },
+  { sql = """UPDATE "Creation" SET content = jsonb_set(content, '{lastRun,solved}', 'true') WHERE id = '22222222-2222-4222-8222-222222222222'""" },
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", result = { greatWorkSave = { id = "22222222-2222-4222-8222-222222222222", revision = 7 } } } },
+  # The author left the class the machine belongs to.
+  { sql = """DELETE FROM "Enrollment" WHERE id = 'px-e-full-px-home'""" },
+  { post = "/api/progress/complete-activity", expect = 409, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", result = { greatWorkSave = { id = "11111111-1111-4111-8111-111111111111", revision = 2 } } } },
+  { get = "/api/avatar/me", expect = 200 },
+]
+
+# --- checkpoints ----------------------------------------------------------------------------------
+
+[[scenario]]
+name = "checkpoints"
+as = "student"
+step = [
+  { post = "/api/progress/checkpoint", expect = 400, json = { studentId = "student-123", moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 5 }, but = [
+    { studentId = "<absent>" }, { studentId = 1 }, { studentId = "{{times:101:x}}" }, { moduleSlug = "<absent>" }, { moduleSlug = "A" }, { moduleSlug = "" }, { lessonId = "<absent>" }, { lessonId = "<null>" }, { lessonId = "{{times:101:x}}" },
+    { activityId = "<absent>" }, { activityId = "{{times:101:x}}" }, { timeSpentS = "<absent>" }, { timeSpentS = -1 }, { timeSpentS = 0.5 }, { timeSpentS = 86401 }, { timeSpentS = "1" }, { completed = "yes" }, { completed = "<null>" }, { completed = 1 },
+    # Only a finish finishes; and the lesson must be the activity's own.
+    { completed = true }, { completed = true, studentId = "px-s01" }, { lessonId = "px-l-dash" }, { lessonId = "" }, { moduleSlug = "px-odd" },
+    { activityId = "sparbots", moduleSlug = "px-play" }, { activityId = "sparbots", moduleSlug = "advanced-ai-sparbots" },
+  ] },
+  { post = "/api/progress/checkpoint", expect = 400, bodies = ["", "null", "[]", "3", "{"] },
+  { post = "/api/progress/checkpoint", expect = 403, json = { studentId = "student-123", moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 5 }, but = [{ studentId = "px-s01" }, { studentId = "" }, { studentId = "px-s01", activityId = "nope" }, { activityId = "sparbots", lessonId = "sparbots-training-tower", moduleSlug = "advanced-ai-sparbots" }] },
+  # Not for the learner by his teacher or an admin either.
+  { post = "/api/progress/checkpoint", as = { teacher = 403, admin = 403 }, json = { studentId = "student-123", moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 5 } },
+  { post = "/api/progress/checkpoint", expect = 404, json = { studentId = "student-123", moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 5 }, but = [{ activityId = "nope" }, { activityId = "" }, { activityId = "data-dash-sort-discover", lessonId = "px-l-dash", moduleSlug = "g35-data-dash-sort-discover" }] },
+  { post = "/api/progress/checkpoint", expect = 200, json = { studentId = "student-123", moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 5 }, but = [{}, { timeSpentS = 86400 }, { timeSpentS = 0, completed = false, more = {} }, { timeSpentS = 7.0 }] },
+  # Time spent before the finish stays; after it a checkpoint adds time and leaves the status.
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 10 } },
+  { post = "/api/progress/checkpoint", expect = 200, json = { studentId = "student-123", moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 6 } },
+  { post = "/api/progress/checkpoint", as = "teacher", expect = 200, json = { studentId = "px-owner", moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 1 } },
+  # Reedlight needs a class, and a completed set.
+  { post = "/api/progress/checkpoint", as = "bio_upper", expect = 200, json = { studentId = "px-bio-upper", moduleSlug = "advanced-biotech-reedlight", lessonId = "reedlight-siltglass-dock", activityId = "reedlight-expedition", timeSpentS = 1 } },
+  { post = "/api/progress/checkpoint", as = "bio_nowhere", expect = 403, json = { studentId = "px-bio-nowhere", moduleSlug = "advanced-biotech-reedlight", lessonId = "reedlight-siltglass-dock", activityId = "reedlight-expedition", timeSpentS = 1 } },
+  # More seconds than an integer holds.
+  { sql = """UPDATE "Progress" SET "timeSpentS" = 2147483647 WHERE "studentId" = 'student-123'""" },
+  { post = "/api/progress/checkpoint", expect = 200, json = { studentId = "student-123", moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 0 } },
+  { post = "/api/progress/checkpoint", expect = 500, json = { studentId = "student-123", moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 1 } },
+  { post = "/api/progress/complete-activity", expect = 500, json = { moduleSlug = "k2-stem-maze-maps", activityId = "maze-maps", timeSpentS = 1 } },
+  { get = "/api/progress", expect = 200 },
+]
+
+# --- failures -------------------------------------------------------------------------------------
+
+[[scenario]]
+name = "finishing: a failure gives nothing, and the retry everything"
+as = "student"
+step = [
+  # XP beyond an integer: the claim is taken back with the reward.
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a" } },
+  { sql = """UPDATE "Avatar" SET xp = 2147483640 WHERE "studentId" = 'student-123'""" },
+  { post = "/api/progress/complete-activity", expect = 500, json = { moduleSlug = "px-play", activityId = "px-play-b", attemptId = "00000000-0000-4000-8000-0000000000b1", result = { gameKey = "px_b", score = 1 } } },
+  { sql = """UPDATE "Avatar" SET xp = 0, energy = 99, hp = -5, speed = 100, control = 99, focus = -3 WHERE "studentId" = 'student-123'""" },
+  { sql = 'ALTER TABLE "ActivityFinishReceipt" RENAME TO "Receipt_off"' },
+  { post = "/api/progress/complete-activity", expect = 500, json = { moduleSlug = "px-play", activityId = "px-play-b", attemptId = "00000000-0000-4000-8000-0000000000b1", result = { gameKey = "px_b", score = 1 } } },
+  { sql = 'ALTER TABLE "Receipt_off" RENAME TO "ActivityFinishReceipt"' },
+  # The record of a game is no reward: losing it does not fail the finish.
+  { sql = 'ALTER TABLE "GamePersonalBest" RENAME TO "Best_off"' },
+  { post = "/api/progress/complete-activity", repeat = 2, expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-b", result = { gameKey = "px_b", score = 1 } } },
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-c", attemptId = "00000000-0000-4000-8000-0000000000c1", result = { gameKey = "px_c", score = 1 } } },
+]
+
+[[scenario]]
+name = "gameActionLimiter"
+as = "student"
+step = [
+  { post = "/api/progress/complete-activity", body = "{}", repeat = 199, expect = 400 },
+  { post = "/api/progress/checkpoint", as = "teacher", body = "{}", expect = 400 },
+  { post = ["/api/progress/checkpoint", "/api/progress/complete-activity"], body = "{}", expect = 429 },
+  { get = "/api/progress", expect = 200 },
+  { post = "/api/progress/checkpoint", body = "{}", from = 1, expect = 400 },
+  { post = "/api/progress/checkpoint", as = "guest", body = "{}", expect = 401 },
+]
+
+# --- at the same time -----------------------------------------------------------------------------
+
+[[scenario]]
+name = "at once: one finish sent twice"
+step = [
+  # Both wait at the avatar, so both have found nothing done. One claims the finish, the other is
+  # its replay; with the same attempt it does not even count as one. Without a score, because the
+  # replay may answer before the other has written the record.
+  { together = [{ post = "/api/progress/complete-activity", as = "almost", repeat = 2, json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 3, attemptId = "00000000-0000-4000-8000-0000000000a1" } }], hold = """SELECT 1 FROM "Avatar" WHERE "studentId" = 'px-almost' FOR UPDATE""", statuses = { 200 = 2 } },
+  { get = ["/api/avatar/me", "/api/game/personal-bests"], as = "almost", expect = 200 },
+]
+
+[[scenario]]
+name = "at once: two attempts at one finish"
+step = [
+  { together = [
+    { post = "/api/progress/complete-activity", as = "almost", json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 3, attemptId = "00000000-0000-4000-8000-0000000000a1", result = { gameKey = "px_a", score = 4 } } },
+    { post = "/api/progress/complete-activity", as = "almost", json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 5, attemptId = "00000000-0000-4000-8000-0000000000a2" } },
+  ], hold = """SELECT 1 FROM "Avatar" WHERE "studentId" = 'px-almost' FOR UPDATE""", statuses = { 200 = 2 } },
+]
+
+[[scenario]]
+name = "at once: two activities and one level"
+step = [
+  # The learner is one completion below a level. The second to get the avatar starts from what the
+  # first left: its energy and statistics add up, and only one of the two reports the level.
+  { together = [
+    { post = "/api/progress/complete-activity", as = "ai_ready", json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 3 } },
+    { post = "/api/progress/complete-activity", as = "ai_ready", json = { moduleSlug = "px-play", activityId = "px-play-b", timeSpentS = 40 } },
+  ], hold = """SELECT 1 FROM "Avatar" WHERE "studentId" = 'px-ai-ready' FOR UPDATE""", statuses = { 200 = 2 } },
+  { get = "/api/avatar/me", as = "ai_ready", expect = 200 },
+]
+
+[[scenario]]
+name = "at once: a class finishes together"
+step = [
+  # Nothing is held here: who wins is chance, what the learner has afterwards is not.
+  { together = [
+    { post = "/api/progress/complete-activity", as = "lonely", repeat = 3, json = { moduleSlug = "px-play", activityId = "px-play-a", attemptId = "00000000-0000-4000-8000-0000000000a1", result = { gameKey = "px_a", score = 3 } } },
+    { post = "/api/progress/complete-activity", as = "lonely", repeat = 3, json = { moduleSlug = "px-play", activityId = "px-play-b", attemptId = "00000000-0000-4000-8000-0000000000a1" } },
+    { post = "/api/progress/complete-activity", as = "lonely", json = { moduleSlug = "px-play", activityId = "px-play-c" } },
+    { get = "/api/avatar/me", as = "lonely" },
+  ], chance = true, statuses = { 200 = 8 } },
+  # Three completions at 50, one level at 100; one receipt per attempt and activity; the game counted once.
+  { holds = """SELECT xp = 250 AND level = 2 FROM "Avatar" WHERE "studentId" = 'px-lonely'""" },
+  { holds = """SELECT count(*) = 2 AND bool_and(NOT "isReplay") FROM "ActivityFinishReceipt" r JOIN "Progress" p ON p.id = r."progressId" WHERE p."studentId" = 'px-lonely'""" },
+  { holds = """SELECT "playCount" = 1 AND "bestScore" = 3 FROM "GamePersonalBest" WHERE "studentId" = 'px-lonely'""" },
+]
+
+[[scenario]]
+name = "at once: a finish and the time of its last checkpoint"
+step = [
+  { together = [
+    { post = "/api/progress/checkpoint", as = "lonely", repeat = 3, json = { studentId = "px-lonely", moduleSlug = "px-play", lessonId = "px-l-play", activityId = "px-play-a", timeSpentS = 7 } },
+    { post = "/api/progress/complete-activity", as = "lonely", json = { moduleSlug = "px-play", activityId = "px-play-a", timeSpentS = 100 } },
+  ], hold = """INSERT INTO "Progress" (id, "studentId", "moduleSlug", "activityId", status, "updatedAt") VALUES ('px-held', 'px-lonely', 'px-play', 'px-play-a', 'IN_PROGRESS', now())""", chance = true, statuses = { 200 = 4 } },
+  { holds = """SELECT "timeSpentS" = 121 AND status = 'COMPLETED' FROM "Progress" WHERE "studentId" = 'px-lonely'""" },
+]
+
+[[scenario]]
+name = "at once: two records of one game"
+as = "home"
+step = [
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a", result = { gameKey = "px_a", score = 5, streakMax = 5, roundsCompleted = 5 } } },
+  # The lower score comes last and does not take the record.
+  { together = [
+    { post = "/api/progress/complete-activity", json = { moduleSlug = "px-play", activityId = "px-play-a", result = { gameKey = "px_a", score = 9, streakMax = 2, roundsCompleted = 9 } } },
+    { post = "/api/progress/complete-activity", json = { moduleSlug = "px-play", activityId = "px-play-a", result = { gameKey = "px_a", score = 7, streakMax = 7, roundsCompleted = 1 } } },
+  ], hold = """SELECT 1 FROM "GamePersonalBest" WHERE "studentId" = 'px-home' FOR UPDATE""", statuses = { 200 = 2 } },
+  # Two first plays: one creates the row, the other improves it.
+  { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-b" } },
+  { together = [
+    { post = "/api/progress/complete-activity", repeat = 2, json = { moduleSlug = "px-play", activityId = "px-play-b", result = { gameKey = "px_b", score = 5 } } },
+  ], statuses = { 200 = 2 } },
+]

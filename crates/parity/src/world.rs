@@ -293,6 +293,10 @@ impl World {
                 .and_then(|h| h.strip_prefix("Bearer ").map(str::to_owned))
                 .unwrap_or_default());
         }
+        // `times:300:x` is a text of 300 x.
+        if let Some((n, text)) = name.strip_prefix("times:").and_then(|r| r.split_once(':')) {
+            return Ok(text.repeat(n.parse()?));
+        }
         // `at:-3` is three hours before the run started.
         if let Some(hours) = name.strip_prefix("at:") {
             let at = time::OffsetDateTime::from_unix_timestamp(self.started_s)?

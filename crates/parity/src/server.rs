@@ -22,6 +22,9 @@ const POLL: Duration = Duration::from_millis(5);
 const MAIL_LIMIT: Duration = Duration::from_secs(10);
 
 const GREETING_LIMIT: Duration = Duration::from_secs(3);
+/// How long all requests together may take to reach a lock that is held. It is below the five
+/// seconds after which Prisma gives the first one's transaction up.
+const QUEUE_LIMIT: Duration = Duration::from_secs(4);
 
 /// What a server left behind.
 pub struct Stopped {
@@ -141,6 +144,8 @@ pub struct Plan<'a> {
     pub coverage: Option<&'a PathBuf>,
     /// What the recorder forgets, for a planted difference.
     pub lose: Lose,
+    /// A piece of SQL the server sends and what Postgres gets instead, for a planted difference.
+    pub rewrite: Option<(&'static str, &'static str)>,
     pub clock_only: bool,
     /// Use the database whose rows are stored in another order.
     pub shuffled: bool,
@@ -154,6 +159,7 @@ impl Side {
             env,
             coverage,
             lose,
+            rewrite,
             clock_only,
             shuffled,
             name,
@@ -186,7 +192,7 @@ impl Side {
         let pg = &world.settings.postgres;
         let database = world.clone_database(shuffled).await?;
         let tracker = Tracker::open(&pg.url(&database), &world.template).await?;
-        let proxy = PgProxy::start(world.listen().await?, pg.address().to_owned())?;
+        let proxy = PgProxy::start(world.listen().await?, pg.address().to_owned(), rewrite)?;
         let recorder = Recorder::start(world.listen().await?, world.listen().await?, lose)?;
         let mut ports = vec![proxy.port, recorder.smtp_port, recorder.http_port];
         let mut port = async || -> Result<u16> {
@@ -398,6 +404,77 @@ impl Side {
                 to_ms,
             })
             .collect())
+    }
+
+    /// Sends the requests one by one while a statement holds its locks, each as soon as the one
+    /// before waits in Postgres, then lets go. Returns whether each of them did wait.
+    pub async fn send_queued(
+        &mut self,
+        requests: &[Request],
+        hold: &str,
+        keep: bool,
+    ) -> Result<(Vec<Exchange>, bool)> {
+        let hold = self.world.fill(hold, &self.saved)?;
+        let database = self.database.clone().ok_or("this server has no database")?;
+        let tracker = self.tracker.as_mut().ok_or("this server has no database")?;
+        let from_ms = now_ms();
+        tracker.execute(&format!("BEGIN; {hold}")).await?;
+        let mut answers = Vec::new();
+        let mut queued = true;
+        let started = tokio::time::Instant::now();
+        for (i, request) in requests.iter().enumerate() {
+            let (address, request) = (self.client.address().to_owned(), request.clone());
+            let answer = tokio::spawn(async move {
+                let answer = Client::new(address).send(&request).await;
+                answer.map_err(|e| e.to_string())
+            });
+            while !answer.is_finished() && tracker.waiting(&database).await? <= i {
+                if started.elapsed() > QUEUE_LIMIT {
+                    queued = false;
+                    break;
+                }
+                tokio::time::sleep(POLL).await;
+            }
+            queued &= !answer.is_finished();
+            answers.push(answer);
+        }
+        let end = if keep { "COMMIT" } else { "ROLLBACK" };
+        tracker.execute(end).await?;
+        let mut responses = Vec::new();
+        for answer in answers {
+            responses.push(answer.await??);
+        }
+        let to_ms = now_ms();
+        self.canon.window(from_ms, to_ms);
+        let exchange = |response| Exchange {
+            response,
+            from_ms,
+            to_ms,
+        };
+        Ok((responses.into_iter().map(exchange).collect(), queued))
+    }
+
+    /// Whether a query returns true.
+    pub async fn holds(&mut self, query: &str) -> Result<bool> {
+        let query = self.world.fill(query, &self.saved)?;
+        let tracker = self.tracker.as_mut().ok_or("this server has no database")?;
+        tracker.truth(&query).await
+    }
+
+    /// Changes how the mail server, Slack or the analytics host behave.
+    pub fn outside(&self, modes: &BTreeMap<String, String>) -> Result<()> {
+        let recorder = self.recorder.as_ref().ok_or("no recorder to break")?;
+        modes
+            .iter()
+            .try_for_each(|(who, how)| recorder.set(who, how))
+    }
+
+    /// Forgets what changed since the last call.
+    pub async fn rebase(&mut self) -> Result<()> {
+        match &mut self.tracker {
+            Some(tracker) => tracker.rebase().await,
+            None => Ok(()),
+        }
     }
 
     fn hear(&mut self) {
