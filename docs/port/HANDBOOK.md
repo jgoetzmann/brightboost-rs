@@ -67,8 +67,8 @@ For upstream, by someone with access. Rehearse it locally first, start to finish
 - sign-ins failing above the hour before;
 - p99 above Node's for 10 minutes.
 
-**To undo:** restore `NODE_UPSTREAM`, set every route to `node`, confirm `/api/ready`, then run
-`cargo bright verify` again. Tokens stay valid and rows need no conversion. Reward errors are repaired from
+**To undo:** restore `NODE_UPSTREAM`, set `NODE_ROUTES=*`, confirm `/api/ready`, then run
+`cargo bright verify` again. `cargo bright undo` rehearses it on this machine while learners finish activities. Tokens stay valid and rows need no conversion. Reward errors are repaired from
 `Progress`, which holds the truth, with `cargo bright ledger check`, never by hand.
 
 ## After it is done

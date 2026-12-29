@@ -140,6 +140,12 @@ jobs:
         if: matrix.run == 'rust'
         run: cargo bright finishes --count 4000 --rust-bin target/debug/brightboost-server
 
+      - name: The undo, while learners finish activities
+        if: matrix.run == 'rust'
+        run: |
+          cargo bright undo --count 3000 --rust-bin target/debug/brightboost-server
+          cargo bright undo --plant --count 1000 --rust-bin target/debug/brightboost-server
+
       - name: Keep the server logs of a failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

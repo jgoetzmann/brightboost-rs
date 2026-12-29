@@ -144,13 +144,21 @@ async fn carry(
     }
 }
 
+/// The Node that a Rust server passes requests on to.
+#[derive(Clone, Copy)]
+pub struct Behind<'a> {
+    pub node: &'a str,
+    /// The routes it has taken back.
+    pub routes: &'a str,
+}
+
 pub async fn start(
     world: &World,
     rust: Option<&Path>,
     port: u16,
     database: &str,
     delay: f64,
-    upstream: Option<&str>,
+    behind: Option<Behind<'_>>,
 ) -> Result<Server> {
     let postgres = &world.settings.postgres;
     let url = if delay > 0.0 {
@@ -169,8 +177,10 @@ pub async fn start(
             node
         }
     };
-    if let Some(upstream) = upstream {
-        command.env("NODE_UPSTREAM", format!("http://{upstream}"));
+    if let Some(behind) = behind {
+        command
+            .env("NODE_UPSTREAM", format!("http://{}", behind.node))
+            .env("NODE_ROUTES", behind.routes);
     }
     let child = command
         .env("NODE_ENV", "production")
@@ -361,7 +371,8 @@ pub fn bench(args: &Args) -> Result<bool> {
         let first = *world.settings.ports.start();
         let (left, right) = (world.clone_database(false).await?, world.clone_database(false).await?);
         let node = start(&world, None, first, &left, delay, None).await?;
-        let rust = start(&world, Some(&binary), first + 1, &right, delay, Some(&node.address)).await?;
+        let behind = Behind { node: &node.address, routes: "" };
+        let rust = start(&world, Some(&binary), first + 1, &right, delay, Some(behind)).await?;
         println!(
             "{clients} clients, {rounds} rounds of {} s, {delay} ms to the database\n\
              {:52} {:>9} {:>9} {:>6}  {:>9} {:>9} {:>6}  {:>9} {:>9} {:>9} {:>9}",
