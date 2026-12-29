@@ -109,9 +109,10 @@ pub fn bearer(headers: &HeaderMap) -> Option<&str> {
         .filter(|t| !t.is_empty())
 }
 
-/// The development user of `NODE_ENV=development` and `test`.
+/// The development user of `NODE_ENV=development` and `test`. A release build has none,
+/// whatever `NODE_ENV` says.
 pub fn dev_user(config: &Config, headers: &HeaderMap) -> Option<User> {
-    if !config.dev_or_test() {
+    if !cfg!(debug_assertions) || !config.dev_or_test() {
         return None;
     }
     let get = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
@@ -284,7 +285,10 @@ pub async fn may_read_student(db: &Db, actor: &User, target: &str) -> Result<boo
 
 #[cfg(test)]
 mod tests {
+    use axum::http::header::{AUTHORIZATION, HeaderName, HeaderValue};
+
     use super::*;
+    use crate::config::Mode;
 
     const NOW: i64 = 1_800_000_000;
     /// Signed by jsonwebtoken 9.0.3 with "parity-secret", iat 1800000000.
@@ -293,6 +297,22 @@ mod tests {
     fn token(claims: &str) -> String {
         let signed = format!("{HEADER}.{}", URL_SAFE_NO_PAD.encode(claims));
         format!("{signed}.{}", sign(&session_key("s"), &signed))
+    }
+
+    #[test]
+    fn only_a_debug_build_signs_a_developer_in() {
+        let config = Config {
+            mode: Mode::Development,
+            dev_role_header: true,
+            ..Config::default()
+        };
+        let header = |name, value| HeaderMap::from_iter([(name, HeaderValue::from_static(value))]);
+        let mut role = header(HeaderName::from_static("x-role"), "admin");
+        role.insert("x-user-id", HeaderValue::from_static("someone"));
+        for headers in [header(AUTHORIZATION, "Bearer mock-token-for-mvp"), role] {
+            let user = dev_user(&config, &headers);
+            assert_eq!(user.is_some(), cfg!(debug_assertions));
+        }
     }
 
     #[test]

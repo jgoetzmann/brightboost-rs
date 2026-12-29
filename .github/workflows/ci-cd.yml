@@ -197,6 +197,12 @@ jobs:
       - name: Build the server
         run: cargo build --release --package brightboost-server --package brightboost-tools
 
+      - name: It has no development sign-in
+        run: |
+          words=$(grep --text --count -e mock-token-for-mvp -e ALLOW_DEV_ROLE_HEADER target/release/brightboost-server || true)
+          echo "$words lines name it"
+          [ "$words" = 0 ]
+
       - name: Build the client
         env:
           VITE_API_BASE: /api
