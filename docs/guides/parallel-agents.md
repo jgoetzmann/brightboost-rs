@@ -4,8 +4,6 @@
 
 Use this when two agents (or two humans) need isolated working trees without sharing a dirty checkout.
 
-For agent-facing procedure, also see the skill [`docs/agents/skills/parallel-clones/SKILL.md`](../agents/skills/parallel-clones/SKILL.md).
-
 ## Pattern
 
 1. Keep a **parent directory** that holds sibling clones. That parent is outside any single git repo.
@@ -42,4 +40,3 @@ Never point two clones at the same database if they will migrate or seed differe
 
 - [`SETUP.md`](../../SETUP.md) — single-clone zero-to-running
 - [`docs/guides/local-dev.md`](local-dev.md) — env and Prisma troubleshooting
-- [`docs/agents/skills/parallel-clones/SKILL.md`](../agents/skills/parallel-clones/SKILL.md)

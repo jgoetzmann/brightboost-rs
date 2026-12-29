@@ -163,7 +163,7 @@ npm run test:unit
 Use **`test:unit`**, not bare `npm test`. `npm test` loads the Storybook browser project (Playwright) and can hang on Windows. `test:unit` is the jsdom unit project only.
 
 - Lint/typecheck: `npm run lint`, `npm run typecheck`, `cd backend && npm run typecheck`.
-- Local–CI parity gate: `npm run verify` (see [`docs/agents/rules/60-verification.md`](docs/agents/rules/60-verification.md)).
+- Local–CI parity gate: `npm run verify` (see [`docs/ops/ci.md`](docs/ops/ci.md)).
 - E2E (optional): `npm run test:e2e` — needs both servers and a browser.
 
 ---
@@ -194,4 +194,4 @@ More detail: [`docs/guides/local-dev.md`](docs/guides/local-dev.md).
 - **Deploy:** [`DEPLOYMENT.md`](DEPLOYMENT.md).
 - **Docs map:** [`docs/README.md`](docs/README.md).
 - **Demo accounts:** [`docs/pilot/demo-accounts.md`](docs/pilot/demo-accounts.md).
-- **Agent bootstrap:** [`docs/agents/agent.md`](docs/agents/agent.md).
+- **Agent bootstrap:** [`CLAUDE.md`](CLAUDE.md).

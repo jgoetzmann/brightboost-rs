@@ -28,8 +28,7 @@ Package manager: **npm** (CI runs `npm ci`). Do not use pnpm for this repo.
 | [docs/design-principles.md](docs/design-principles.md) | Design philosophy                   |
 | [docs/team-workflow.md](docs/team-workflow.md)         | Labels, priority, and delegation    |
 
-Agent-assisted contributors: start at [docs/agents/agent.md](docs/agents/agent.md) (also linked from
-[AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md)). Run `npm run verify` before claiming local–CI parity.
+Agents and contributors: the rules are in [CLAUDE.md](CLAUDE.md). Run `npm run verify` before claiming local–CI parity.
 
 ## Verify locally
 
@@ -42,8 +41,7 @@ npm run verify -- --skip-install --allow-skips
 
 `npm run verify` mirrors the main CI gate. The command above runs every locally available
 step and reports environment-bound skips; omit `--allow-skips` when the frontend and an
-explicitly designated test database are available. This layer also wires `agent:check` and
-`docs:check` into CI. Do not weaken the scripts to get green.
+explicitly designated test database are available. CI also runs `docs:check`. Do not weaken the scripts to get green.
 
 ## Tech stack (summary)
 

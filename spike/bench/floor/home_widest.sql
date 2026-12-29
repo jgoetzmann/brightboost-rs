@@ -1,1 +1,0 @@
-SELECT id,"userId","trackSlug","moduleSlug",status,score,"completedAt",artifacts,"createdAt","updatedAt","hookCompleted","readingCompleted","lessonCompleted","practiceCompleted","homeworkSubmitted","homeworkResponse","quizCompleted","quizScore","timeSpentMinutes" FROM "PathwayMilestone" WHERE "userId"='cmy6m81uc004c7dr2iy2105fh' ORDER BY "createdAt" DESC;

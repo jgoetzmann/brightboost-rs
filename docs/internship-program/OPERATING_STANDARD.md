@@ -73,7 +73,7 @@ Follow the repository's canonical [`AI-assisted coding practices`](../guides/ai-
 
 ## Localization confidence standard
 
-Use the existing glossary and translation architecture documented in [`docs/i18n.md`](../i18n.md), including `src/data/glossary.ts` and `pathways.glossary.terms.<slug>.*`. Follow the repository rule for uncertain wording in [`20-i18n.md`](../agents/rules/20-i18n.md): retain the English value and add `// TODO: translate` until a language reviewer resolves it.
+Use the existing glossary and translation architecture documented in [`docs/i18n.md`](../i18n.md), including `src/data/glossary.ts` and `pathways.glossary.terms.<slug>.*`. For uncertain wording, retain the English value and add `// TODO: translate` until a language reviewer resolves it.
 
 Before assigning localization work, also provide:
 

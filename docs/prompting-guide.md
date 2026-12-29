@@ -16,7 +16,6 @@ After Claude Code runs:
 1. **Can you explain every line it wrote?** If not, don't ship it.
 2. **Did you run the tests?** `npm run lint && npm run test && npm run typecheck`
 3. **Did you test it in the browser?** Build output is not the same as working output.
-4. **Did you log the prompt?** Add it to `prompts/` if it was significant.
 
 ## Task Spec Template
 

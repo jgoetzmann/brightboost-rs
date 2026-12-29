@@ -147,7 +147,7 @@ Protects the independent "does the production bundle compile" signal from being 
 **`build-and-test`** — `npm run lint`, `npm run format:check`, `npm run typecheck`,
 `cd backend && npm run typecheck`, `bash scripts/check-prisma-drift.sh`,
 `bash scripts/verify-ci-step-presence.sh`, `node scripts/verify-type-program-membership.mjs`,
-`npm run agent:check`, `npm run docs:check`, `npx playwright install --with-deps chromium`,
+`npm run docs:check`, `npx playwright install --with-deps chromium`,
 `npm test -- --watch=false`,
 `npm run verify:storybook-empty-suite`, `npm run verify:ci-gate`, `npm run test:e2e:ci`,
 `npm run build`.

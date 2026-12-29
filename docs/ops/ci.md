@@ -4,16 +4,16 @@
 
 What each GitHub Actions job in `.github/workflows/ci-cd.yml` proves, how the three Cypress-related signals relate, and the env rules for seeded E2E and staging smokes. See issues #677 and #671.
 
-**Local–CI parity:** see [`docs/agents/rules/60-verification.md`](../agents/rules/60-verification.md). The executable source of truth is `scripts/verify-parity.mjs`; do not maintain another command table here.
+**Local–CI parity:** `npm run verify`. The executable source of truth is `scripts/verify-parity.mjs`; do not maintain another command table here.
 
 ## What each job proves
 
-| Job                | What it proves                                                                                                                                                                                  | What it does **not** do                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| **build-only**     | `npm run build` succeeds                                                                                                                                                                        | No lint, typecheck, unit tests, or Cypress                                              |
-| **build-and-test** | Lint, diff-scoped format, FE/BE typecheck, Prisma drift, wiring/type guards, agent/docs checks, unit + Storybook tests, shell gate/smoke, Waterworks mobile test, and production build artifact | No Postgres service and no backend process for the shell smoke. Does not hit `/api`     |
-| **db-check**       | Prisma migrate + `npm run test:db` against its own Postgres service (`brightboost_test`)                                                                                                        | Does not run Cypress                                                                    |
-| **e2e-flows**      | Seeded real flow: Postgres + migrate + `e2e:seed` + backend + frontend, then `npm run test:e2e:ci:flows` (login → student completion → teacher dashboard)                                       | Not the full Cypress suite; does not replace the shell smoke or the shell sabotage gate |
+| Job                | What it proves                                                                                                                                                                            | What it does **not** do                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **build-only**     | `npm run build` succeeds                                                                                                                                                                  | No lint, typecheck, unit tests, or Cypress                                              |
+| **build-and-test** | Lint, diff-scoped format, FE/BE typecheck, Prisma drift, wiring/type guards, docs checks, unit + Storybook tests, shell gate/smoke, Waterworks mobile test, and production build artifact | No Postgres service and no backend process for the shell smoke. Does not hit `/api`     |
+| **db-check**       | Prisma migrate + `npm run test:db` against its own Postgres service (`brightboost_test`)                                                                                                  | Does not run Cypress                                                                    |
+| **e2e-flows**      | Seeded real flow: Postgres + migrate + `e2e:seed` + backend + frontend, then `npm run test:e2e:ci:flows` (login → student completion → teacher dashboard)                                 | Not the full Cypress suite; does not replace the shell smoke or the shell sabotage gate |
 
 Per #774, `e2e-flows` is required on every pull request. The full required-check
 table, what each non-required check reports, and the policy for adding a new job to

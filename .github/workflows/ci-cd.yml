@@ -81,9 +81,6 @@ jobs:
       - name: Verify type-program membership
         run: node scripts/verify-type-program-membership.mjs
 
-      - name: Agent context check
-        run: npm run agent:check
-
       - name: Docs integrity check
         run: npm run docs:check
 

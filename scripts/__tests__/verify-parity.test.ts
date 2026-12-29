@@ -21,7 +21,6 @@ const EXPECTED_STEP_IDS = [
   "CI-06",
   "CI-24",
   "CI-25",
-  "CI-28",
   "CI-29",
   "CI-07",
   "CI-08",

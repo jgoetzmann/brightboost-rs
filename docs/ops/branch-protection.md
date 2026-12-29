@@ -100,4 +100,4 @@ as a specific error code, until someone confirms the non-admin response with a n
 - [`CONTRIBUTING.md`](../../CONTRIBUTING.md) — developer workflow that depends on this protection
 - [`.github/workflows/ci-cd.yml`](../../.github/workflows/ci-cd.yml) — jobs that produce status checks
 - [`docs/ops/ci.md`](ci.md) — what each CI job proves
-- Local–CI parity table: [`docs/agents/rules/60-verification.md`](../agents/rules/60-verification.md) (do not fork)
+- Local–CI parity table: [`docs/ops/ci.md`](ci.md)

@@ -4,10 +4,7 @@
 
 ## Agent-assisted work
 
-If you are using Cursor, Claude Code, or another coding agent, follow any `AGENTS.md` at the
-repo root when it exists (it lands with the docs/agents stack). Until then, use this file and
-run `npm run verify` before opening a PR. When an agent helped ship the change, log the prompt
-in `prompts/` (see the Code Review Checklist below).
+Coding agents and the people driving them follow [CLAUDE.md](CLAUDE.md).
 
 ## Branch Workflow
 
@@ -63,7 +60,6 @@ Before approving a PR, reviewers check:
 - [ ] Is there hardcoded English? (should use i18n keys)
 - [ ] Is it mobile responsive?
 - [ ] Does it match existing code patterns?
-- [ ] If an AI coding agent was used, is the prompt logged in `prompts/`?
 
 ## Pod Leads
 

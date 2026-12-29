@@ -68,7 +68,7 @@
  *    `onUnexpectedError`; it is never masked.
  * 3. **Localize what you pass in.** `baseline.label`, outcome `summary`, and
  *    every `availability` `reason` are host strings — pass `t(...)` values,
- *    not literals (rule `docs/agents/rules/20-i18n.md`). Everything the
+ *    not literals (see `docs/i18n.md`). Everything the
  *    component itself says comes from `safeExploration.*` in the locale files.
  * 4. **Do not hide an exit.** Use `availability` to mark an action `hidden`
  *    (absent) or `blocked` **with a reason** — the union makes a mystery
