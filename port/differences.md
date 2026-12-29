@@ -33,6 +33,16 @@ No client of ours can tell these apart. Everything else that differs is a bug, a
 | Two notes on one lab at the same moment                       | One can overwrite the other                   | Both are kept                                     | `pathways_play/at once: a section finished twice, and a lab` |
 | Pathways points one act earns                                 | Written moments apart                         | Written at one moment; the list orders ties by id | `pathways_play`                                              |
 
+The scripts a deploy or a developer runs:
+
+| What                              | Node                                                                 | Rust                                                       | Held by                                       |
+| --------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
+| A seed that fails                 | Leaves what it wrote before; goes on without families or demos       | Changes nothing, and says why                              | `a_seed_that_fails_changes_nothing`           |
+| A reset of the browser tests      | Deletes, then may find that it cannot write                          | Changes nothing                                            | `somebody_elses_class_with_our_code_survives` |
+| `[::1]` in the browser tests' URL | Not local                                                            | Local                                                      | No case                                       |
+| The backfill                      | Prints names and emails; a failed learner keeps a part and is a line | Prints ids; a failed group keeps nothing, and exits with 1 | `crates/server/tests/backfill.rs`             |
+| A `.env` file                     | Read by Prisma                                                       | Not read                                                   | No case                                       |
+
 A transaction that takes longer than 5 seconds is undone and answers 500 on both.
 
 ## Ported as is

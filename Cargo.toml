@@ -41,6 +41,7 @@ url = "2.5.9"
 toml = { version = "1", features = ["preserve_order"] }
 
 brightboost-parity = { path = "crates/parity" }
+brightboost-server = { path = "crates/server" }
 brightboost-engine = { path = "crates/engine" }
 brightboost-shared = { path = "crates/shared" }
 
@@ -67,3 +68,9 @@ inherits = "release"
 lto = false
 codegen-units = 16
 incremental = true
+
+# A password hash takes a second when these are not optimised.
+[profile.dev.package.bcrypt]
+opt-level = 3
+[profile.dev.package.blowfish]
+opt-level = 3

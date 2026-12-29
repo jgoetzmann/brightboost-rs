@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"PathwayXpEvent\" WHERE \"userId\" = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5498b4b4b35f50be7d49616825fad643c37e2caa089af73460c44fe28579c50d"
+}

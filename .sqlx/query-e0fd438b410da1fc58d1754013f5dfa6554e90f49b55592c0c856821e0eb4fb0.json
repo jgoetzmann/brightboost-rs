@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"ModuleVariant\" v SET status = 'archived'\n           FROM \"ModuleFamily\" f\n           WHERE f.id = v.\"familyId\" AND v.status <> 'archived'\n             AND (v.\"moduleSlug\" = $1\n                  OR v.\"moduleSlug\" IS NULL AND v.band = 'g3_5' AND v.version = '1.0'\n                     AND f.key = 'sorting')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e0fd438b410da1fc58d1754013f5dfa6554e90f49b55592c0c856821e0eb4fb0"
+}

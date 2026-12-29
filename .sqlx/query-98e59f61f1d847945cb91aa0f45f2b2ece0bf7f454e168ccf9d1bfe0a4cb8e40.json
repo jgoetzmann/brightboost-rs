@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"userId\", \"labSlug\", score, \"hintsUsed\" FROM \"PathwayLabAttempt\"\n           WHERE \"userId\" = ANY($1) ORDER BY \"completedAt\", ctid",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "userId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayLabAttempt\"",
+            "name": "userId"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "labSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayLabAttempt\"",
+            "name": "labSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "score",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayLabAttempt\"",
+            "name": "score"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "hintsUsed",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayLabAttempt\"",
+            "name": "hintsUsed"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "98e59f61f1d847945cb91aa0f45f2b2ece0bf7f454e168ccf9d1bfe0a4cb8e40"
+}

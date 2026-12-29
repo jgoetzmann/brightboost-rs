@@ -2,7 +2,7 @@
 //! finishing an activity earns, written once.
 
 use serde::Serialize;
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgExecutor};
 
 use crate::auth::User;
 use crate::db::{self, Date, Db, Json, cuid};
@@ -22,6 +22,36 @@ const HP_PER_ACTIVITY: i32 = 2;
 /// A finish within half a minute is fast, within a minute rather fast.
 const FAST_S: i32 = 30;
 const RATHER_FAST_S: i32 = 60;
+
+/// The level that finished activities make, the studio not counted.
+pub const fn level_of(done: i32) -> i32 {
+    1 + done / 2
+}
+
+/// What activities are worth when only their number is known: every one whole, for a young learner, and
+/// the bonus of every level.
+pub const fn worth(done: i32) -> i32 {
+    done * XP_PER_ACTIVITY + (level_of(done) - 1) * XP_PER_LEVEL_UP
+}
+
+/// The most that activities can have earned, whatever class the learner was in and however well the
+/// games went. An avatar has only its first 100 of each stat.
+pub const fn most(done: i32) -> Award {
+    Award {
+        xp: done * G35_XP_PER_ACTIVITY + (level_of(done) - 1) * XP_PER_LEVEL_UP,
+        speed: done * BEST_PLAY.speed,
+        control: done * BEST_PLAY.control,
+        focus: done * BEST_PLAY.focus,
+    }
+}
+
+/// [`Award::of`] a fast play without a mistake.
+const BEST_PLAY: Award = Award {
+    xp: G35_XP_PER_ACTIVITY,
+    speed: 3,
+    control: 3,
+    focus: 2,
+};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Avatar {
@@ -176,7 +206,21 @@ pub async fn avatar_of(db: &Db, student: &str) -> Result<Option<Avatar>, sqlx::E
 /// level of what they have already finished, and no abilities. Of two requests
 /// that find none, one makes it; the other is told `false` with the same avatar.
 pub async fn make_avatar(db: &Db, student: &str) -> Result<(Avatar, bool), sqlx::Error> {
-    let made = sqlx::query_as!(
+    match new_avatar(db, student).await? {
+        Some(avatar) => Ok((avatar, true)),
+        None => {
+            let avatar = avatar_of(db, student).await?;
+            Ok((avatar.ok_or(sqlx::Error::RowNotFound)?, false))
+        }
+    }
+}
+
+/// The avatar, or `None` if the learner has one.
+pub async fn new_avatar(
+    db: impl PgExecutor<'_>,
+    student: &str,
+) -> Result<Option<Avatar>, sqlx::Error> {
+    sqlx::query_as!(
         Avatar,
         r#"INSERT INTO "Avatar" (id, "studentId", level, xp)
            SELECT $1, $2, 1 + done.n / 2, done.n * $3 + done.n / 2 * $4
@@ -192,14 +236,7 @@ pub async fn make_avatar(db: &Db, student: &str) -> Result<(Avatar, bool), sqlx:
         XP_PER_LEVEL_UP
     )
     .fetch_optional(db)
-    .await?;
-    match made {
-        Some(avatar) => Ok((avatar, true)),
-        None => {
-            let avatar = avatar_of(db, student).await?;
-            Ok((avatar.ok_or(sqlx::Error::RowNotFound)?, false))
-        }
-    }
+    .await
 }
 
 /// Gives an avatar without XP what its learner's finished activities are worth,
@@ -818,7 +855,7 @@ pub fn int(value: Option<&Js>) -> Option<i32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Award, Play};
+    use super::{Award, BEST_PLAY, Play};
 
     fn award(score: Option<i32>, rounds: Option<i32>, seconds: i32, upper: bool) -> Award {
         let play = Play {
@@ -842,6 +879,11 @@ mod tests {
         assert_eq!(award(Some(1), Some(1), 31, false), of(17, 2, 2, 1));
         assert_eq!(award(None, Some(2), 61, true), of(40, 1, 1, 1));
         assert_eq!(award(Some(0), Some(0), 60, true), of(0, 2, 1, 1));
+    }
+
+    #[test]
+    fn nothing_beats_the_best_play() {
+        assert_eq!(award(Some(4), Some(3), 0, true), BEST_PLAY);
     }
 
     #[test]

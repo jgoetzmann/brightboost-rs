@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH found AS (\n             SELECT s.n, s.find, s.title, m.id AS parent, old.id IS NULL AS \"isNew\",\n                    COALESCE(old.id, s.id, $1 || lpad(to_hex(s.n), 4, '0')) AS id\n             FROM unnest($2::text[], $3::text[], $4::text[], $5::text[])\n                  WITH ORDINALITY AS s(slug, find, id, title, n)\n             JOIN \"Module\" m ON m.slug = s.slug\n             LEFT JOIN LATERAL (\n               SELECT u.id FROM \"Unit\" u\n               WHERE CASE s.find WHEN 'id' THEN u.id = s.id\n                                 WHEN 'title' THEN u.\"moduleId\" = m.id AND u.title = s.title\n                                 ELSE u.\"moduleId\" = m.id END\n               ORDER BY CASE s.find WHEN 'first' THEN u.\"order\" END, u.ctid LIMIT 1) old ON true),\n           moved AS (\n             UPDATE \"Unit\" u SET \"moduleId\" = f.parent, title = f.title, \"order\" = 1\n             FROM found f WHERE u.id = f.id AND f.find = 'id' AND NOT f.\"isNew\"),\n           made AS (\n             INSERT INTO \"Unit\" (id, \"moduleId\", title, \"order\", \"teacherId\")\n             SELECT id, parent, title, 1, $6 FROM found WHERE \"isNew\" ORDER BY n)\n           SELECT id AS \"id!\" FROM found ORDER BY n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5a58184f16b9f41ab70cc0beeceb5e524edeea525ac645ae514ec3432c1a339d"
+}

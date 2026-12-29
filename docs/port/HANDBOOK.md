@@ -57,7 +57,8 @@ For upstream, by someone with access. Rehearse it locally first, start to finish
 1. Note the time, both image digests, and the error rate and p99 of the last hour.
 2. Set `NODE_UPSTREAM` empty. A route still depending on Node now answers 502 and names itself in the log.
 3. Run `cargo bright verify <url>`: sign in as each role, read, complete an activity on a test account, check
-   the reward, sign out, and confirm the old token is refused.
+   the reward, end the session with a new PIN, and confirm the old token is refused
+   ([the accounts it needs](../../crates/tools/README.md)).
 4. Watch for 60 minutes.
 
 **Call it off** at any of these, without discussion:

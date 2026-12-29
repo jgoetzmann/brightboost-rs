@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH s AS (\n             SELECT e.n, s.*, h.hash\n             FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),\n                  json_to_record(e.row) AS s(id text, email text, \"findById\" bool, password text,\n                    name text, role text, \"userType\" text, \"ageBand\" text, \"birthYear\" int,\n                    grade int, \"loginIcon\" text, xp int, level text, streak int, refresh text[])\n             LEFT JOIN json_each_text($2::text::json) AS h(password, hash)\n                    ON h.password = s.password),\n           found AS (\n             SELECT s.n, COALESCE(a.id, b.id) IS NULL AS \"isNew\",\n                    COALESCE(a.id, b.id, s.id, $3 || lpad(to_hex(s.n), 4, '0')) AS id\n             FROM s\n             LEFT JOIN \"User\" a ON a.id = s.id AND (s.\"findById\" OR s.email IS NULL)\n             LEFT JOIN \"User\" b ON b.email = s.email),\n           refreshed AS (\n             UPDATE \"User\" u\n             SET password = CASE WHEN 'password' = ANY(s.refresh) THEN s.hash ELSE u.password END,\n                 name = CASE WHEN 'name' = ANY(s.refresh) THEN s.name ELSE u.name END,\n                 \"loginIcon\" = CASE WHEN 'loginIcon' = ANY(s.refresh)\n                                    THEN s.\"loginIcon\" ELSE u.\"loginIcon\" END,\n                 grade = CASE WHEN 'grade' = ANY(s.refresh) THEN s.grade ELSE u.grade END,\n                 xp = CASE WHEN 'xp' = ANY(s.refresh) THEN s.xp ELSE u.xp END,\n                 streak = CASE WHEN 'streak' = ANY(s.refresh) THEN s.streak ELSE u.streak END,\n                 \"userType\" = CASE WHEN 'userType' = ANY(s.refresh)\n                                   THEN s.\"userType\" ELSE u.\"userType\" END,\n                 \"ageBand\" = CASE WHEN 'ageBand' = ANY(s.refresh)\n                                  THEN s.\"ageBand\" ELSE u.\"ageBand\" END,\n                 \"birthYear\" = CASE WHEN 'birthYear' = ANY(s.refresh)\n                                    THEN s.\"birthYear\" ELSE u.\"birthYear\" END,\n                 \"updatedAt\" = $4\n             FROM s JOIN found f USING (n)\n             WHERE u.id = f.id AND NOT f.\"isNew\" AND cardinality(s.refresh) > 0),\n           made AS (\n             INSERT INTO \"User\" (id, email, password, name, role, \"userType\", \"ageBand\", \"birthYear\",\n                                 grade, \"loginIcon\", xp, level, streak, \"createdAt\", \"updatedAt\")\n             SELECT f.id, s.email, s.hash, s.name, s.role, COALESCE(s.\"userType\", 'k8'),\n                    s.\"ageBand\", s.\"birthYear\", s.grade, s.\"loginIcon\", COALESCE(s.xp, 0),\n                    COALESCE(s.level, 'Explorer'), COALESCE(s.streak, 0), $4, $4\n             FROM s JOIN found f USING (n) WHERE f.\"isNew\" ORDER BY s.n)\n           SELECT COALESCE(s.email, s.id) AS \"name!\", f.id AS \"id!\" FROM s JOIN found f USING (n)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "13c92e7aefdd6ed8137db9f5a1d2041442685f3c59b21a83ffe781eeb1ad9d45"
+}

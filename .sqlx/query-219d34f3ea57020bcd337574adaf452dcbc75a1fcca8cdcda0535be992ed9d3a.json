@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"Activity\" a USING unnest($1::text[], $2::int[]) AS kept(lesson, last)\n           WHERE a.\"lessonId\" = kept.lesson AND a.\"order\" > kept.last",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "219d34f3ea57020bcd337574adaf452dcbc75a1fcca8cdcda0535be992ed9d3a"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"Unit\" u USING \"User\" t WHERE t.id = u.\"teacherId\" AND t.email = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b8bd4643d8c0df07f8a3ad0d1a6197a8f15fbce79b10bd6fe29667b77077204"
+}

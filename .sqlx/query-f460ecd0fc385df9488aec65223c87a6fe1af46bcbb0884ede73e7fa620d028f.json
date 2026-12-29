@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"PathwayGamification\" (\"userId\", \"updatedAt\")\n           SELECT id, $2 FROM unnest($1::text[]) AS l(id) ORDER BY id\n           ON CONFLICT (\"userId\") DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f460ecd0fc385df9488aec65223c87a6fe1af46bcbb0884ede73e7fa620d028f"
+}

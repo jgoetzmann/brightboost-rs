@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH s AS (\n             SELECT s.*, p.id AS person\n             FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[])\n                  WITH ORDINALITY AS s(name, avatar, mission, level, goals, n)\n             JOIN json_each_text($6::text::json) AS p(name, id) ON p.name = s.name),\n           welcomed AS (\n             INSERT INTO \"PathwayOnboarding\"\n               (\"userId\", \"avatarChosen\", \"avatarSlug\", \"skillsTourViewed\", \"skillsTourSkipped\",\n                \"missionStatement\", \"dailyGoalLevel\", \"toolboxIntroSeen\", \"startedAt\",\n                \"completedAt\")\n             SELECT person, true, avatar, true, false, mission, level, false, $8, $8 FROM s\n             ORDER BY n\n             ON CONFLICT (\"userId\") DO UPDATE\n             SET \"avatarChosen\" = true, \"avatarSlug\" = EXCLUDED.\"avatarSlug\",\n                 \"skillsTourViewed\" = true, \"skillsTourSkipped\" = false,\n                 \"missionStatement\" = EXCLUDED.\"missionStatement\",\n                 \"dailyGoalLevel\" = EXCLUDED.\"dailyGoalLevel\", \"toolboxIntroSeen\" = false,\n                 \"completedAt\" = EXCLUDED.\"completedAt\"),\n           earned AS (\n             INSERT INTO \"PathwayBadge\" (id, \"userId\", slug, metadata, \"earnedAt\")\n             SELECT $7 || lpad(to_hex(n), 4, '0'), person, $9,\n                    '{\"backfilled\": true, \"source\": \"seed\"}', $8\n             FROM s ORDER BY n\n             ON CONFLICT (\"userId\", slug) DO NOTHING)\n           INSERT INTO \"PathwayDailyGoal\" (id, \"userId\", date, goals, \"createdAt\", \"updatedAt\")\n           SELECT $7 || lpad(to_hex(n), 4, '0'), person, $10, goals::jsonb, $8, $8 FROM s ORDER BY n\n           ON CONFLICT (\"userId\", date) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Text",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "047a8c9122f938730c1ac1bddf968cfbeaee715e59181847f4b0aa8335882450"
+}

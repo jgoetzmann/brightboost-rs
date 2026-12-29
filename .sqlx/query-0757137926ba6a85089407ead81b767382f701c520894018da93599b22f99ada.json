@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"Creation\" (id, \"authorId\", \"courseId\", type, title, content, status,\n                                   encouragements, \"createdAt\", \"updatedAt\")\n           SELECT s.id, p.id, c.id, s.type, s.content->>'name', s.content,\n                  s.status::\"CreationStatus\", s.encouragements, $4, $4\n           FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),\n                json_to_record(e.row) AS s(id text, author text, course text, type text, status text,\n                                           encouragements int, content jsonb)\n           JOIN json_each_text($2::text::json) AS p(name, id) ON p.name = s.author\n           JOIN json_each_text($3::text::json) AS c(name, id) ON c.name = s.course\n           ORDER BY e.n\n           ON CONFLICT (id) DO UPDATE\n           SET \"authorId\" = EXCLUDED.\"authorId\", \"courseId\" = EXCLUDED.\"courseId\",\n               type = EXCLUDED.type, title = EXCLUDED.title, content = EXCLUDED.content,\n               status = EXCLUDED.status, encouragements = EXCLUDED.encouragements,\n               \"updatedAt\" = EXCLUDED.\"updatedAt\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0757137926ba6a85089407ead81b767382f701c520894018da93599b22f99ada"
+}

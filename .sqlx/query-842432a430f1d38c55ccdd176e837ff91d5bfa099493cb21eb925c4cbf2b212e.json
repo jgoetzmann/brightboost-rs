@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"PathwayGamification\" (\"userId\", \"totalXp\", \"currentLevel\", \"updatedAt\")\n                   VALUES ($1, $2::bigint::int, $3, $4)\n                   ON CONFLICT (\"userId\") DO UPDATE\n                   SET \"totalXp\" = EXCLUDED.\"totalXp\", \"currentLevel\" = EXCLUDED.\"currentLevel\",\n                       \"updatedAt\" = EXCLUDED.\"updatedAt\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Int4",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "842432a430f1d38c55ccdd176e837ff91d5bfa099493cb21eb925c4cbf2b212e"
+}

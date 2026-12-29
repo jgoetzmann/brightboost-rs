@@ -27,6 +27,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY .sqlx .sqlx
 COPY crates crates
 COPY migrations migrations
+COPY seed seed
 RUN SQLX_OFFLINE=true cargo build --release --locked --package brightboost-server
 COPY --from=client /app/dist dist
 RUN target/release/brightboost-server pack

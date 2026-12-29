@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH facilitator AS (\n             INSERT INTO \"User\" (id, name, email, password, role, \"createdAt\", \"updatedAt\")\n             VALUES ($1, 'E2E Facilitator', $2, $3, 'teacher', $4, $4) RETURNING id),\n           learner AS (\n             INSERT INTO \"User\" (id, name, email, password, role, \"userType\", \"ageBand\", \"birthYear\",\n                                 \"createdAt\", \"updatedAt\")\n             SELECT s.id, name, email, $3, 'student', 'pathways', 'launch', 2009, $4, $4\n             FROM facilitator, unnest($5::text[], $6::text[], $7::text[]) WITH ORDINALITY AS s(id, name, email, n)\n             ORDER BY n)\n           INSERT INTO \"PathwayCohort\" (id, name, band, \"facilitatorId\", \"trackIds\", \"joinCode\",\n                                        status, \"createdAt\", \"updatedAt\")\n           SELECT id, name, 'launch', $1, ARRAY[$8], code, 'active', $4, $4\n           FROM unnest($9::text[], $10::text[], $11::text[]) WITH ORDINALITY AS c(id, name, code, n)\n           ORDER BY n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Text",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "961ad4d0fd6b60dd8d7c6f9e23d717a40a17848ec06d7a7276940fa2ac2d9959"
+}

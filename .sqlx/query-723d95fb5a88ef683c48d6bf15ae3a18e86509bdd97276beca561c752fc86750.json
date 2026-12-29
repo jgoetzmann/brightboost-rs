@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"PathwayEnrollment\" AS old (id, \"userId\", \"cohortId\", status, source,\n                                                   \"enrolledAt\", \"acceptedAt\")\n           SELECT $4 || lpad(to_hex(e.n), 4, '0'), p.id, c.id, COALESCE(s.status, 'active'), s.source,\n                  $5, s.\"acceptedAt\"\n           FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),\n                json_to_record(e.row) AS s(learner text, cohort text, status text, source text,\n                                           \"acceptedAt\" timestamp)\n           JOIN json_each_text($2::text::json) AS p(name, id) ON p.name = s.learner\n           JOIN json_each_text($3::text::json) AS c(name, id) ON c.name = s.cohort\n           ORDER BY e.n\n           ON CONFLICT (\"userId\", \"cohortId\") DO UPDATE\n           SET source = EXCLUDED.source, \"acceptedAt\" = EXCLUDED.\"acceptedAt\",\n               -- Only an ended cohort says how its learners ended.\n               status = CASE EXCLUDED.status WHEN 'active' THEN old.status ELSE EXCLUDED.status END",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "723d95fb5a88ef683c48d6bf15ae3a18e86509bdd97276beca561c752fc86750"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id FROM \"PathwayCohort\" c JOIN \"User\" u ON u.id = c.\"facilitatorId\"\n           WHERE c.\"joinCode\" = ANY($1) AND u.email LIKE '%' || $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "000769a817619d2aa53c3d8e273438a800da95c0c754b7a881f560c21704abc7"
+}

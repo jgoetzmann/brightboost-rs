@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"userId\", \"challengeSlug\", category, difficulty FROM \"PathwayCtfSolve\"\n           WHERE \"userId\" = ANY($1) ORDER BY \"solvedAt\", ctid",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "userId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCtfSolve\"",
+            "name": "userId"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "challengeSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCtfSolve\"",
+            "name": "challengeSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCtfSolve\"",
+            "name": "category"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "difficulty",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCtfSolve\"",
+            "name": "difficulty"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "be28310f0f770153c0bf6042cc2c34e11fd0d34ad869fc35eb9c85c51cef1e14"
+}

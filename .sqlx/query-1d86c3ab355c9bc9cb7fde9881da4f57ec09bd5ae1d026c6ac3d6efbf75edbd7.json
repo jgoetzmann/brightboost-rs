@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"PathwayInvite\" WHERE \"cohortId\" = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1d86c3ab355c9bc9cb7fde9881da4f57ec09bd5ae1d026c6ac3d6efbf75edbd7"
+}

@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"Module\" (id, slug, title, description, level, published)\n           SELECT COALESCE(s.id, $1 || lpad(to_hex(s.n), 4, '0')), s.slug, s.title, s.description,\n                  s.level, true\n           FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[])\n                WITH ORDINALITY AS s(id, slug, title, description, level, n)\n           ORDER BY s.n\n           ON CONFLICT (slug) DO UPDATE\n           SET title = EXCLUDED.title, description = EXCLUDED.description, level = EXCLUDED.level,\n               published = true",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a3b7c1014b5052dc0e43cbafefc2ab9e081f1ca56eb9f19d3e894a3256517d57"
+}

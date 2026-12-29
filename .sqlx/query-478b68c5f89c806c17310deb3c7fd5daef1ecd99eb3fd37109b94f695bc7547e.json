@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"Activity\" a USING \"Lesson\" l WHERE l.id = a.\"lessonId\" AND l.\"unitId\" = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "478b68c5f89c806c17310deb3c7fd5daef1ecd99eb3fd37109b94f695bc7547e"
+}
