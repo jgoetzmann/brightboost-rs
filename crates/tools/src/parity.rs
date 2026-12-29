@@ -36,6 +36,7 @@ pub const OPTIONS: &[&str] = &[
     "ports",
     "shuffle",
     "all",
+    "show",
 ];
 
 /// Shown per run; the rest is counted.
@@ -121,6 +122,7 @@ pub fn setup(args: &Args, coverage: Option<PathBuf>) -> Result<Setup> {
             right: target(args, "right")?,
             jobs,
             coverage,
+            show: args.has("show"),
         },
         settings,
         cluster,
@@ -147,6 +149,9 @@ pub async fn replay(setup: Setup) -> Result<Report> {
 
 pub fn print(report: &Report, all: bool) -> bool {
     let shown = if all { usize::MAX } else { SHOWN_DIFFERENCES };
+    for answer in &report.answers {
+        println!("{answer}");
+    }
     for d in report.differences.iter().take(shown) {
         println!("{d}\n");
     }

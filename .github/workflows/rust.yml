@@ -23,6 +23,9 @@ env:
   CARGO_TERM_COLOR: always
   # Incremental files only make the cache bigger: a runner compiles each crate once.
   CARGO_INCREMENTAL: "0"
+  # Queries are checked against the committed .sqlx here, and against a real
+  # schema in parity.yml.
+  SQLX_OFFLINE: "true"
 
 jobs:
   rust:

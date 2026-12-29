@@ -20,13 +20,14 @@ env:
   BB_PG_URL: postgresql://postgres:postgres@localhost:5432
 
 jobs:
-  # `corpus` proves that two servers agree and that the harness would say so if
-  # they did not; `coverage` that the corpus takes every branch it can.
+  # `corpus` proves that the harness is quiet when two servers agree and speaks up
+  # when they do not; `coverage` that the corpus takes every branch it can; `rust`
+  # that the Rust server answers as Node does and asks the database no more.
   parity:
     strategy:
       fail-fast: false
       matrix:
-        run: [corpus, coverage]
+        run: [corpus, coverage, rust]
     name: ${{ matrix.run }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -56,8 +57,10 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target
-          key: parity-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ hashFiles('crates/**/*.rs', 'crates/**/Cargo.toml') }}
-          restore-keys: parity-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+          key: parity-${{ matrix.run }}-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ hashFiles('crates/**/*.rs', 'crates/**/Cargo.toml') }}
+          restore-keys: |
+            parity-${{ matrix.run }}-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+            parity-corpus-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
 
       - name: Build the Node backend
         run: cd backend && npm run build:railway
@@ -96,6 +99,23 @@ jobs:
       - name: Branches of the read endpoints
         if: matrix.run == 'coverage'
         run: cargo bright coverage
+
+      - name: Build the Rust server against the schema
+        if: matrix.run == 'rust'
+        env:
+          DATABASE_URL: ${{ env.BB_PG_URL }}/schema
+          DIRECT_URL: ${{ env.BB_PG_URL }}/schema
+        run: |
+          npx prisma migrate deploy --schema prisma/schema.prisma
+          cargo build --package brightboost-server
+
+      - name: Node against Rust
+        if: matrix.run == 'rust'
+        run: cargo bright parity --right rust --rust-bin target/debug/brightboost-server
+
+      - name: Finishes at once give every learner what they earned
+        if: matrix.run == 'rust'
+        run: cargo bright finishes --count 4000 --rust-bin target/debug/brightboost-server
 
       - name: Keep the server logs of a failure
         if: failure()
