@@ -18,6 +18,8 @@ const UNSORTED: &[(&str, &str)] = &[
     ("GET /api/experiments/:id/results", KEYS),
     ("GET /api/get-progress", "/progress"),
     ("GET /api/module-catalog/families", "/*/variants"),
+    // By family and band, which two versions share.
+    ("GET /api/module-catalog/variants", ""),
     // By level, which many share.
     ("GET /api/modules", ""),
     ("GET /api/pathways/challenges", KEYS),

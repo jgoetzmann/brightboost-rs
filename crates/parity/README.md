@@ -58,7 +58,7 @@ time. Each hour has new servers and a new database, so a run of any length keeps
 
 Any difference, a 429 and a failure of the left server fail the run. Lists that no query sorts are compared without their
 order, are named in `UNSORTED` (`src/order.rs`), and are counted in the summary. Any other list in another order fails
-the run, and the report says where it is. `--shuffle` stores the rows of the right database in another order again and
+the run, and the report says where it is. `--shuffle` stores the rows of the right database in a new order again and
 again on the way, so that such a list shows itself in every run and not by chance. `--plant` puts a bug in the right
 server that only shows when somebody plays a game twice.
 

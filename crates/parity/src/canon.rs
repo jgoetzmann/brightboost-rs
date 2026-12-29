@@ -16,6 +16,9 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 /// Prisma, the server and Postgres each round to a millisecond on their own.
 const SLACK_MS: i64 = 1;
+/// A time this close to a request, but outside, is reported with its distance. It is a difference all
+/// the same, unless the other server is off by as much.
+const NEAR_MS: i64 = 100;
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 24 * HOUR_MS;
 
@@ -216,9 +219,15 @@ impl Canon {
         if let Some((i, _)) = last.clone().find(|(_, w)| within(w, at)) {
             return Some(format!("<time in request {i}>"));
         }
-        last.into_iter().find_map(|(i, w)| {
+        let hours_off = last.clone().find_map(|(i, w)| {
             let hours = (at - w.0 + SLACK_MS).div_euclid(HOUR_MS);
             within(w, at - hours * HOUR_MS).then(|| format!("<time in request {i} {hours:+}h>"))
+        });
+        hours_off.or_else(|| {
+            let off = |(from, to): &(i64, i64)| (at - to).max(from - at);
+            let (i, near) = last.min_by_key(|(_, w)| off(w))?;
+            let side = if at > near.1 { "after" } else { "before" };
+            (off(near) <= NEAR_MS).then(|| format!("<time {} ms {side} request {i}>", off(near)))
         })
     }
 
@@ -351,6 +360,10 @@ mod tests {
             c.text("2026-12-29T04:00:00.130Z"),
             "<time in request 0 +3h>"
         );
+        let near = c.text("2026-12-29T01:00:00.166Z");
+        assert_eq!(near, "<time 3 ms after request 0>");
+        let near = c.text("2026-12-29T01:00:00.121Z");
+        assert_eq!(near, "<time 2 ms before request 0>");
         for literal in [
             "2026-12-29T01:00:00.200Z",    // in the template
             "2026-12-29T01:00:00.923Z",    // outside the window: one digit changed

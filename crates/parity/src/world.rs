@@ -168,7 +168,7 @@ impl World {
                 r#"CREATE DATABASE "{name}" TEMPLATE "{database}""#
             ))
             .await?;
-            shuffle(&pg.url(&name)).await?;
+            shuffle(&pg.url(&name), 0).await?;
             Some(name)
         } else {
             None
@@ -206,9 +206,9 @@ impl World {
         self.drop_database(&self.database).await
     }
 
-    /// Stores the rows of a database in another order while nobody uses it.
-    pub async fn shuffle(&self, database: &str) -> Result<()> {
-        shuffle(&self.settings.postgres.url(database)).await
+    /// Stores the rows of a database in another order, a new one each round, while nobody uses it.
+    pub async fn shuffle(&self, database: &str, round: usize) -> Result<()> {
+        shuffle(&self.settings.postgres.url(database), round).await
     }
 
     /// A fresh copy of the template.
@@ -390,12 +390,13 @@ async fn settle(url: &str) -> Result<()> {
     .await
 }
 
-/// Rewrites every table in the order of a hash of its key.
-async fn shuffle(url: &str) -> Result<()> {
+/// Rewrites every table in the order of a hash of its key and the round. Two rows that one round
+/// leaves in their order change places in another.
+async fn shuffle(url: &str, round: usize) -> Result<()> {
     each_table(url, |table, key| {
         format!(
-            "CREATE INDEX px_shuffle ON {table} (md5({key})); CLUSTER {table} USING px_shuffle; \
-             DROP INDEX px_shuffle; ANALYZE {table};"
+            "CREATE INDEX px_shuffle ON {table} (md5({key} || ' {round}')); \
+             CLUSTER {table} USING px_shuffle; DROP INDEX px_shuffle; ANALYZE {table};"
         )
     })
     .await
