@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"Progress\" p USING \"Enrollment\" e, \"Course\" c, \"User\" t\n           WHERE e.\"studentId\" = p.\"studentId\" AND c.id = e.\"courseId\" AND t.id = c.\"teacherId\"\n             AND c.\"joinCode\" = $1 AND t.email LIKE '%' || $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "36bf0d76b48f055b497e7cbae5a5410498ac56ccd406574d8d763f67d1fc7e96"
+}

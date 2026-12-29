@@ -58,7 +58,7 @@ Public by design: anything named `VITE_*` ships to the browser. `VITE_API_BASE`,
 
 ## Tools on your machine
 
-None is needed, and only the test accounts are secret. `BB_NODE`, `BB_NODE_ROOT`, `BB_PG_URL`, `BB_TEMPLATE`, `BB_DB_PREFIX`, `BB_PORTS`
+None is needed, and only the test accounts are secret. `BB_NODE`, `BB_NODE_ROOT`, `BB_NODE_REF`, `BB_PG_URL`, `BB_TEMPLATE`, `BB_DB_PREFIX`, `BB_PORTS`
 and `BB_RUST_BIN` are defaults for `cargo bright` options ([crates/tools](../crates/tools/README.md)).
 `BB_WRITE_GOLDEN` and `BB_WRITE_SCHEMA` let a test write the file it otherwise compares with; `BB_RECORD_NODE`
 names a checkout of the Node server whose seed or backfill writes it.

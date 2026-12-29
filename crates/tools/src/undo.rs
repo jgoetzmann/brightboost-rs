@@ -34,6 +34,7 @@ pub const OPTIONS: &[&str] = &[
     "clients",
     "plant",
     "node-root",
+    "node-ref",
     "pg",
     "template",
     "prefix",

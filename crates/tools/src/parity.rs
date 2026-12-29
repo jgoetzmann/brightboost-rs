@@ -16,7 +16,7 @@ use brightboost_parity::{
     world::{CRATE_DIR, Settings, World},
 };
 
-use crate::{args::Args, node_root, postgres, root};
+use crate::{args::Args, node, postgres, root};
 
 pub const OPTIONS: &[&str] = &[
     "left",
@@ -26,6 +26,7 @@ pub const OPTIONS: &[&str] = &[
     "list",
     "write-statements",
     "node-root",
+    "node-ref",
     "pg",
     "template",
     "prefix",
@@ -50,11 +51,10 @@ pub fn runtime() -> Result<tokio::runtime::Runtime> {
 pub fn settings(args: &Args) -> Result<(Settings, Option<Cluster>)> {
     let ports = args.or_env("ports", "BB_PORTS", "21000-21199");
     let (from, to) = ports.split_once('-').ok_or("--ports is FROM-TO")?;
-    let node_root = node_root(args)?;
+    let node_root = node::root(args)?;
     let prefix = args.or_env("prefix", "BB_DB_PREFIX", "");
     let (postgres, cluster) = postgres::ensure(args)?;
-    let base_template =
-        runtime()?.block_on(postgres::template(args, &postgres, &prefix, &node_root))?;
+    let base_template = runtime()?.block_on(postgres::template(args, &postgres, &prefix))?;
     let settings = Settings {
         root: root()?,
         node_root,

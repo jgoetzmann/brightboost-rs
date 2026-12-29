@@ -24,6 +24,7 @@ pub const OPTIONS: &[&str] = &[
     "right",
     "rust-bin",
     "node-root",
+    "node-ref",
     "pg",
     "template",
     "prefix",

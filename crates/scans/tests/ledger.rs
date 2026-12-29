@@ -21,9 +21,10 @@ fn the_ledger_can_be_read_and_counts_every_endpoint_once() {
 }
 
 #[test]
-#[ignore = "needs the Node build and its packages; parity.yml runs it"]
+#[ignore = "needs the Node server and its packages (`cargo bright node`); parity.yml runs it"]
 fn the_ledger_matches_the_live_router() {
-    let node_root = std::env::var("BB_NODE_ROOT").map_or_else(|_| root(), Into::into);
+    let node_root =
+        std::env::var("BB_NODE_ROOT").map_or_else(|_| root().join("target/node-final"), Into::into);
     let live = live_router(&root(), &node_root).unwrap();
     let ledger = Ledger::load(&root()).unwrap();
     assert_eq!(ledger.check_against(&live), Vec::<String>::new());

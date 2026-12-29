@@ -37,6 +37,8 @@ export default defineConfig({
       "shared/greatwork-engine/**/*.test.ts",
       "scripts/__tests__/shared-freshness.test.ts",
       "**/dist/**",
+      // Build output, and the checkout of the last Node server (cargo bright node).
+      "target/**",
       // #815 guard sandbox: never collect its copied suite as a second run.
       "**/.bb-guard-sandbox-*/**",
       "**/cypress/e2e/**",

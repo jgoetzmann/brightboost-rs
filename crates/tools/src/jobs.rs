@@ -14,12 +14,18 @@ pub fn run(raw: impl Iterator<Item = String>) -> Result<Option<ExitCode>> {
     let command = raw.next().unwrap_or_default();
     let ended = match command.as_str() {
         "seed" => {
-            let args = Args::parse(raw, &["e2e", "reset"])?;
+            let args = Args::parse(raw, &["e2e", "reset", "forget"])?;
             let reset = args.has("reset");
             if args.has("e2e") {
                 let settings = e2e::Settings::from_env();
                 let say = |line: &str| println!("[e2e-seed] {line}");
-                runtime()?.block_on(e2e::seed(&settings, reset, say))
+                if args.has("forget") {
+                    runtime()?.block_on(e2e::forget(&settings, say))
+                } else {
+                    runtime()?.block_on(e2e::seed(&settings, reset, say))
+                }
+            } else if args.has("forget") {
+                return Err("--forget is about the accounts of --e2e".into());
             } else {
                 let mut settings = target::Settings::from_env();
                 if reset {

@@ -37,6 +37,7 @@ pub const OPTIONS: &[&str] = &[
     "gate",
     "plant",
     "node-root",
+    "node-ref",
     "pg",
     "template",
     "prefix",
@@ -413,8 +414,7 @@ pub fn bench(args: &Args) -> Result<bool> {
         let first = *world.settings.ports.start();
         let (left, right) = (world.clone_database(false).await?, world.clone_database(false).await?);
         let node = start(&world, None, first, &left, delay, None).await?;
-        let behind = Behind { node: &node.address, routes: "" };
-        let rust = start(&world, Some(&binary), first + 1, &right, delay, Some(behind)).await?;
+        let rust = start(&world, Some(&binary), first + 1, &right, delay, None).await?;
         println!(
             "{clients} clients, {rounds} rounds of {} s, {delay} ms to the database\n\
              {:52} {:>9} {:>9} {:>6}  {:>9} {:>9} {:>6}  {:>9} {:>9} {:>9} {:>9}",

@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
-# Prints `code=true` unless every changed file is documentation or a Rust crate,
-# which the Node jobs in ci-cd.yml cannot see. Usage: ci-changes.sh <base-sha>
+# Says which jobs of ci-cd.yml a change can affect. Usage: ci-changes.sh <base-sha>
+#   code   false if every changed file is documentation or a Rust crate, which the Node jobs cannot see
+#   e2e    false if every changed file is documentation: the browser tests run the server too
 # No base (a push to main, a manual run) means everything runs.
 set -euo pipefail
 
 base="${1:-}"
-if [[ -z "$base" ]]; then
-  echo "code=true"
-  exit 0
+# Documentation is checked by the `web` job, which always runs, and Rust by rust.yml and parity.yml.
+docs='^(docs/|[A-Z]+\.md$|deny\.toml$|\.github/workflows/(rust|parity|nightly)\.yml$)'
+rust='^(crates/|port/|migrations/|seed/|Cargo\.(toml|lock)$|clippy\.toml$|rust-toolchain\.toml$|\.cargo/|\.sqlx/)'
+
+files=""
+if [[ -n "$base" ]]; then
+  files="$(git diff --name-only "$base"...HEAD)"
 fi
 
-# Rust is checked by rust.yml and parity.yml, documentation by the `web` job,
-# which always runs.
-skippable='^(docs/|crates/|port/|Cargo\.(toml|lock)$|deny\.toml$|clippy\.toml$|rust-toolchain\.toml$|\.cargo/|\.sqlx/|\.github/workflows/(rust|parity|nightly)\.yml$|[A-Z]+\.md$)'
+# Whether a file remains that none of the patterns covers. With no file at all, everything runs.
+affected() {
+  if [[ -n "$files" ]] && ! grep -qvE "$1" <<<"$files"; then
+    echo false
+  else
+    echo true
+  fi
+}
 
-files="$(git diff --name-only "$base"...HEAD)"
-if [[ -n "$files" ]] && ! grep -qvE "$skippable" <<<"$files"; then
-  echo "code=false"
-else
-  echo "code=true"
-fi
+echo "code=$(affected "$docs|$rust")"
+echo "e2e=$(affected "$docs")"
