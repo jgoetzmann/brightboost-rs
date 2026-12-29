@@ -657,13 +657,13 @@
     "file": "services/module.js",
     "branch": "else",
     "line": "if (structCached.expiresAt > now) {",
-    "reason": "the entry expires after five minutes, longer than a run; a unit test of the port must cover it"
+    "reason": "the entry expires after five minutes, longer than a run; a unit test in crates/server/src/services/modules.rs covers it"
   },
   {
     "file": "services/module.js",
     "branch": "else",
     "line": "if (cached.expiresAt > now) {",
-    "reason": "the entry expires after five minutes, longer than a run; a unit test of the port must cover it"
+    "reason": "the entry expires after five minutes, longer than a run; a unit test in crates/server/src/services/modules.rs covers it"
   },
   {
     "file": "services/module.js",

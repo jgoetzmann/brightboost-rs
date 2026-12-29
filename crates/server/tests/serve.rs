@@ -1,5 +1,5 @@
-//! The program as a host runs it: how it stops while a child's work is being saved, and what it does
-//! for a client that has said all it will say.
+//! The program as a host runs it: how it stops while a child's work is being saved, what it does for a
+//! client that has said all it will say, and how a class shares very few connections.
 
 use std::net::Ipv4Addr;
 use std::process::Stdio;
@@ -31,12 +31,19 @@ SELECT id, 'Somebody', id || '@example.org', 'student', now() FROM unnest(ARRAY[
 INSERT INTO "Avatar" (id, "studentId", level, xp, stage) SELECT id, id, 1, 0, 'GENERAL' FROM unnest(ARRAY['drained', 'stalled']) id;
 "#;
 
+/// How many statements wait for a lock.
+const WAITS: &str = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'";
+
 struct Running {
     child: Child,
     port: u16,
 }
 
 async fn start(database: &Database, grace_ms: &str) -> Running {
+    start_on(&database.url(), grace_ms).await
+}
+
+async fn start_on(url: &str, grace_ms: &str) -> Running {
     let free = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .await
         .expect("a port");
@@ -44,7 +51,7 @@ async fn start(database: &Database, grace_ms: &str) -> Running {
     drop(free);
     let child = Command::new(env!("CARGO_BIN_EXE_brightboost-server"))
         .env_clear()
-        .env("DATABASE_URL", database.url())
+        .env("DATABASE_URL", url)
         .env("SESSION_SECRET", SECRET)
         .env("PORT", port.to_string())
         .env("SHUTDOWN_GRACE_MS", grace_ms)
@@ -153,9 +160,8 @@ async fn stopped_in_a_save(
         .write_all(finish(learner).as_bytes())
         .await
         .expect("sent");
-    let waits = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'";
     let waiting = async {
-        while database.count(waits).await == 0 {
+        while database.count(WAITS).await == 0 {
             sleep(POLL).await;
         }
     };
@@ -216,6 +222,58 @@ async fn a_client_that_says_no_more_is_answered_and_let_go() {
 
         server.terminate();
         assert_eq!(server.code().await, Some(0));
+    })
+    .await;
+}
+
+/// A class, and two connections for all of it: what a small database plan leaves to one server.
+const CLASS: usize = 30;
+/// Longer than Prisma waits for a transaction to begin unless it is told otherwise. Node is.
+const HELD: Duration = Duration::from_secs(3);
+
+#[tokio::test]
+async fn a_class_shares_two_connections_and_everybody_is_paid_once() {
+    on_a_database(async |database| {
+        ready(&database).await;
+        let class = format!(
+            r#"INSERT INTO "User" (id, name, email, role, "updatedAt")
+               SELECT 'class-' || n, 'Somebody', 'class-' || n || '@example.org', 'student', now() FROM generate_series(1, {CLASS}) n;
+               INSERT INTO "Avatar" (id, "studentId", level, xp, stage)
+               SELECT 'class-' || n, 'class-' || n, 1, 0, 'GENERAL' FROM generate_series(1, {CLASS}) n;"#
+        );
+        database.run(&class).await;
+        let server = start_on(&format!("{}&connection_limit=2", database.url()), LONG_GRACE_MS).await;
+
+        // Two finishes wait for these rows, on the only two connections. The others wait for those.
+        let mut other = database.connect().await;
+        let mut held = other.begin().await.expect("begun");
+        let hold = r#"SELECT id FROM "Avatar" WHERE id IN ('class-1', 'class-2') FOR UPDATE"#;
+        sqlx::query(hold).execute(&mut *held).await.expect("held");
+        let mut answers = Vec::new();
+        for n in 1..=CLASS {
+            let mut client = server.connect().await.expect("connected");
+            // Each from its own address, because one address may finish only so many activities.
+            let from = format!("Host: test\r\nConnection: close\r\nX-Forwarded-For: 10.0.0.{n}");
+            let request = finish(&format!("class-{n}")).replace("Host: test", &from);
+            client.write_all(request.as_bytes()).await.expect("sent");
+            answers.push(tokio::spawn(rest(client)));
+            while n == 2 && database.count(WAITS).await < 2 {
+                sleep(POLL).await;
+            }
+        }
+        sleep(HELD).await;
+        assert!(answers.iter().all(|answer| !answer.is_finished()), "somebody did not wait");
+        held.rollback().await.expect("released");
+
+        for answer in answers {
+            let answer = answer.await.expect("no panic");
+            assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+        }
+        let paid = r#"SELECT count(*) FROM "Avatar" a JOIN "Progress" p ON p."studentId" = a."studentId"
+                      WHERE a.id LIKE 'class-%' AND a.xp = 50 AND p.status = 'COMPLETED'"#;
+        assert_eq!(database.count(paid).await, CLASS as i64);
+        let rows = r#"SELECT count(*) FROM "Progress" WHERE "studentId" LIKE 'class-%'"#;
+        assert_eq!(database.count(rows).await, CLASS as i64);
     })
     .await;
 }

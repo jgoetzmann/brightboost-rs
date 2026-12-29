@@ -381,3 +381,81 @@ async fn load(db: &Db, slug: &str, whole: bool) -> Result<Option<Module>, sqlx::
         picked: !whole,
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use brightboost_parity::scratch::on_a_database;
+
+    use super::{Modules, TTL_MS};
+    use crate::db::{Db, WAIT};
+    use crate::release::{Mode, release};
+
+    const A_MINUTE_MS: i64 = 60 * 1000;
+
+    impl Modules {
+        /// As if everything in the caches had been read so much earlier.
+        fn age(&self, ms: i64) {
+            let mut caches = self.caches();
+            let caches = &mut *caches;
+            if let Some(list) = &mut caches.list {
+                list.until_ms -= ms;
+            }
+            for (_, until) in caches
+                .whole
+                .values_mut()
+                .chain(caches.structure.values_mut())
+            {
+                *until -= ms;
+            }
+        }
+    }
+
+    /// The module's title as each of the three caches has it.
+    async fn titles(modules: &Modules, db: &Db) -> [String; 3] {
+        modules.list(db, None).await.expect("listed");
+        let listed = modules
+            .caches()
+            .list
+            .as_ref()
+            .map(|l| l.all[0].title.clone());
+        let structure = modules.structure(db, "kept").await.expect("read");
+        let whole = modules.whole(db, "kept").await.expect("read");
+        [
+            listed.expect("a list"),
+            structure.expect("a module").module.title.clone(),
+            whole.expect("a module").module.title.clone(),
+        ]
+    }
+
+    /// The corpus is over long before this: `crates/parity/branches/unreached.json` leaves it to here.
+    #[tokio::test]
+    async fn a_module_is_read_again_after_five_minutes_and_not_before() {
+        on_a_database(async |database| {
+            release(&database.url(), Mode::Apply)
+                .await
+                .expect("migrated");
+            database
+                .run(
+                    r#"INSERT INTO "Module" (id, slug, title, description, level, published)
+                       VALUES ('kept', 'kept', 'old', '', 'K-2', true)"#,
+                )
+                .await;
+            let db = Db::new(&database.url(), WAIT).expect("an address");
+            let modules = Modules::default();
+            assert_eq!(titles(&modules, &db).await, ["old"; 3]);
+
+            database.run(r#"UPDATE "Module" SET title = 'new'"#).await;
+            assert_eq!(titles(&modules, &db).await, ["old"; 3], "just read");
+            modules.age(TTL_MS - A_MINUTE_MS);
+            assert_eq!(
+                titles(&modules, &db).await,
+                ["old"; 3],
+                "after four minutes"
+            );
+            modules.age(A_MINUTE_MS);
+            assert_eq!(titles(&modules, &db).await, ["new"; 3], "after five");
+            db.close().await;
+        })
+        .await;
+    }
+}
