@@ -38,7 +38,10 @@ pub async fn run(app: Arc<App>, listener: TcpListener) -> std::io::Result<bool> 
     let mut server = http1::Builder::new();
     server
         .timer(TokioTimer::new())
-        .header_read_timeout(HEADER_TIMEOUT);
+        .header_read_timeout(HEADER_TIMEOUT)
+        // A tab that is closed does not undo the save it asked for: what is begun comes to its end,
+        // as on Node. Without this the request is dropped where it stands once its client is gone.
+        .half_close(true);
     loop {
         let accepted = tokio::select! {
             accepted = listener.accept() => accepted,
@@ -68,8 +71,9 @@ pub async fn run(app: Arc<App>, listener: TcpListener) -> std::io::Result<bool> 
     let stop = async {
         connections.shutdown().await;
         app.analytics.flush().await;
+        app.db.close().await;
     };
-    let drained = tokio::time::timeout(grace, stop).await.is_ok();
-    app.db.close().await;
-    Ok(drained)
+    // At the deadline the process ends, which cuts what is still open. Postgres then undoes what was
+    // not committed.
+    Ok(tokio::time::timeout(grace, stop).await.is_ok())
 }

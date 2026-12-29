@@ -114,6 +114,7 @@ step = [
 | `hold`                                | On requests sent at once: a statement whose locks are held until all of them wait, in the order written |
 | `keep`                                | Commits what `hold` did instead of undoing it: somebody else was first                                  |
 | `chance`                              | On requests sent at once: only the statuses are compared, and `hold` has no order                       |
+| `gone`                                | With `hold`: the clients hang up while they wait, and only what is done all the same is compared        |
 | `holds`                               | A query that must be true on both databases                                                             |
 | `outside`                             | `{ mail = "refuse" }`, also `slack` and `analytics`; `"reject"`, `"stall"`, `"ok"`                      |
 | `reached`                             | `{ slack = 3 }`: waits until it was called that often. Before `outside`, where an answer does not wait  |

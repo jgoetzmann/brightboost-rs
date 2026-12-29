@@ -48,6 +48,8 @@ const SIGNUP: &str = "planted/a signup";
 const NO_MAIL: &str = "planted/a password reset without mail";
 /// Both requests wait for a lock on the avatar, and the second starts from what the first left.
 const QUEUE: &str = "planted/two finishes that wait for one avatar";
+/// Nobody reads the answer, so only the rows can tell.
+const GONE: &str = "planted/a finish whose tab is closed";
 /// Only what is true afterwards is checked.
 const RACE: &str = "planted/two finishes in any order";
 
@@ -228,6 +230,12 @@ pub const PLANTS: &[Plant] = &[
         scenario: QUEUE,
         how: How::Statement("FOR UPDATE", "          "),
         found_as: &["body", "rows"],
+    },
+    Plant {
+        name: "a save undone because its client hung up",
+        scenario: GONE,
+        how: How::Statement("COMMIT", "ABORT "),
+        found_as: &["rows"],
     },
     Plant {
         name: "a reward given twice, whoever wins",

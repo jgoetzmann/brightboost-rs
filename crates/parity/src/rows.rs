@@ -197,6 +197,18 @@ impl Tracker {
         Ok(usize::try_from(n)?)
     }
 
+    /// Whether nobody else connected to this database has done anything for so long. A snapshot of ours
+    /// may stay open meanwhile.
+    pub async fn quiet(&mut self, database: &str, for_ms: i32) -> Result<bool> {
+        let quiet = sqlx::query_scalar(
+            "SELECT count(*) = 0 FROM pg_stat_activity
+             WHERE datname = $1 AND pid <> pg_backend_pid() AND backend_type = 'client backend'
+               AND (state = 'active' OR state_change > clock_timestamp() - make_interval(secs => $2 / 1000.0))",
+        );
+        let quiet = quiet.bind(database).bind(for_ms);
+        Ok(quiet.fetch_one(&mut self.connection).await?)
+    }
+
     /// The one boolean a query returns.
     pub async fn truth(&mut self, query: &str) -> Result<bool> {
         let answer: Option<bool> = sqlx::query_scalar(sql(query.to_owned()))

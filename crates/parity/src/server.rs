@@ -6,7 +6,7 @@ use tokio::process::{Child, Command};
 use crate::{
     Result,
     canon::Canon,
-    corpus::{Scenario, Spec},
+    corpus::{Scenario, Spec, Together},
     http::{Client, Request, Response},
     pgproxy::PgProxy,
     pooler::Pooler,
@@ -28,6 +28,11 @@ const GREETING_LIMIT: Duration = Duration::from_secs(3);
 /// How long the others may take to reach a lock that is held once the first one waits there. It is
 /// below the five seconds after which Prisma gives the first one's transaction up.
 const QUEUE_LIMIT: Duration = Duration::from_secs(4);
+/// A server hears within a millisecond that its client hung up. It must know before the lock is free.
+const HEARD: Duration = Duration::from_millis(100);
+/// A server that nobody waits for has finished when its connections did nothing for so long. The
+/// longest pause between two statements of a request is one password hash, a tenth of a second.
+const QUIET_MS: i32 = 300;
 
 /// What a server left behind.
 pub struct Stopped {
@@ -426,14 +431,14 @@ impl Side {
 
     /// Sends the requests while a statement holds its locks and lets go once all of them wait in
     /// Postgres. In order, each is sent as soon as the one before waits; otherwise all at once.
-    /// Returns whether each of them did wait.
+    /// Returns whether each of them did wait. If their clients are `gone` by then, there is no answer.
     pub async fn send_queued(
         &mut self,
         requests: &[Request],
         hold: &str,
-        keep: bool,
-        in_order: bool,
+        all: &Together,
     ) -> Result<(Vec<Exchange>, bool)> {
+        let in_order = !all.chance;
         let hold = self.world.fill(hold, &self.saved)?;
         let database = self.database.clone().ok_or("this server has no database")?;
         let tracker = self.tracker.as_mut().ok_or("this server has no database")?;
@@ -471,8 +476,21 @@ impl Side {
             }
             queued &= !answered();
         }
-        let end = if keep { "COMMIT" } else { "ROLLBACK" };
+        if all.gone {
+            for answer in answers.drain(..) {
+                answer.abort();
+                // Its connection is closed once the task is gone.
+                queued &= answer.await.is_err_and(|e| e.is_cancelled());
+            }
+            tokio::time::sleep(HEARD).await;
+        }
+        let end = if all.keep { "COMMIT" } else { "ROLLBACK" };
         tracker.execute(end).await?;
+        if all.gone {
+            while !tracker.quiet(&database, QUIET_MS).await? {
+                tokio::time::sleep(POLL).await;
+            }
+        }
         let mut responses = Vec::new();
         for answer in answers {
             responses.push(answer.await??);
