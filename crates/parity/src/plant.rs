@@ -56,6 +56,8 @@ const GONE: &str = "planted/a finish whose tab is closed";
 const ENDED: &str = "ended sessions/teacher";
 /// Rust refuses it, and the case says so. Both servers are Node here, so each plant plays Rust.
 const DECLARED: &str = "planted/a body in UTF-16";
+/// Node answers one of the two with an error, and ours does not.
+const DECLARED_RACE: &str = "pathways_play/at once: one challenge solved twice";
 /// Only what is true afterwards is checked.
 const RACE: &str = "planted/two finishes in any order";
 
@@ -275,6 +277,12 @@ pub const PLANTS: &[Plant] = &[
         scenario: DECLARED,
         how: How::Answers(|r| body(r, "$", " "), refuse_encoding),
         found_as: &["not as declared on the left: body"],
+    },
+    Plant {
+        name: "a declared difference of a race that is gone",
+        scenario: DECLARED_RACE,
+        how: How::Answer(|_| Ok(())),
+        found_as: &["expected statuses", "not as declared on the right"],
     },
     Plant {
         name: "a header beside a declared difference",

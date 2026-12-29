@@ -473,18 +473,15 @@ pub async fn submit(req: Req) -> Answer {
         return nobody();
     };
     let mut player = player_of!(row, user, now, once);
-    if row.solved {
+    // Not first, although it found no solve: the same learner was faster in another request. This one
+    // hears what it would a moment later (`port/differences.md`).
+    if row.solved || !row.first {
         play(db, player, |player| player.be_active()).await?;
         return Ok(Reply::ok(&Told {
             correct: true,
             message: "You've already solved this. Nice replay!",
             alreadySolved: true,
         }));
-    }
-    if !row.first {
-        // Node finds no solve either, and fails to store a second one.
-        let cause = "the challenge was solved by another request just now";
-        return Err(Stop::Unexpected(cause.to_owned()));
     }
     player.solves.push(challenge.category.clone());
     let (attempts, hints) = (row.attempts, row.hints);

@@ -18,6 +18,10 @@ A case of the corpus names the entry that explains what it expects of Rust, so a
   stored machine does not parse. Rust leaves that one out and logs its id. The client checks each machine of the list and
   drops the whole list if one fails, so it could not show a damaged one anyway. Asked for by its id, it is still a 500.
   Held by `greatWorkMachines/a damaged machine on the shelf`.
+- **A challenge solved twice at once is no error.** Two right answers of one learner can both find the challenge
+  unsolved. Both servers pay the first. Node answers the second with 500, because the solve is stored by then; Rust tells
+  it what it would hear a moment later: that the challenge is solved already. Held by
+  `pathways_play/at once: one challenge solved twice`.
 
 ## Different on Rust
 
@@ -60,8 +64,6 @@ Each is what Node does today. The corpus holds the case unless the entry says ot
 
 - **A section can be paid for again.** `PATCH /api/pathways/student/milestones/section` pays whenever a section becomes
   complete, so also after it was set back. Completing any section of a completed module sets it to `in_progress`.
-- **A challenge solved twice at once answers one of the two with 500.** The first is paid, the second finds the solve
-  stored.
 
 ### Answers that depend on the process
 

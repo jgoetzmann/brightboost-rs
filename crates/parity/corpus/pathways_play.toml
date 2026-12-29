@@ -441,14 +441,16 @@ step = [
 [[scenario]]
 name = "at once: one challenge solved twice"
 step = [
-  # Both find no solve and both store one; the second is told of an error. How many attempts the
-  # first one counts is chance.
+  # Both find no solve and both store one. Node tells the second of an error, Rust what it would hear a
+  # moment later. How many attempts the first one counts is chance.
   { post = "/api/pathways/challenges/caesars-secret/submit", as = "new_learner", json = { submittedFlag = "theflagisautumnleaves" }, expect = 200 },
   { together = [
     { post = "/api/pathways/challenges/hex-hunt/submit", as = "new_learner", json = { submittedFlag = "the flag is cipherspace." }, repeat = 2 },
-  ], hold = '''INSERT INTO "PathwayCtfSolve" (id, "userId", "challengeSlug", category, difficulty) VALUES ('px-held', 'px-learner-new', 'hex-hunt', 'x', 'x')''', chance = true, statuses = { 200 = 1, 500 = 1 } },
+  ], hold = '''INSERT INTO "PathwayCtfSolve" (id, "userId", "challengeSlug", category, difficulty) VALUES ('px-held', 'px-learner-new', 'hex-hunt', 'x', 'x')''', chance = true, statuses = { 200 = 1, 500 = 1 }, differs = { entry = "A challenge solved twice at once is no error", node = { status = "500", body = '{"error":"Internal server error"}' }, rust = { status = "200", body = '''{"correct":true,"message":"You've already solved this. Nice replay!","alreadySolved":true}''' } } },
+  { holds = '''SELECT count(*) = 1 AND min("totalAttempts") BETWEEN 1 AND 2 FROM "PathwayCtfSolve" WHERE "userId" = 'px-learner-new' AND "challengeSlug" = 'hex-hunt'''' },
   { holds = '''SELECT count(*) = 1 FROM "PathwayXpEvent" WHERE "userId" = 'px-learner-new' AND source = 'ctf_solve' AND "sourceRefId" = 'hex-hunt'''' },
   { get = "/api/pathways/gamification/me", as = "new_learner", expect = 200 },
+  { post = "/api/pathways/challenges/hex-hunt/submit", as = "new_learner", json = { submittedFlag = "the flag is cipherspace." }, expect = 200 },
 ]
 
 [[scenario]]
