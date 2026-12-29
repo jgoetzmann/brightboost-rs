@@ -55,7 +55,6 @@ runner, since times on shared runners are too noisy to block a merge.
 crates/engine    Great Work. Pure: no clock, I/O, threads, randomness or hash order
 crates/shared    progression and reward arithmetic, pure
 crates/server    axum: middleware, routes, sqlx, `release` (migrate, then serve)
-crates/wasm      the engine for the browser
 crates/parity    replays one corpus against two servers, diffs responses, then rows
 crates/scans     repository rules as tests (secrets page, route ledger, docs)
 crates/tools     `cargo bright`: seed, backfill, sync, verify
@@ -76,14 +75,15 @@ contract. Two differences, both from evidence:
 
 ## Step 1: foundation and engine
 
-**Lands:** the workspace, CI, `CLAUDE.md` contract, `crates/{engine,shared,wasm,parity,scans}`, `routes.toml`.
+**Lands:** the workspace, CI, `CLAUDE.md` contract, `crates/{engine,shared,parity,scans,tools}`, `routes.toml`.
 **Users see:** nothing.
 
 - Port the engine and its validator, from `spike/engine`, and `shared/progression`.
 - Turn the spike's parity scripts into `crates/parity`. Record a corpus for all 164 endpoints: every role,
   every authentication failure, every error branch, invalid bodies.
-- Load the WASM engine only on the Great Work route, within a 60 KB gzipped budget. **If it misses the budget,
-  the client keeps its TypeScript engine** and the differential test keeps the two identical.
+- **The client keeps its TypeScript engine.** Compiled for the browser, the Rust engine met its 60 KB budget, but the
+  site's security policy refuses it and a player would not feel the gain ([EVIDENCE.md](EVIDENCE.md)). The differential
+  test keeps the two engines identical.
 
 **Gate:** goldens and 10,000 generated machines byte-identical, every planted bug caught, 40× native, the
 corpus green Node against Node (which proves the corpus is deterministic).

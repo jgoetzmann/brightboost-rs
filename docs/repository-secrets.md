@@ -1,5 +1,5 @@
 > **Canonical for:** every secret and variable, who reads it, and which port step needs it.
-> Last verified against code: 2026-12-28, upstream `f3d473c`.
+> Last verified against code: 2026-12-29, upstream `f3d473c`.
 
 # Secrets and variables
 
@@ -54,3 +54,16 @@ Public by design: anything named `VITE_*` ships to the browser. `VITE_API_BASE`,
 
 `TEST_DATABASE_URL`, `REQUIRE_TEST_DATABASE`, `E2E_TEACHER_EMAIL`, `E2E_TEACHER_PASSWORD`,
 `CYPRESS_LIVE_STACK`. The `E2E_*` values are fixed in `ci-cd.yml` and work only on the database CI creates.
+`CYPRESS_ALLOW_DEV_HEADERS` lets two older specs use the development sign-in.
+
+## Tools on your machine
+
+None is needed and none is secret. `BB_NODE`, `BB_NODE_ROOT`, `BB_PG_URL`, `BB_TEMPLATE`, `BB_DB_PREFIX`, `BB_PORTS`
+and `BB_RUST_BIN` are defaults for `cargo bright` options ([crates/tools](../crates/tools/README.md)).
+`BB_BASH` and `GIT_BASH` say where bash is on Windows. `BB_TEST_SERIAL`,
+`CI_STEP_PRESENCE_MANIFEST` and `CI_STEP_PRESENCE_WORKFLOW` steer the repository's own tests. `POSTGRES_URL` is an
+older name for the database, still read by `scripts/dbHealth.js` and `prisma/migrate-prod.sh`.
+
+## Read by code nothing deploys
+
+The AWS handlers in `src/lambda` read `DATABASE_SECRET_ARN`, `DB_PASSWORD` and `JWT_SECRET`.

@@ -95,8 +95,11 @@ prerequisite gates that would have paid students for locked activities.
 
 ## Costs
 
-- **WASM is bigger.** The engine is 106 KB gzipped (80 KB tuned for size) against 9.9 KB for the TypeScript.
-  A run that takes 0.64 ms today is already invisible to a player, so the client gains nothing it can feel.
+- **In the browser, nothing to gain.** The spike's module was 106 KB gzipped against 9.9 KB for the TypeScript. Built
+  again for Step 1 with its own small sort and no formatter, it was 45.8 KB, inside the budget, and saved a guest at most
+  1.5 ms for each machine saved. But production serves `script-src` without `'wasm-unsafe-eval'`, and Chromium then
+  answers `WebAssembly.instantiate` with a `CompileError`; without the header the same module runs. Weakening the policy
+  of a children's site for 1.5 ms is a bad trade, so the client keeps its TypeScript engine.
 - **Builds are slower.** Clean release build 92 s on 4 cores; after one edit, 39 s for release and 0.3 s for
   `cargo check`.
 - **Part of the engine's gain is algorithm.** The TypeScript copies its whole state each tick for replay. A
