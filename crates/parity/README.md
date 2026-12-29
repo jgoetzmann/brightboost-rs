@@ -9,7 +9,7 @@ cloned from one template, and its own mail server and HTTP recorder. Run it with
 ```sh
 cargo bright parity                     # Node against Node: the harness itself must be quiet
 cargo bright parity --right rust pulse/ # one corpus file against the Rust server
-cargo bright planted                    # 31 planted differences, each of which must be reported
+cargo bright planted                    # 32 planted differences, each of which must be reported
 cargo bright coverage                   # branches of the endpoints that no case takes
 ```
 
