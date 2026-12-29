@@ -24,6 +24,9 @@ use crate::{
 const REQUEST_LIMIT: Duration = Duration::from_secs(40);
 /// Answers from this status on are refusals or failures.
 const REFUSED: u16 = 400;
+/// A refusal can overtake a read that was started beside the check. The bytes of that read are
+/// already on their way to the proxy, and must not count for the next request.
+const OVERTAKEN: Duration = Duration::from_millis(1);
 
 /// One machine serves this many pairs without the server's 1.5 s limits being hit by chance.
 pub const DEFAULT_JOBS: usize = 6;
@@ -292,6 +295,9 @@ impl<'a> Run<'a> {
         (right, r): (&crate::http::Request, Exchange),
     ) -> Result<()> {
         self.report.requests += 1;
+        if l.response.status >= REFUSED {
+            tokio::time::sleep(OVERTAKEN).await;
+        }
         let ran = [&pair.left, &pair.right].map(|s| {
             s.proxy
                 .as_ref()
@@ -319,13 +325,13 @@ impl<'a> Run<'a> {
                 self.report.add(one);
             }
             if took[1] > took[0] {
-                let what: Vec<_> = ran[1].iter().map(|s| start_of(s)).collect();
+                let [node, rust] = ran.each_ref().map(|all| {
+                    let all: Vec<_> = all.iter().map(|s| start_of(s)).collect();
+                    all.join("; ")
+                });
                 self.report.dearer.push(format!(
-                    "{} {at}: {} statements, not {}: {}",
-                    self.scenario.name,
-                    took[1],
-                    took[0],
-                    what.join("; ")
+                    "{} {at}: {} statements, not {}: {rust}\n  where the left ran: {node}",
+                    self.scenario.name, took[1], took[0],
                 ));
             }
         }
