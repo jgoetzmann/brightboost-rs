@@ -375,6 +375,9 @@ pub fn finishes(args: &Args) -> Result<bool> {
     let clients = number(args, "clients", 64.0)? as usize;
     let delay = number(args, "delay-ms", 0.0)?;
     let gate = args.get("gate").map(str::parse::<f64>).transpose()?;
+    if gate.is_some() && (count == 0 || node_count == 0) {
+        return Err("--gate compares, so it needs --node-count too".into());
+    }
     let settings = parity::settings(args)?;
     parity::runtime()?.block_on(async {
         let (settings, _postgres) = settings;
