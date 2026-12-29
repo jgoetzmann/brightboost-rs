@@ -46,8 +46,8 @@ when the right side is not Node. A refusal may take more: the port may read besi
 
 ## Limits
 
-- Order that no query asks for comes from how Postgres stores rows. Both databases are stored alike and never analysed
-  again, so equal queries give equal order. `--shuffle` stores the right one in another order and shows which answers
+- Order that no query asks for comes from how Postgres stores rows. Both databases are stored alike, never analysed
+  again and never tidied, so equal queries give equal order. `--shuffle` stores the right one in another order and shows which answers
   depend on it. Keep sort keys in fixtures distinct.
 - Times are checked to the request, not to the millisecond.
 - Requests sent at once are compared as a set, because which one wins is chance. Where even the set is chance, the

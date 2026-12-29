@@ -31,6 +31,10 @@ struct Table {
 
 pub struct Tracker {
     connection: PgConnection,
+    /// Looks at the database as it was at first, so that no version of a row is ever thrown away.
+    /// Whether the room of one is used again hangs on who else is reading at that moment, and with
+    /// it the order of rows that no query asks for.
+    past: PgConnection,
     state: Template,
     /// Scenarios that break the database on purpose rename tables away.
     missing: HashSet<String>,
@@ -146,8 +150,13 @@ async fn contents(db: &mut PgConnection, table: &Table) -> Result<Rows> {
 
 impl Tracker {
     pub async fn open(url: &str, template: &Template) -> Result<Self> {
+        let mut past = PgConnection::connect(url).await?;
+        sqlx::raw_sql("BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT 1")
+            .execute(&mut past)
+            .await?;
         Ok(Self {
             connection: PgConnection::connect(url).await?,
+            past,
             state: template.clone(),
             missing: HashSet::new(),
         })
@@ -256,6 +265,7 @@ impl Tracker {
     }
 
     pub async fn close(self) -> Result<()> {
+        self.past.close().await?;
         Ok(self.connection.close().await?)
     }
 }
