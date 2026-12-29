@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.name, u.id AS \"user_id?\", u.name AS \"user_name?\"\n           FROM (SELECT id, name FROM \"PathwayCohort\" WHERE \"joinCode\" ILIKE $1 LIMIT 1) c\n           LEFT JOIN \"PathwayEnrollment\" e ON e.\"cohortId\" = c.id AND e.status = 'active'\n           LEFT JOIN LATERAL (\n             SELECT id, name FROM \"User\" WHERE id = e.\"userId\" OFFSET 0) u ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "user_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "e9e2566f3f2cf70d3adc5f5573f6d1ca1fed4e98eea325bce87aafa4f3c9e09e"
+}

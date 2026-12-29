@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT items::text AS \"items!: Json\", \"completedAt\" AS \"completedAt: Date\"\n           FROM \"TeacherPrepChecklist\" WHERE \"teacherId\" = $1 AND \"moduleSlug\" = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "items!: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "completedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"TeacherPrepChecklist\"",
+            "name": "completedAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      true
+    ]
+  },
+  "hash": "83ddda6b157674d9d2df83a1f2ee412d5d5130cf579937a3fb7c7a78efb45a21"
+}

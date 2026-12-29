@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH learner AS (\n             SELECT * FROM unnest($1::text[], $2::timestamp[]) WITH ORDINALITY AS l (id, since, n)),\n           solved AS MATERIALIZED (\n             SELECT s.\"userId\", s.category, count(*) AS flags, sum(s.\"hintsUsed\") AS hints,\n                    min(s.n) AS first\n             FROM (SELECT \"userId\", category, \"hintsUsed\", \"solvedAt\", row_number() OVER () AS n\n                   FROM \"PathwayCtfSolve\" WHERE \"userId\" = ANY($1)) s\n             JOIN learner l ON l.id = s.\"userId\" AND s.\"solvedAt\" >= l.since\n             GROUP BY s.\"userId\", s.category),\n           tried AS MATERIALIZED (\n             SELECT a.\"userId\", a.\"challengeSlug\" AS slug, a.n\n             FROM (SELECT \"userId\", \"challengeSlug\", \"submittedAt\", row_number() OVER () AS n\n                   FROM \"PathwayCtfAttempt\" WHERE \"userId\" = ANY($1)) a\n             JOIN learner l ON l.id = a.\"userId\" AND a.\"submittedAt\" >= l.since),\n           tries AS MATERIALIZED (\n             SELECT \"userId\", count(*) AS attempts FROM tried GROUP BY \"userId\"),\n           top AS (\n             SELECT slug, count(*) AS attempts FROM tried\n             GROUP BY slug ORDER BY count(*) DESC, min(n) LIMIT 1)\n           SELECT l.n AS \"learner!\", COALESCE(t.attempts, 0) AS \"attempts!\",\n                  s.category AS \"category?\", COALESCE(s.flags, 0) AS \"flags!\",\n                  COALESCE(s.hints, 0) AS \"hints!\", top.slug AS \"top?\",\n                  top.attempts AS \"topAttempts?\"\n           FROM learner l\n           LEFT JOIN tries t ON t.\"userId\" = l.id\n           LEFT JOIN solved s ON s.\"userId\" = l.id\n           LEFT JOIN top ON true\n           ORDER BY l.n, s.first",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "learner!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "attempts!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "category?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCtfSolve\"",
+            "name": "category"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "flags!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "hints!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "top?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCtfAttempt\"",
+            "name": "challengeSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "topAttempts?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TimestampArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      false,
+      null,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "066f5d547b99f3d555c4e795cd3438d7916544cf8184fb70990e1676b7b67deb"
+}

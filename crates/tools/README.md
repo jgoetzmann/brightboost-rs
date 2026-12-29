@@ -5,15 +5,17 @@
 
 `cargo bright` without a command prints the options.
 
-| Command               | What it does                                                                               | Fails when                                   |
-| --------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| `check [--since REF]` | Runs the checks that the files changed since `origin/main` can break; `--list` names them  | One of them fails                            |
-| `local`               | Starts the servers on a seeded database, with a new key; mail and analytics are printed    | A server ends by itself                      |
-| `parity [text]`       | Replays the scenarios and requests whose name has the text ([parity](../parity/README.md)) | Anything differs, or Rust asks Postgres more |
-| `planted`             | Plants differences and expects a report for each                                           | One goes unnoticed                           |
-| `coverage`            | Names the branches of the read endpoints that no case takes                                | One has no reason in `unreached.json`        |
-| `ledger [--write]`    | Compares `port/routes.toml` with the live router, or writes it                             | They differ                                  |
-| `sync`                | Compares the hash of every Node source with the one its routes were recorded from          | A source changed; it names the routes        |
+| Command               | What it does                                                                                 | Fails when                                         |
+| --------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `check [--since REF]` | Runs the checks that the files changed since `origin/main` can break; `--list` names them    | One of them fails                                  |
+| `local`               | Starts the servers on a seeded database, with a new key; mail and analytics are printed      | A server ends by itself                            |
+| `parity [text]`       | Replays the scenarios and requests whose name has the text ([parity](../parity/README.md))   | Anything differs, or Rust asks Postgres more       |
+| `planted`             | Plants differences and expects a report for each                                             | One goes unnoticed                                 |
+| `bench [name]`        | Times the same requests on both servers: CPU of the server alone, requests a second, latency | With `--gate N`: under N times, or a slower median |
+| `finishes`            | Lets many learners finish activities at once, some twice, then adds up every ledger          | A ledger is wrong, or `--gate N` is not met        |
+| `coverage`            | Names the branches of the read endpoints that no case takes                                  | One has no reason in `unreached.json`              |
+| `ledger [--write]`    | Compares `port/routes.toml` with the live router, or writes it                               | They differ                                        |
+| `sync`                | Compares the hash of every Node source with the one its routes were recorded from            | A source changed; it names the routes              |
 
 After an upstream change, port it first. `ledger --write` then accepts the new hashes and keeps `state` and the
 statement counts; `parity --write-statements` measures those again from a whole run.
@@ -28,7 +30,7 @@ statement counts; `parity --write-statements` measures those again from a whole 
   started it stops it for all.
 - **The template database**: none. It is built from the migrations and the seed and named after their hash.
   `--template` (`BB_TEMPLATE`) uses an existing one, which is only ever cloned.
-- **The Rust server**, for `--right rust`: `target/release/brightboost-server`, or `--rust-bin` (`BB_RUST_BIN`). It
+- **The Rust server**, for `--right rust`, `bench` and `finishes`: `target/release/brightboost-server`, or `--rust-bin` (`BB_RUST_BIN`). It
   gets the settings of `docs/repository-secrets.md` and, in `NODE_UPSTREAM`, a Node on the same database for the
   routes it does not own yet. `local` puts it in front of Node as soon as the binary exists.
 

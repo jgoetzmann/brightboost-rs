@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.name, c.\"defaultLanguage\", t.name AS teacher,\n                  s.id AS \"student_id?\", s.name AS \"student_name?\", s.\"loginIcon\" AS \"icon?\",\n                  s.pin AS \"has_pin?\"\n           FROM \"Course\" c JOIN \"User\" t ON t.id = c.\"teacherId\"\n           LEFT JOIN \"Enrollment\" e ON e.\"courseId\" = c.id\n           LEFT JOIN LATERAL (\n             SELECT id, name, \"loginIcon\", COALESCE(\"loginPin\", '') <> '' AS pin\n             FROM \"User\" WHERE id = e.\"studentId\" OFFSET 0) s ON true\n           WHERE c.\"joinCode\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "defaultLanguage",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "defaultLanguage"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "teacher",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "student_id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "student_name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "icon?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "loginIcon"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "has_pin?",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "2739a622eb807b9ba1d704e9f2ebda13f14a298ddf34add9d8855b865a98f4d7"
+}

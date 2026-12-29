@@ -3,6 +3,25 @@
 
 # Differences
 
+## Different on Rust
+
+No client of ours can tell these apart. Everything else that differs is a bug, and the corpus reports it.
+
+| What                                                         | Node                                          | Rust                                              | Held by                                                      |
+| ------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------ |
+| An empty 204                                                 | Sends `Content-Length: 0`, which HTTP forbids | Leaves it out                                     | `only_a_204_may_leave_out_its_length`                        |
+| Compressed bytes                                             | zlib's                                        | Others, which unpack to the same                  | The harness compares what they unpack to                     |
+| A number of more than 16 digits inside stored JSON           | Prisma changes the last digit                 | Keeps the digits                                  | No case: no client sends one                                 |
+| JSON nested deeper than 128                                  | A 500 when it is stored                       | Stored, and refused beyond 2,000                  | `nesting_ends_before_the_stack_does`                         |
+| A JSON body in UTF-7, UTF-16 or UTF-32                       | Read                                          | 415                                               | `a_json_body_in_another_encoding_is_refused`                 |
+| A request target with characters no URL may hold             | Answered                                      | A bare 400 from the HTTP library                  | No case: browsers escape them                                |
+| The database refuses connections                             | The error at once                             | The same error after up to 5 s of trying          | `server/the database refuses connections`                    |
+| A class or a training session goes while it is being changed | 500                                           | 404, as a moment later                            | No case: chance decides                                      |
+| Two notes on one lab at the same moment                      | One can overwrite the other                   | Both are kept                                     | `pathways_play/at once: a section finished twice, and a lab` |
+| Pathways points one act earns                                | Written moments apart                         | Written at one moment; the list orders ties by id | `pathways_play`                                              |
+
+A transaction that takes longer than 5 seconds is undone and answers 500 on both.
+
 ## Ported as is
 
 Each is what Node does today. The corpus holds the case unless the entry says otherwise.

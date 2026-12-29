@@ -9,7 +9,7 @@ cloned from one template, and its own mail server and HTTP recorder. Run it with
 ```sh
 cargo bright parity                     # Node against Node: the harness itself must be quiet
 cargo bright parity --right rust pulse/ # one corpus file against the Rust server
-cargo bright planted                    # 22 planted differences, each of which must be reported
+cargo bright planted                    # 25 planted differences, each of which must be reported
 cargo bright coverage                   # branches of the read endpoints that no case takes
 ```
 
@@ -46,11 +46,14 @@ when the right side is not Node. A refusal may take more: the port may read besi
 
 ## Limits
 
-- Order that no query asks for comes from how Postgres stores rows. Both databases are stored alike and never analysed
-  again, so equal queries give equal order. `--shuffle` stores the right one in another order and shows which answers
+- Order that no query asks for comes from how Postgres stores rows. Both databases are stored alike, never analysed
+  again and never tidied, so equal queries give equal order. `--shuffle` stores the right one in another order and shows which answers
   depend on it. Keep sort keys in fixtures distinct.
 - Times are checked to the request, not to the millisecond.
-- Requests sent at once are compared as a set, because which one wins is chance.
+- Requests sent at once are compared as a set, because which one wins is chance. Where even the set is chance, the
+  case says what must be true afterwards instead (`chance`, `holds`).
+- A row that is `hold`-en is passed on in order to two requests. Postgres lets a third overtake the second, and either of
+  two go first that wait for a new unique key. Those must be interchangeable, or `chance`.
 - Two servers given as URLs must share a database (`cargo bright local --fixtures`); rows are not compared, and
   scenarios that need their own server are skipped.
 - `cargo bright coverage` does not measure what a file does once, while it loads. That leaves out `SERVE_FRONTEND`,
@@ -74,24 +77,35 @@ step = [
 ```
 
 1. Write the step with `expect = 0`. The run fails and prints what Node answers; check it against the TypeScript.
+   `cargo bright parity --show <text>` prints every answer and the statements each server took.
 2. Write that status. A step without one fails, so a case cannot pass by accident.
 3. Run `cargo bright parity <file>/`, then `cargo bright coverage`. A branch nobody can reach goes in
    `branches/unreached.json` with the reason. An entry that is reached after all fails too.
 
-| Key                                   | Meaning                                                                         |
-| ------------------------------------- | ------------------------------------------------------------------------------- |
-| `json`, `body`, `body_of`             | JSON in the order written; raw text; `["x", 60000]` repeats a text              |
-| `body_base64`, `content_type`         | Raw bytes; the type, or `"none"`                                                |
-| `headers`, `without`                  | Replaces or removes a default header, `[["Origin", "null"]]`                    |
-| `save`, `save_header`, `save_mail`    | Keeps a JSON pointer, a header, or a regex group of the last mail as `{{name}}` |
-| `repeat`                              | One after the other                                                             |
-| `parallel`, `together`, `statuses`    | At once: n copies, or a list of steps, with how many of each status             |
-| `sql`                                 | Runs on both databases: change data, or rename a table away to see the failure  |
-| `db`                                  | `"refuse"`, `"stall"` or `"ok"`: what the connection to Postgres does           |
-| `lock`                                | Locks a table during the request, longer than the server waits                  |
-| `as = "bad:expired"`, `as = "raw:…"`  | A token by its fault (`src/auth.rs`); a literal `Authorization` value           |
-| `{{id:student}}`, `{{token:student}}` | A user's id and token                                                           |
-| `{{at:-3}}`                           | The time three hours before the run                                             |
+| Key                                   | Meaning                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `json`, `body`, `body_of`             | JSON in the order written; raw text; `["x", 60000]` repeats a text                                      |
+| `but`                                 | The request once per change to `json`: `[{ name = 1 }, { name = "<absent>" }]`                          |
+| `bodies`                              | The request once per raw text                                                                           |
+| `"<null>"`, `"<raw:1e400>"`           | In `json`: a null; a text that TOML cannot say                                                          |
+| `body_base64`, `content_type`         | Raw bytes; the type, or `"none"`                                                                        |
+| `headers`, `without`                  | Replaces or removes a default header, `[["Origin", "null"]]`                                            |
+| `save`, `save_header`, `save_mail`    | Keeps a JSON pointer, a header, or a regex group of the last mail as `{{name}}`                         |
+| `repeat`                              | One after the other                                                                                     |
+| `parallel`, `together`, `statuses`    | At once: n copies, or a list of steps, with how many of each status                                     |
+| `hold`                                | On requests sent at once: a statement whose locks are held until all of them wait, in the order written |
+| `keep`                                | Commits what `hold` did instead of undoing it: somebody else was first                                  |
+| `chance`                              | On requests sent at once: only the statuses are compared                                                |
+| `holds`                               | A query that must be true on both databases                                                             |
+| `outside`                             | `{ mail = "refuse" }`, also `slack` and `analytics`; `"reject"`, `"stall"`, `"ok"`                      |
+| `from`                                | `from = 2`: the second client address, for limiters that count by address                               |
+| `sql`                                 | Runs on both databases: change data, or rename a table away to see the failure                          |
+| `db`                                  | `"refuse"`, `"stall"` or `"ok"`: what the connection to Postgres does                                   |
+| `lock`                                | Locks a table during the request, longer than the server waits                                          |
+| `as = "bad:expired"`, `as = "raw:…"`  | A token by its fault (`src/auth.rs`); a literal `Authorization` value                                   |
+| `{{id:student}}`, `{{token:student}}` | A user's id and token                                                                                   |
+| `{{times:101:x}}`                     | The text 101 times                                                                                      |
+| `{{at:-3}}`                           | The time three hours before the run                                                                     |
 
 A scenario of read-only requests shares a server with others and fails if a row changes. Any other, or one with
 `own = true`, gets a fresh clone and a fresh server.

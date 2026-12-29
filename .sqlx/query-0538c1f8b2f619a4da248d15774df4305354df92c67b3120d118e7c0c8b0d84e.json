@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"Course\" c SET name = $6, \"updatedAt\" = $7\n           WHERE c.id = $5 AND c.\"teacherId\" = $1 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           RETURNING c.id, c.name, c.\"joinCode\",\n                     (SELECT count(*) FROM \"Enrollment\" e WHERE e.\"courseId\" = c.id)\n                       AS \"enrollmentCount!\",\n                     c.\"createdAt\" AS \"createdAt: Date\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "joinCode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "joinCode"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "enrollmentCount!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "createdAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "0538c1f8b2f619a4da248d15774df4305354df92c67b3120d118e7c0c8b0d84e"
+}

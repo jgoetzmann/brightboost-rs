@@ -1,0 +1,320 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH me AS MATERIALIZED (\n                 SELECT id FROM \"User\"\n                 WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3))), before AS MATERIALIZED (\n                 SELECT o.\"completedAt\" FROM \"PathwayOnboarding\" o, me WHERE o.\"userId\" = me.id\n                 FOR UPDATE OF o\n               ), saved AS (\n                 INSERT INTO \"PathwayOnboarding\" AS o\n                   (\"userId\", \"startedAt\", \"completedAt\", \"avatarChosen\", \"skillsTourViewed\",\n                    \"skillsTourSkipped\", \"missionStatement\", \"dailyGoalLevel\", \"avatarSlug\",\n                    \"toolboxIntroSeen\")\n                 SELECT me.id, $8::timestamp, CASE WHEN $9::bool THEN $8 END, COALESCE($10, false),\n                        COALESCE($11, false), COALESCE($12, false), $13, $14, $15,\n                        COALESCE($16, false)\n                 FROM me LEFT JOIN before ON true\n                 ON CONFLICT (\"userId\") DO UPDATE\n                 SET \"completedAt\" = COALESCE(o.\"completedAt\", EXCLUDED.\"completedAt\"),\n                     \"avatarChosen\" = COALESCE($10, o.\"avatarChosen\"),\n                     \"skillsTourViewed\" = COALESCE($11, o.\"skillsTourViewed\"),\n                     \"skillsTourSkipped\" = COALESCE($12, o.\"skillsTourSkipped\"),\n                     \"missionStatement\" = COALESCE($13, o.\"missionStatement\"),\n                     \"dailyGoalLevel\" = COALESCE($14, o.\"dailyGoalLevel\"),\n                     \"avatarSlug\" = COALESCE($15, o.\"avatarSlug\"),\n                     \"toolboxIntroSeen\" = COALESCE($16, o.\"toolboxIntroSeen\")\n                 RETURNING *\n               ) SELECT (SELECT \"completedAt\" FROM before) IS NULL AS \"open!\",\n               saved.\"userId\", saved.\"startedAt\" AS \"startedAt: Date\",\n               saved.\"completedAt\" AS \"completedAt: Date\", saved.\"avatarChosen\",\n               saved.\"skillsTourViewed\", saved.\"skillsTourSkipped\", saved.\"missionStatement\",\n               saved.\"dailyGoalLevel\", saved.\"avatarSlug\", saved.\"toolboxIntroSeen\", g.\"totalXp\" AS \"totalXp?\", g.\"currentLevel\" AS \"currentLevel?\",\n                      g.\"currentStreak\" AS \"currentStreak?\", g.\"longestStreak\" AS \"longestStreak?\",\n                      g.\"lastActiveDate\" AS \"lastActiveDate?: Date\",\n                      g.\"streakFreezesAvailable\" AS \"freezes?\",\n                      g.\"streakFreezesUsedThisWeek\" AS \"freezesUsed?\",\n                      g.\"lastFreezeRefresh\" AS \"lastFreezeRefresh?: Date\",\n                      d.goals::text AS \"goals?: Json\", d.\"allComplete\" AS \"allComplete?\",\n                      d.\"bonusAwarded\" AS \"bonusAwarded?\",\n                      (SELECT \"dailyGoalLevel\" FROM \"PathwayOnboarding\"\n                       WHERE \"userId\" = me.id) AS \"goalLevel?\",\n                      EXISTS (SELECT 1 FROM \"PathwayXpEvent\"\n                              WHERE \"userId\" = me.id AND source = $6 AND \"sourceRefId\" = $7) AS \"paid!\",\n                      ARRAY(SELECT \"sourceRefId\" FROM \"PathwayXpEvent\"\n                            WHERE \"userId\" = me.id AND source = 'streak_bonus'\n                              AND \"sourceRefId\" IS NOT NULL) AS \"streaks!\",\n                      ARRAY(SELECT slug FROM \"PathwayBadge\" WHERE \"userId\" = me.id) AS \"badges!\",\n                      ARRAY(SELECT category FROM \"PathwayCtfSolve\"\n                            WHERE \"userId\" = me.id AND $6 = 'ctf_solve') AS \"solves!\"\n               FROM me\n               LEFT JOIN \"PathwayGamification\" g ON g.\"userId\" = me.id\n               LEFT JOIN \"PathwayDailyGoal\" d ON d.\"userId\" = me.id AND d.date = $5 JOIN saved ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "open!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "userId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayOnboarding\"",
+            "name": "userId"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "startedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayOnboarding\"",
+            "name": "startedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "completedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayOnboarding\"",
+            "name": "completedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "avatarChosen",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayOnboarding\"",
+            "name": "avatarChosen"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "skillsTourViewed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayOnboarding\"",
+            "name": "skillsTourViewed"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "skillsTourSkipped",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayOnboarding\"",
+            "name": "skillsTourSkipped"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "missionStatement",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayOnboarding\"",
+            "name": "missionStatement"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "dailyGoalLevel",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayOnboarding\"",
+            "name": "dailyGoalLevel"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "avatarSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayOnboarding\"",
+            "name": "avatarSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "toolboxIntroSeen",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayOnboarding\"",
+            "name": "toolboxIntroSeen"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "totalXp?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "totalXp"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "currentLevel?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "currentLevel"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "currentStreak?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "currentStreak"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "longestStreak?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "longestStreak"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "lastActiveDate?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "lastActiveDate"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "freezes?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "streakFreezesAvailable"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "freezesUsed?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "streakFreezesUsedThisWeek"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "lastFreezeRefresh?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "lastFreezeRefresh"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "goals?: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 20,
+        "name": "allComplete?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayDailyGoal\"",
+            "name": "allComplete"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "bonusAwarded?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayDailyGoal\"",
+            "name": "bonusAwarded"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
+        "name": "goalLevel?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 23,
+        "name": "paid!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 24,
+        "name": "streaks!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 25,
+        "name": "badges!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 26,
+        "name": "solves!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Date",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      null,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c15d52c1a5fa4827b3565fa97925eb7d3d4813af4eb153f41e4106296efd5247"
+}

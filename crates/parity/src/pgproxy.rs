@@ -23,7 +23,12 @@ struct Shared {
     mode: AtomicU8,
     changed: Notify,
     statements: Mutex<Vec<String>>,
+    rewrite: Option<Rewrite>,
 }
+
+/// What a piece of SQL becomes on its way. Both have the same length, so the frame around them stays
+/// right.
+pub type Rewrite = (&'static str, &'static str);
 
 pub struct PgProxy {
     pub port: u16,
@@ -32,9 +37,19 @@ pub struct PgProxy {
 }
 
 impl PgProxy {
-    pub fn start(listener: TcpListener, upstream: String) -> Result<Self> {
+    pub fn start(
+        listener: TcpListener,
+        upstream: String,
+        rewrite: Option<Rewrite>,
+    ) -> Result<Self> {
+        if rewrite.is_some_and(|(from, to)| from.len() != to.len()) {
+            return Err("a rewritten statement must keep its length".into());
+        }
         let port = listener.local_addr()?.port();
-        let shared = Arc::new(Shared::default());
+        let shared = Arc::new(Shared {
+            rewrite,
+            ..Shared::default()
+        });
         let state = shared.clone();
         let task = tokio::spawn(async move {
             while let Ok((client, _)) = listener.accept().await {
@@ -95,6 +110,15 @@ async fn serve(client: TcpStream, upstream: &str, state: &Shared) -> Result<()> 
             let n = from_client.read(&mut buffer).await?;
             if n == 0 {
                 return to_server.shutdown().await;
+            }
+            if let Some((from, to)) = state.rewrite {
+                // Prisma prepares a statement in one packet, so none is cut in half here.
+                let (from, to) = (from.as_bytes(), to.as_bytes());
+                for at in 0..(n + 1).saturating_sub(from.len()) {
+                    if buffer[at..n].starts_with(from) {
+                        buffer[at..at + from.len()].copy_from_slice(to);
+                    }
+                }
             }
             let executed = frames.feed(&buffer[..n]);
             if !executed.is_empty() {

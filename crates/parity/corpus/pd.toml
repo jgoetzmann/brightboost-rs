@@ -14,3 +14,81 @@ step = [
   { sql = 'ALTER TABLE "PDSession" RENAME TO "PDSession_off"' },
   { get = "/api/teacher/pd-sessions/hours", as = "teacher", expect = 500 },
 ]
+
+[[scenario]]
+name = "a session of professional development"
+as = "teacher"
+step = [
+  { post = "/api/teacher/pd-sessions", json = { date = "2026-12-24", durationMinutes = 45, topic = "Tópico 🦊", facilitator = "Ann", notes = "n", actionItems = ["b", { z = 1.50, a = "<null>" }], relatedModuleSlugs = ["k2-stem-tank-trek"], teacherId = "px-other", isTemplate = true }, expect = 201, save = { id = "/id" }, but = [
+    {}, { facilitator = "", notes = "", actionItems = [], relatedModuleSlugs = [] }, { facilitator = "<absent>", notes = "<absent>", actionItems = "<absent>", relatedModuleSlugs = "<absent>" }, { facilitator = "<null>", notes = 0, actionItems = false, relatedModuleSlugs = "" },
+    { actionItems = "text", relatedModuleSlugs = { b = 1, a = 2 } }, { actionItems = 5, relatedModuleSlugs = true },
+  ] },
+  # A date is whatever JavaScript makes of it, and so is a number.
+  { post = "/api/teacher/pd-sessions", json = { date = "2026-12-24", durationMinutes = 45, topic = "T" }, expect = 201, but = [
+    { date = "2026-12-24T10:00" }, { date = "2026-12-24T10:00:00.1234567Z" }, { date = "2026-12-24T23:30:00-05:00" }, { date = "2026" }, { date = "2026-12" }, { date = "12/24/2026" }, { date = "Dec 24, 2026" }, { date = "24 December 2026 10:15 UTC" }, { date = "2026-2-3" }, { date = "2026-02-30" }, { date = "2025-04-31" }, { date = "2026/02/30" }, { date = "Thu, 24 Dec 2026 10:15:00 GMT+0200" },
+    { date = 1700000000000 }, { date = 1.9 }, { date = -1 }, { date = true }, { date = ["2026-12-24"] }, { date = "1969-12-31T23:59:59.999Z" }, { date = "0001-01-01" }, { date = "9999-12-31T23:59:59.999Z" },
+    { durationMinutes = "45" }, { durationMinutes = " 7 " }, { durationMinutes = "0x10" }, { durationMinutes = "1e2" }, { durationMinutes = "5.0" }, { durationMinutes = -5 }, { durationMinutes = true }, { durationMinutes = [30] }, { durationMinutes = 2147483647 }, { durationMinutes = "0" }, { durationMinutes = 4.999 }, { durationMinutes = -4.5 }, { durationMinutes = "0.5" }, { durationMinutes = " " }, { durationMinutes = [] },
+  ] },
+  { get = ["/api/teacher/pd-sessions/hours", "/api/teacher/pd-reflections"], expect = 200 },
+  { post = "/api/teacher/pd-sessions", json = { date = "2026-12-24", durationMinutes = 45, topic = "T" }, expect = 400, but = [
+    { date = "<absent>" }, { date = "" }, { date = "<null>" }, { date = 0 }, { durationMinutes = 0 }, { durationMinutes = "" }, { durationMinutes = "<absent>" }, { durationMinutes = "<null>" }, { topic = "" }, { topic = "<absent>" }, { topic = false },
+  ] },
+  { post = "/api/teacher/pd-sessions", bodies = ["", "[]", "null"], expect = 400 },
+  { post = "/api/teacher/pd-sessions", json = { date = "2026-12-24", durationMinutes = 45, topic = "T" }, expect = 500, but = [
+    { date = "never" }, { date = "2026-13-01" }, { date = "2026-12-24T25:00" }, { date = {} }, { date = [2026, 12, 24, 5] }, { date = "<raw:8.64e15>" }, { date = "<raw:1e300>" }, { durationMinutes = "abc" }, { durationMinutes = 2147483648 }, { durationMinutes = "Infinity" }, { durationMinutes = {} }, { durationMinutes = [1, 2] },
+    { topic = 5 }, { topic = ["T"] }, { topic = { a = 1 } }, { facilitator = 5 }, { notes = ["n"] }, { facilitator = true },
+  ] },
+  { post = "/api/teacher/pd-sessions", bodies = ["{\"date\":\"2026-12-24\",\"durationMinutes\":45,\"topic\":\"\\u0000\"}"], expect = 500 },
+  { put = "/api/teacher/pd-sessions/{{id}}", json = { topic = "New" }, expect = 200, but = [
+    {}, { date = "2025-01-02", durationMinutes = "90", topic = "", facilitator = "Bo", notes = "m", actionItems = ["c"], relatedModuleSlugs = [] }, { facilitator = "", notes = "", actionItems = false, relatedModuleSlugs = 0 }, { facilitator = "<null>", notes = "<null>", actionItems = "<null>", relatedModuleSlugs = "<null>" },
+    { date = "", durationMinutes = 0, topic = "<null>" }, { durationMinutes = -3, isTemplate = true, teacherId = "px-other" }, { topic = "<absent>", actionItems = "x", relatedModuleSlugs = { b = [1], a = 2 } },
+  ] },
+  { put = "/api/teacher/pd-sessions/{{id}}", bodies = ["", "{}", "[]"], expect = 200 },
+  # One without lists, and one that is a template.
+  { put = ["/api/teacher/pd-sessions/px-pd-2", "/api/teacher/pd-sessions/px-pd-3"], json = { notes = "Changed" }, expect = 200 },
+  { put = "/api/teacher/pd-sessions/px-pd-1", json = { topic = "New" }, expect = 500, but = [{ date = "never" }, { durationMinutes = "abc" }, { topic = 5 }, { facilitator = 0 }, { notes = false }, { notes = [] }] },
+  { put = ["/api/teacher/pd-sessions/nope", "/api/teacher/pd-sessions/px-pd-4", "/api/teacher/pd-sessions/hours"], json = { topic = "x" }, expect = 404 },
+  { put = "/api/teacher/pd-sessions/px-pd-1", json = { topic = "x" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  { delete = ["/api/teacher/pd-sessions/nope", "/api/teacher/pd-sessions/px-pd-4"], expect = 404 },
+  { delete = "/api/teacher/pd-sessions/px-pd-1", as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  # Everybody's reflections on it go with it.
+  { delete = "/api/teacher/pd-sessions/px-pd-1", expect = 200 },
+  { delete = "/api/teacher/pd-sessions/px-pd-1", expect = 404 },
+  { get = "/api/teacher/pd-reflections", as = { teacher = 200, other_teacher = 200 } },
+]
+
+[[scenario]]
+name = "a reflection"
+as = "teacher"
+step = [
+  { post = "/api/teacher/pd-reflections", json = { pdSessionId = "px-pd-2", moduleSlug = "any", whatWorked = "Todo 🦊", whatToChange = "c", studentObservations = "o", teacherId = "px-other" }, expect = 201, but = [
+    {}, { moduleSlug = "", whatWorked = "", whatToChange = 0, studentObservations = false }, { moduleSlug = "<absent>", whatWorked = "<null>", whatToChange = "<absent>", studentObservations = "<absent>" }, { pdSessionId = "px-pd-3" },
+  ] },
+  { post = "/api/teacher/pd-reflections", bodies = ["", "{}", "[]", "{\"pdSessionId\":\"\"}", "{\"pdSessionId\":null}", "{\"pdSessionId\":0}"], expect = 400 },
+  { post = "/api/teacher/pd-reflections", json = { pdSessionId = "nope" }, expect = 404, but = [{}, { pdSessionId = "px-pd-4" }] },
+  { post = "/api/teacher/pd-reflections", json = { pdSessionId = "px-pd-2" }, expect = 500, but = [{ pdSessionId = 5 }, { pdSessionId = ["px-pd-2"] }, { moduleSlug = 5 }, { whatWorked = ["a"] }, { whatToChange = true }, { studentObservations = { a = 1 } }] },
+  { post = "/api/teacher/pd-reflections", json = { pdSessionId = "px-pd-2" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  { get = "/api/teacher/pd-reflections", expect = 200 },
+]
+
+[[scenario]]
+name = "the faculty board"
+as = "teacher"
+step = [
+  { post = "/api/teacher/faculty-board", json = { title = "Idea", content = " \u00a0\n Texto 🦊 <b> \u2003\ufeff", moduleSlug = "k2-stem-tank-trek", isPinned = true, authorId = "px-other" }, expect = 201, save = { post = "/id" }, but = [{}, { title = "", moduleSlug = "" }, { title = "<absent>", moduleSlug = "<null>", content = "x\u200b" }] },
+  { post = ["/api/teacher/faculty-board/{{post}}/reply", "/api/teacher/faculty-board/px-fp-2/reply"], json = { content = "  Yes  ", title = "No", moduleSlug = "other" }, as = { teacher = 201, other_teacher = 201, admin = 201 } },
+  # A reply to a reply is stored, and no list shows it.
+  { post = "/api/teacher/faculty-board/px-fp-4/reply", json = { content = "Deeper" }, expect = 201 },
+  { get = "/api/teacher/faculty-board?moduleSlug=k2-stem-tank-trek", expect = 200 },
+  { post = ["/api/teacher/faculty-board", "/api/teacher/faculty-board/px-fp-1/reply"], bodies = ["", "{}", "[]", "{\"content\":\"\"}", "{\"content\":\" \\n\\u3000\"}", "{\"content\":null}", "{\"content\":0}", "{\"content\":false}"], expect = 400 },
+  { post = ["/api/teacher/faculty-board", "/api/teacher/faculty-board/px-fp-1/reply"], bodies = ["{\"content\":5}", "{\"content\":[\"a\"]}", "{\"content\":{}}", "{\"content\":true}", "{\"content\":\"\\u0000\"}"], expect = 500 },
+  { post = "/api/teacher/faculty-board", bodies = ["{\"content\":\"a\",\"title\":5}", "{\"content\":\"a\",\"moduleSlug\":[1]}"], expect = 500 },
+  { post = "/api/teacher/faculty-board/nope/reply", bodies = ["{}"], expect = 400 },
+  { post = "/api/teacher/faculty-board/nope/reply", json = { content = "x" }, expect = 404 },
+  { post = "/api/teacher/faculty-board", json = { content = "x" }, as = { facilitator = 201, idle_teacher = 201, admin = 201, student = 403, guest = 401 } },
+  { sql = 'ALTER TABLE "PDReflection" RENAME TO "PDReflection_off"; ALTER TABLE "FacultyPost" RENAME TO "FacultyPost_off"; ALTER TABLE "PDSession" RENAME TO "PDSession_off"' },
+  { post = ["/api/teacher/faculty-board", "/api/teacher/faculty-board/px-fp-1/reply"], json = { content = "x" }, expect = 500 },
+  { post = "/api/teacher/pd-reflections", json = { pdSessionId = "px-pd-2" }, expect = 500 },
+  { put = "/api/teacher/pd-sessions/px-pd-2", json = { topic = "x" }, expect = 500 },
+  { delete = "/api/teacher/pd-sessions/px-pd-2", expect = 500 },
+]

@@ -1,0 +1,85 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH old AS (\n             SELECT id, \"bestScore\", \"bestStreak\" FROM \"GamePersonalBest\"\n             WHERE \"studentId\" = $2 AND \"gameKey\" = $3 FOR UPDATE),\n           moved AS (\n             UPDATE \"GamePersonalBest\" b\n             SET \"bestScore\" = GREATEST(b.\"bestScore\", $4),\n                 \"bestStreak\" = GREATEST(b.\"bestStreak\", $5),\n                 \"bestRoundsCompleted\" = GREATEST(b.\"bestRoundsCompleted\", $6),\n                 \"lastScore\" = $4, \"playCount\" = b.\"playCount\" + 1, \"lastPlayedAt\" = $7\n             FROM old WHERE b.id = old.id\n             RETURNING b.*, old.\"bestScore\" < $4 AS high, old.\"bestStreak\" < $5 AS longer),\n           made AS (\n             INSERT INTO \"GamePersonalBest\" (id, \"studentId\", \"gameKey\", \"bestScore\", \"lastScore\",\n                                             \"bestStreak\", \"bestRoundsCompleted\", \"playCount\",\n                                             \"firstPlayedAt\", \"lastPlayedAt\")\n             SELECT $1, $2, $3, $4, $4, $5, $6, 1, $7, $7 WHERE NOT EXISTS (SELECT 1 FROM old)\n             ON CONFLICT DO NOTHING\n             RETURNING *, true AS high, $5 > 0 AS longer),\n           one AS (SELECT * FROM moved UNION ALL SELECT * FROM made)\n           SELECT id AS \"id!\", \"bestScore\" AS \"best_score!\", \"bestStreak\" AS \"best_streak!\",\n                  \"bestRoundsCompleted\" AS \"best_rounds!\", \"playCount\" AS \"plays!\",\n                  \"firstPlayedAt\" AS \"first!: Date\", meta::text AS \"meta: Json\",\n                  high AS \"high!\", longer AS \"longer!\"\n           FROM one",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "best_score!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "best_streak!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "best_rounds!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "plays!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "first!: Date",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "meta: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "high!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "longer!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8b4a57827ee5a76f5ccfaf968c2df78491775b761ce35f6aa3ffa13ee4ca33ab"
+}

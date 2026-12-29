@@ -1,0 +1,248 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id, u.name, u.email, u.role, u.school, u.subject, u.bio, u.grade, u.xp, u.level,\n                  u.streak, u.\"avatarUrl\", u.\"createdAt\" AS \"createdAt: Date\",\n                  u.\"updatedAt\" AS \"updatedAt: Date\", u.\"homeAccessEnabled\",\n                  u.\"accountMode\"::text AS \"accountMode!\", p.ids AS \"ids!\",\n                  p.modules AS \"modules!\", p.activities AS \"activities!\",\n                  p.statuses AS \"statuses!\", p.updates AS \"updates!: Vec<Date>\",\n                  u.role = $2 AND u.\"sessionVersion\" = $3 AS \"live!\"\n           FROM \"User\" u CROSS JOIN LATERAL (\n             SELECT COALESCE(array_agg(id), '{}') AS ids,\n                    COALESCE(array_agg(\"moduleSlug\"), '{}') AS modules,\n                    COALESCE(array_agg(\"activityId\"), '{}') AS activities,\n                    COALESCE(array_agg(status::text), '{}') AS statuses,\n                    COALESCE(array_agg(\"updatedAt\"), '{}') AS updates\n             FROM \"Progress\" WHERE \"studentId\" = u.id AND NOT $4) p\n           WHERE u.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "school",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "school"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "bio",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "bio"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "grade",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "grade"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "xp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "xp"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "level",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "streak",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "streak"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "avatarUrl",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "avatarUrl"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "homeAccessEnabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "homeAccessEnabled"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "accountMode!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "ids!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 17,
+        "name": "modules!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 18,
+        "name": "activities!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 19,
+        "name": "statuses!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 20,
+        "name": "updates!: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 21,
+        "name": "live!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "50c921627bd201cbb9b7f6c0a248f7d575866acab365934ff5be9b846d9435e4"
+}

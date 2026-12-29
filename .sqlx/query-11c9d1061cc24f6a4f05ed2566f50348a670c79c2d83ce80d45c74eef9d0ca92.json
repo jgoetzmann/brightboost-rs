@@ -1,0 +1,94 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH me AS MATERIALIZED (\n                 SELECT id FROM \"User\"\n                 WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3))\n               ), made AS (\n                 INSERT INTO \"PathwayGamification\" (\"userId\", \"updatedAt\")\n                 SELECT id, $5 FROM me\n                 WHERE NOT EXISTS (SELECT 1 FROM \"PathwayGamification\" WHERE \"userId\" = me.id)\n                 ON CONFLICT DO NOTHING\n                 RETURNING *\n               )\n               SELECT g.\"totalXp\" AS \"totalXp!\", g.\"currentLevel\" AS \"currentLevel!\",\n                      g.\"currentStreak\" AS \"currentStreak!\", g.\"longestStreak\" AS \"longestStreak!\",\n                      g.\"streakFreezesAvailable\" AS \"freezes!\",\n                      g.\"lastActiveDate\" AS \"lastActiveDate: Date\",\n                      (SELECT count(*) FROM \"PathwayBadge\"\n                       WHERE \"userId\" = me.id AND $6 > 0) AS \"badges!\",\n                      b.slug AS \"slug?\", b.\"earnedAt\" AS \"earnedAt?: Date\"\n               FROM me\n               JOIN (SELECT * FROM \"PathwayGamification\" WHERE \"userId\" = $1\n                     UNION ALL SELECT * FROM made) g ON true\n               LEFT JOIN LATERAL (\n                 SELECT *, row_number() OVER () AS n\n                 FROM (SELECT slug, \"earnedAt\" FROM \"PathwayBadge\" WHERE \"userId\" = me.id\n                       ORDER BY \"PathwayBadge\".\"earnedAt\" DESC, id DESC LIMIT $6) latest) b ON true\n               ORDER BY b.n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "totalXp!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "currentLevel!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "currentStreak!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "longestStreak!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "freezes!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "lastActiveDate: Date",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "badges!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "slug?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayBadge\"",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "earnedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayBadge\"",
+            "name": "earnedAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Timestamp",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "11c9d1061cc24f6a4f05ed2566f50348a670c79c2d83ce80d45c74eef9d0ca92"
+}

@@ -1,0 +1,134 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH me AS (\n             SELECT EXISTS (SELECT 1 FROM \"Experiment\" WHERE slug = $6) AS taken\n             WHERE ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ), made AS (\n             INSERT INTO \"Experiment\"\n               (id, slug, name, hypothesis, metric, \"trafficSplit\", \"createdBy\", \"createdAt\")\n             SELECT $5, $6, $7, $8, $9, $10, $1, $11 FROM me WHERE NOT taken\n             RETURNING *)\n           SELECT made.id AS \"id?\", made.slug AS \"slug?\", made.name AS \"name?\",\n                  made.hypothesis AS \"hypothesis?\", made.metric AS \"metric?\",\n                  made.status AS \"status?\", made.\"trafficSplit\" AS \"trafficSplit?\",\n                  made.\"createdBy\" AS \"createdBy?\", made.\"createdAt\" AS \"createdAt?: Date\"\n           FROM me LEFT JOIN made ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "slug?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "hypothesis?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "hypothesis"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "metric?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "metric"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "trafficSplit?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "trafficSplit"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "createdBy?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "createdBy"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "createdAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "createdAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "118be7dfb5cb5bc7f12af6f2e39db4f2a1023268b9b880905f512b79fc48b0ea"
+}

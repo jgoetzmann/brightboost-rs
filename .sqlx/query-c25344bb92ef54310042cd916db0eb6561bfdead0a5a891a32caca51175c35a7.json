@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"PathwayCohort\" c SET \"joinCode\" = $6, \"updatedAt\" = $7\n               FROM \"User\" me\n               WHERE me.id = $1 AND ($4 OR (me.role = $2 AND me.\"sessionVersion\" = $3))\n                 AND c.id = $5 AND c.\"facilitatorId\" = me.id\n               RETURNING c.\"joinCode\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "joinCode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "joinCode"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c25344bb92ef54310042cd916db0eb6561bfdead0a5a891a32caca51175c35a7"
+}

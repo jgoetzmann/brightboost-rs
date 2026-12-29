@@ -21,6 +21,10 @@ pub enum How {
     /// Runs on the right database after each request, before the rows are compared.
     Rows(&'static str),
     Lose(Lose),
+    /// A piece of SQL that reaches the right Postgres as another.
+    Statement(&'static str, &'static str),
+    /// Mail, Slack and analytics keep working for the right server when the scenario breaks them.
+    NoTrouble,
 }
 
 pub struct Plant {
@@ -28,8 +32,8 @@ pub struct Plant {
     /// The scenario it is planted in, which is identical without it.
     pub scenario: &'static str,
     pub how: How,
-    /// What the report must name. Nothing else may be reported.
-    pub found_as: &'static str,
+    /// What the report must name, all of it and nothing else.
+    pub found_as: &'static [&'static str],
 }
 
 /// Reads one user: ids, numbers, times, nulls, under the compression threshold.
@@ -41,6 +45,11 @@ const LARGE: &str = "planted/a large answer";
 const RESET: &str = "planted/a password reset";
 /// Creates a user and answers with a token.
 const SIGNUP: &str = "planted/a signup";
+const NO_MAIL: &str = "planted/a password reset without mail";
+/// Both requests wait for a lock on the avatar, and the second starts from what the first left.
+const QUEUE: &str = "planted/two finishes that wait for one avatar";
+/// Only what is true afterwards is checked.
+const RACE: &str = "planted/two finishes in any order";
 
 pub const PLANTS: &[Plant] = &[
     Plant {
@@ -50,7 +59,7 @@ pub const PLANTS: &[Plant] = &[
             r.status = 201;
             Ok(())
         }),
-        found_as: "status",
+        found_as: &["status"],
     },
     Plant {
         name: "one header missing",
@@ -60,7 +69,7 @@ pub const PLANTS: &[Plant] = &[
                 .retain(|(n, _)| !n.eq_ignore_ascii_case("x-frame-options"));
             Ok(())
         }),
-        found_as: "header x-frame-options",
+        found_as: &["header x-frame-options"],
     },
     Plant {
         name: "rate limit counted twice",
@@ -73,7 +82,7 @@ pub const PLANTS: &[Plant] = &[
             }
             Ok(())
         }),
-        found_as: "header ratelimit-remaining",
+        found_as: &["header ratelimit-remaining"],
     },
     Plant {
         name: "wrong etag",
@@ -86,49 +95,49 @@ pub const PLANTS: &[Plant] = &[
             }
             Ok(())
         }),
-        found_as: "header etag",
+        found_as: &["header etag"],
     },
     Plant {
         name: "key order",
         scenario: PROFILE,
         how: How::Answer(|r| body(r, r#"("grade":4),("xp":140)"#, "$2,$1")),
-        found_as: "body",
+        found_as: &["body"],
     },
     Plant {
         name: "1.0 for 1",
         scenario: PROFILE,
         how: How::Answer(|r| body(r, r#""xp":140\b"#, r#""xp":140.0"#)),
-        found_as: "body",
+        found_as: &["body"],
     },
     Plant {
         name: "null for omitted",
         scenario: PROFILE,
         how: How::Answer(|r| body(r, r"\}$", r#","className":null}"#)),
-        found_as: "body",
+        found_as: &["body"],
     },
     Plant {
         name: "omitted for null",
         scenario: PROFILE,
         how: How::Answer(|r| body(r, r#","[A-Za-z]+":null"#, "")),
-        found_as: "body",
+        found_as: &["body"],
     },
     Plant {
         name: "one timestamp digit",
         scenario: PROFILE,
         how: How::Answer(|r| body(r, r"(T\d\d:\d\d:\d\d\.\d)(\d)(\dZ)", "${1}x$3")),
-        found_as: "body",
+        found_as: &["body"],
     },
     Plant {
         name: "a byte after the body",
         scenario: PROFILE,
         how: How::Answer(|r| body(r, "$", "\n")),
-        found_as: "body",
+        found_as: &["body"],
     },
     Plant {
         name: "swapped ids",
         scenario: LIST,
         how: How::Answer(|r| body(r, r#"(?s)("id":"[^"]*")(.*?)("id":"[^"]*")"#, "$3$2$1")),
-        found_as: "body",
+        found_as: &["body"],
     },
     Plant {
         name: "missing gzip",
@@ -139,7 +148,7 @@ pub const PLANTS: &[Plant] = &[
                 .retain(|(n, _)| !n.eq_ignore_ascii_case("content-encoding"));
             Ok(())
         }),
-        found_as: "header content-encoding",
+        found_as: &["header content-encoding"],
     },
     Plant {
         name: "a missing row",
@@ -147,7 +156,7 @@ pub const PLANTS: &[Plant] = &[
         how: How::Rows(
             r#"DELETE FROM "PasswordResetToken" WHERE "createdAt" > now() AT TIME ZONE 'UTC' - interval '5 seconds'"#,
         ),
-        found_as: "rows",
+        found_as: &["rows"],
     },
     Plant {
         name: "an extra row",
@@ -156,7 +165,7 @@ pub const PLANTS: &[Plant] = &[
             r#"INSERT INTO "PasswordResetToken" (id, token, "userId", "expiresAt")
                SELECT 'planted', 'planted', id, now() FROM "User" WHERE id = 'student-123'"#,
         ),
-        found_as: "rows",
+        found_as: &["rows"],
     },
     Plant {
         name: "one changed column",
@@ -164,49 +173,67 @@ pub const PLANTS: &[Plant] = &[
         how: How::Rows(
             r#"UPDATE "PasswordResetToken" SET "expiresAt" = "expiresAt" + interval '1 hour' WHERE "createdAt" > now() AT TIME ZONE 'UTC' - interval '5 seconds'"#,
         ),
-        found_as: "rows",
+        found_as: &["rows"],
     },
     Plant {
         name: "a changed row nobody asked about",
         scenario: PROFILE,
         how: How::Rows(r#"UPDATE "User" SET xp = xp + 1 WHERE id = 'student-123'"#),
-        found_as: "rows",
+        found_as: &["rows"],
     },
     Plant {
         name: "missing mail",
         scenario: RESET,
         how: How::Lose(Lose::Mail),
-        found_as: "mail",
+        found_as: &["mail"],
     },
     Plant {
         name: "missing Slack message",
         scenario: RESET,
         how: How::Lose(Lose::Slack),
-        found_as: "slack",
+        found_as: &["slack"],
     },
     Plant {
         name: "missing analytics event",
         scenario: SIGNUP,
         how: How::Lose(Lose::Events),
-        found_as: "posthog",
+        found_as: &["posthog"],
     },
     Plant {
         name: "a token with a bad signature",
         scenario: SIGNUP,
         how: How::Answer(|r| body(r, r#"(eyJ[^".]*\.[^".]*\.)[^"]{4}"#, "${1}AAAA")),
-        found_as: "body",
+        found_as: &["body"],
     },
     Plant {
         name: "a new time with two decimals",
         scenario: SIGNUP,
         how: How::Answer(|r| body(r, r#"("createdAt":"[^"]*)\dZ"#, "${1}Z")),
-        found_as: "body",
+        found_as: &["body"],
     },
     Plant {
         name: "a new time from before the request",
         scenario: SIGNUP,
         how: How::Answer(|r| body(r, r#""createdAt":"\d{4}"#, r#""createdAt":"2025"#)),
-        found_as: "body",
+        found_as: &["body"],
+    },
+    Plant {
+        name: "mail that arrives while the mail server is down",
+        scenario: NO_MAIL,
+        how: How::NoTrouble,
+        found_as: &["mail"],
+    },
+    Plant {
+        name: "a row read without its lock",
+        scenario: QUEUE,
+        how: How::Statement("FOR UPDATE", "          "),
+        found_as: &["body", "rows"],
+    },
+    Plant {
+        name: "a reward given twice, whoever wins",
+        scenario: RACE,
+        how: How::Rows(r#"UPDATE "Avatar" SET xp = xp + 50 WHERE "studentId" = 'px-lonely'"#),
+        found_as: &["holds"],
     },
 ];
 

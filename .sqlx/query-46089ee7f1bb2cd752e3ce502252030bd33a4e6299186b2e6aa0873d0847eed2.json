@@ -1,0 +1,160 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT x.id, slug, name, hypothesis, metric, status, \"trafficSplit\", \"createdBy\",\n                  \"createdAt\" AS \"createdAt: Date\", \"completedAt\" AS \"completedAt: Date\",\n                  conclusion,\n                  (SELECT count(*) FROM \"ExperimentAssignment\" a WHERE a.\"experimentId\" = x.id)\n                    AS \"assignments!\",\n                  (SELECT count(*) FROM \"ExperimentEvent\" e WHERE e.\"experimentId\" = x.id)\n                    AS \"events!\"\n           FROM \"Experiment\" x ORDER BY x.\"createdAt\" DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "hypothesis",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "hypothesis"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "metric",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "metric"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "trafficSplit",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "trafficSplit"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "createdBy",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "createdBy"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "completedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "completedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "conclusion",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "conclusion"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "assignments!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "events!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "46089ee7f1bb2cd752e3ce502252030bd33a4e6299186b2e6aa0873d0847eed2"
+}

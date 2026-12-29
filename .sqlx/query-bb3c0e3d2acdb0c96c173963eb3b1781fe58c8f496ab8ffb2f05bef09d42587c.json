@@ -1,0 +1,74 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, title, \"gradeRange\", subject, \"createdAt\" AS \"createdAt: Date\"\n           FROM \"BenchmarkTemplate\" ORDER BY \"createdAt\" ASC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "gradeRange",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "gradeRange"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "createdAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "bb3c0e3d2acdb0c96c173963eb3b1781fe58c8f496ab8ffb2f05bef09d42587c"
+}

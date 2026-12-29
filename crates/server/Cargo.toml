@@ -1,0 +1,42 @@
+[package]
+name = "brightboost-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+axum.workspace = true
+base64.workspace = true
+bcrypt.workspace = true
+brightboost-engine.workspace = true
+brightboost-shared.workspace = true
+brotli.workspace = true
+bytes.workspace = true
+flate2.workspace = true
+getrandom.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-rustls.workspace = true
+hyper-util.workspace = true
+icu_collator.workspace = true
+icu_locale_core.workspace = true
+indexmap.workspace = true
+lettre.workspace = true
+memchr.workspace = true
+mimalloc.workspace = true
+rustls.workspace = true
+ryu-js.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+time.workspace = true
+tokio.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+brightboost-parity.workspace = true

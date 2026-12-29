@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"usedAt\" IS NOT NULL AS \"used!\", \"revokedAt\" IS NOT NULL AS \"revoked!\",\n                  \"expiresAt\" AS \"expiresAt: Date\"\n           FROM \"HomeAccessInvite\" WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "used!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "revoked!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "expiresAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"HomeAccessInvite\"",
+            "name": "expiresAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      false
+    ]
+  },
+  "hash": "f757e95a678fee20ba89c8fd1209609e8541affd7e93c705108f6664eba30bb5"
+}

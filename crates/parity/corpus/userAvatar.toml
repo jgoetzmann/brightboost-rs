@@ -1,0 +1,49 @@
+# The picture of a user: a URL, or a file that is stored as one.
+
+[[scenario]]
+name = "a URL"
+step = [
+  { patch = "/api/user/avatar", as = "student", expect = 400, json = { avatarUrl = "/x.png" }, but = [{ avatarUrl = "<absent>" }, { avatarUrl = "" }, { avatarUrl = "x.png" }, { avatarUrl = " /x.png" }, { avatarUrl = "javascript:alert(1)" }, { avatarUrl = "HTTPS://example.com/a.png" }, { avatarUrl = "data:text/html,x" }, { avatarUrl = "<null>" }, { avatarUrl = 1 }, { avatarUrl = ["/x"] }] },
+  { patch = "/api/user/avatar", as = "student", expect = 400, bodies = ["", "null", "[]", "\"/x\"", "{"] },
+  # The body limit is below the limit of the field.
+  { patch = "/api/user/avatar", as = "student", json = { avatarUrl = "/{{times:51200:x}}" }, expect = 413 },
+  { patch = "/api/user/avatar", as = "student", expect = 200, json = { avatarUrl = "/x.png", more = 1 }, but = [{}, { avatarUrl = "//evil.example/x" }, { avatarUrl = "https://example.com/é 🦊?a=<b>" }, { avatarUrl = "http://" }, { avatarUrl = "data:image/png;base64,AAAA" }, { avatarUrl = "/{{times:50000:x}}" }] },
+  { patch = "/api/user/avatar", as = { teacher = 200, class_code = 200, class_pin = 200, home = 200, learner = 200, admin = 200 }, json = { avatarUrl = "/robots/robot_default.png" } },
+  { delete = "/api/user/avatar", repeat = 2, as = { student = 200, class_pin = 200, teacher = 200 } },
+  { delete = "/api/user/avatar", as = "home", json = { avatarUrl = "/x" }, expect = 200 },
+]
+
+[[scenario]]
+name = "a file"
+as = "student"
+step = [
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data; boundary=x", expect = 200, bodies = [
+    "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nPNG\u0000\r\nbytes\r\n--x--\r\n",
+    "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"é 🦊.exe\"\r\nContent-Type: image/webp; charset=x\r\n\r\n\r\n--x--",
+    "--x\r\nContent-Disposition: form-data; name=avatar; filename=a\r\nContent-Type: IMAGE/JPEG\r\n\r\n{{times:307200:j}}\r\n--x--\r\n",
+    "before\r\n--x\r\nContent-Type: image/jpeg\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a/b\\\\c\"\r\n\r\nj\r\n--x--\r\nafter",
+  ] },
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data; boundary=x", expect = 400, bodies = [
+    # Another type, no type, one byte too many.
+    "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.gif\"\r\nContent-Type: image/gif\r\n\r\nG\r\n--x--\r\n",
+    "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.svg\"\r\nContent-Type: image/svg+xml\r\n\r\n<svg/>\r\n--x--\r\n",
+    "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\n\r\nP\r\n--x--\r\n",
+    "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n{{times:307201:p}}\r\n--x--\r\n",
+    # Another field, two files, a file and a field, a field alone, a field with a long name.
+    "--x\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n",
+    "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"b.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n",
+    "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n--x--\r\n",
+    "--x\r\nContent-Disposition: form-data; name=\"avatar\"\r\n\r\ntext\r\n--x--\r\n",
+    "--x\r\nContent-Disposition: form-data; name=\"{{times:101:n}}\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n",
+    # Nothing in it, no name, cut short, no part at all.
+    "before\r\n--x\r\nContent-Type: image/jpeg\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"\"\r\n\r\nj\r\n--x--\r\nafter",
+    "--x--\r\n", "", "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP", "garbage",
+    "--x\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n",
+  ] },
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data", body = "--x--\r\n", expect = 400 },
+  { post = "/api/user/avatar/upload", json = { avatar = "x" }, expect = 400 },
+  { post = "/api/user/avatar/upload", expect = 400 },
+  { post = "/api/user/avatar/upload", as = { teacher = 200, class_pin = 200, admin = 200 }, content_type = "multipart/form-data; boundary=\"a b\"", body = "--a b\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--a b--\r\n" },
+  { post = "/api/user/avatar/upload", as = "guest", content_type = "multipart/form-data; boundary=x", body = "--x--\r\n", expect = 401 },
+  { get = "/api/profile", expect = 200 },
+]

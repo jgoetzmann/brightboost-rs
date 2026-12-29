@@ -12,3 +12,126 @@ step = [
   { sql = 'ALTER TABLE "ExperimentEvent" RENAME TO "ExperimentEvent_off"' },
   { get = ["/api/experiments", "/api/experiments/px-x-1/results"], as = "admin", expect = 500 },
 ]
+
+[[scenario]]
+name = "making and changing an experiment"
+as = "admin"
+step = [
+  { post = "/api/experiments", json = { slug = "a-1", name = "Ñame", hypothesis = "It helps\n\"a lot\"", metric = "finish", trafficSplit = 0, status = "running", createdBy = "px-other" }, expect = 201, save = { id = "/id" } },
+  { post = "/api/experiments", json = { slug = "a-1", name = "x", hypothesis = "x", metric = "x" }, expect = 409, but = [{}, { slug = "px-running" }] },
+  { post = "/api/experiments", json = { slug = "{{times:100:s}}", name = "{{times:200:n}}", hypothesis = "{{times:1000:h}}", metric = "{{times:100:m}}", trafficSplit = 100 }, expect = 201, but = [{}, { slug = "-", trafficSplit = "<absent>" }, { slug = "7", trafficSplit = 33.0 }] },
+  { get = "/api/experiments", expect = 200 },
+  { post = "/api/experiments", json = { slug = "b", name = "x", hypothesis = "x", metric = "x" }, expect = 400, but = [
+    { slug = "<absent>" }, { slug = "" }, { slug = "A" }, { slug = "a_b" }, { slug = "a b" }, { slug = "a\n" }, { slug = "ñ" }, { slug = "{{times:101:s}}" }, { slug = "{{times:101:S}}" }, { slug = 1 }, { name = "" }, { name = "<absent>" }, { name = "{{times:201:n}}" },
+    { hypothesis = "" }, { hypothesis = "<null>" }, { hypothesis = "{{times:1001:h}}" }, { metric = "" }, { metric = "{{times:101:m}}" }, { metric = [] }, { trafficSplit = -1 }, { trafficSplit = 101 }, { trafficSplit = 0.5 }, { trafficSplit = "50" }, { trafficSplit = "<null>" },
+    { slug = "", name = "", trafficSplit = 200 },
+  ] },
+  { post = "/api/experiments", bodies = ["", "[]"], expect = 400 },
+  { post = "/api/experiments", json = { slug = "c", name = "x", hypothesis = "x", metric = "x" }, as = { teacher = 403, student = 403, guest = 401 } },
+  # Slack hears of a start and of an end, once per change.
+  { put = "/api/experiments/{{id}}", json = { status = "running", slug = "other", createdBy = "x" }, expect = 200, repeat = 2 },
+  { put = "/api/experiments/{{id}}", json = { name = "New *name* <a>" }, expect = 200, but = [
+    { trafficSplit = 100 }, { status = "completed" }, { status = "completed", conclusion = "Sí" }, { status = "archived", conclusion = "" }, { status = "completed", conclusion = "{{times:2000:c}}" }, { status = "draft", metric = "{{times:100:m}}" }, { status = "running", hypothesis = "{{times:1000:h}}" },
+  ] },
+  { put = "/api/experiments/{{id}}", bodies = ["", "{}", "{\"unknown\":1}"], expect = 200 },
+  { put = "/api/experiments/px-x-2", json = { status = "completed" }, expect = 200 },
+  { put = "/api/experiments/{{id}}", json = { name = "x" }, expect = 400, but = [
+    { status = "paused" }, { status = "" }, { status = "<null>" }, { conclusion = "{{times:2001:c}}" }, { conclusion = "<null>" }, { trafficSplit = 101 }, { trafficSplit = -1 }, { name = "" }, { name = "<null>" }, { hypothesis = "" }, { metric = "" }, { metric = 1 }, { status = 1, name = "" },
+  ] },
+  { put = "/api/experiments/{{id}}", bodies = ["[]", "null"], expect = 400 },
+  { put = ["/api/experiments/nope", "/api/experiments/px-running"], json = { name = "x" }, expect = 404 },
+  { put = "/api/experiments/nope", json = { name = "" }, expect = 400 },
+  { put = "/api/experiments/px-x-1", json = { name = "x" }, as = { teacher = 403, student = 403, guest = 401 } },
+  { put = "/api/experiments/px-x-1", bodies = ["{\"name\":\"\\u0000\"}"], expect = 500 },
+]
+
+[[scenario]]
+name = "who sees what, and what they do"
+as = "lonely"
+step = [
+  { get = "/api/experiments/px-done/variant", expect = 200 },
+  { get = "/api/experiments/px-running/variant", as = { student = 200, s01 = 200 } },
+  { get = ["/api/experiments/nope/variant", "/api/experiments/px-x-1/variant"], expect = 404 },
+  # Nobody, then everybody. Whoever has one keeps it.
+  { put = "/api/experiments/px-x-1", as = "admin", json = { trafficSplit = 0 }, expect = 200 },
+  { get = "/api/experiments/px-running/variant", as = { lonely = 200, teacher = 200, admin = 200, guest = 401 } },
+  { put = "/api/experiments/px-x-1", as = "admin", json = { trafficSplit = 100 }, expect = 200 },
+  { get = "/api/experiments/px-running/variant", as = { lonely = 200, home = 200, class_pin = 200, learner = 200 } },
+  { post = "/api/experiments/px-running/event", json = { eventName = "finish", eventValue = 1.5, metadata = { b = [1, "<null>"], a = "é" }, variant = "x" }, expect = 201, but = [
+    {}, { eventValue = "<absent>", metadata = "<absent>" }, { eventValue = "<raw:-0>", metadata = 7 }, { eventValue = "<raw:1e-7>", metadata = "text" }, { eventValue = "<raw:1e40>", metadata = false }, { eventValue = "<raw:12345678901234567>", metadata = [] }, { eventValue = "<raw:0.1>", eventName = "{{times:100:e}}" }, { eventName = "🦊 " },
+  ] },
+  { post = "/api/experiments/px-running/event", json = { eventName = "open" }, as = { student = 201, home = 201, s04 = 201, teacher = 201, guest = 401 } },
+  { post = "/api/experiments/px-done/event", json = { eventName = "open" }, expect = 201 },
+  { get = ["/api/experiments/px-x-1/results", "/api/experiments/px-x-2/results"], as = "admin", expect = 200 },
+  { post = "/api/experiments/px-running/event", json = { eventName = "x" }, expect = 400, but = [
+    { eventName = "<absent>" }, { eventName = "" }, { eventName = "{{times:101:e}}" }, { eventName = 1 }, { eventName = "<null>" }, { eventValue = "1" }, { eventValue = "<null>" }, { eventValue = true }, { eventName = "", eventValue = "" },
+  ] },
+  { post = "/api/experiments/px-running/event", bodies = ["", "[]"], expect = 400 },
+  { post = "/api/experiments/nope/event", bodies = ["{}"], expect = 400 },
+  { post = ["/api/experiments/nope/event", "/api/experiments/px-x-1/event"], json = { eventName = "x" }, expect = 404 },
+  { post = "/api/experiments/px-running/event", bodies = ["{\"eventName\":\"x\",\"metadata\":null}", "{\"eventName\":\"x\",\"eventValue\":1e400}"], expect = 201 },
+  { post = "/api/experiments/px-running/event", bodies = ["{\"eventName\":\"x\",\"metadata\":{\"a\":\"\\u0000\"}}"], expect = 500 },
+  { sql = 'ALTER TABLE "ExperimentEvent" RENAME TO "ExperimentEvent_off"' },
+  { post = "/api/experiments/px-running/event", json = { eventName = "x" }, expect = 500 },
+  { sql = 'ALTER TABLE "ExperimentAssignment" RENAME TO "ExperimentAssignment_off"' },
+  { get = "/api/experiments/px-running/variant", expect = 500 },
+]
+
+[[scenario]]
+name = "Slack hears of the 25th, 50th and 100th"
+as = "student"
+step = [
+  # Four are assigned. Each event at exactly that number is told, so it is told again.
+  { sql = """INSERT INTO "ExperimentAssignment" (id, "experimentId", "userId", variant) SELECT 'px-xa-n' || n, 'px-x-1', 'n' || n, 'control' FROM generate_series(1, 20) n""" },
+  { post = "/api/experiments/px-running/event", json = { eventName = "open" }, expect = 201 },
+  { put = "/api/experiments/px-x-1", as = "admin", json = { trafficSplit = 100 }, expect = 200 },
+  { get = "/api/experiments/px-running/variant", as = "lonely", expect = 200 },
+  { post = "/api/experiments/px-running/event", json = { eventName = "open" }, expect = 201, repeat = 2 },
+  { get = "/api/experiments/px-running/variant", as = "home", expect = 200 },
+  { post = "/api/experiments/px-running/event", json = { eventName = "open" }, expect = 201 },
+  { sql = """INSERT INTO "ExperimentAssignment" (id, "experimentId", "userId", variant) SELECT 'px-xa-m' || n, 'px-x-1', 'm' || n, 'control' FROM generate_series(1, 24) n""" },
+  { post = "/api/experiments/px-running/event", json = { eventName = "open" }, expect = 201 },
+  { sql = """INSERT INTO "ExperimentAssignment" (id, "experimentId", "userId", variant) SELECT 'px-xa-o' || n, 'px-x-1', 'o' || n, 'control' FROM generate_series(1, 50) n""" },
+  { post = "/api/experiments/px-running/event", json = { eventName = "open" }, expect = 201 },
+  # The answer does not wait for Slack.
+  { outside = { slack = "refuse" } },
+  { post = "/api/experiments/px-running/event", json = { eventName = "open" }, expect = 201 },
+  { outside = { slack = "reject" } },
+  { post = "/api/experiments/px-running/event", json = { eventName = "open" }, expect = 201 },
+  { outside = { slack = "ok" } },
+  { put = "/api/experiments/px-x-1", as = "admin", json = { status = "completed" }, expect = 200 },
+]
+
+[[scenario]]
+name = "Slack that never answers holds nothing up"
+as = "admin"
+step = [
+  { outside = { slack = "stall" } },
+  { put = "/api/experiments/px-x-1", json = { status = "completed", conclusion = "Yes" }, expect = 200 },
+  { put = "/api/experiments/px-x-1", json = { status = "running" }, expect = 200 },
+]
+
+[[scenario]]
+name = "without Slack"
+unset = ["SLACK_WEBHOOK_URL"]
+as = "admin"
+step = [
+  { put = "/api/experiments/px-x-1", json = { status = "completed" }, expect = 200 },
+]
+
+[[scenario]]
+name = "at once: a first look twice, and one name twice"
+as = "lonely"
+step = [
+  { sql = """UPDATE "Experiment" SET "trafficSplit" = 100 WHERE id = 'px-x-1'""" },
+  # The second breaks on the unique key and is not told what it has.
+  { together = [{ get = "/api/experiments/px-running/variant", repeat = 2 }], hold = """INSERT INTO "ExperimentAssignment" (id, "experimentId", "userId", variant) VALUES ('px-held', 'px-x-1', 'px-lonely', 'x')""", statuses = { 200 = 1, 500 = 1 } },
+  { get = "/api/experiments/px-running/variant", expect = 200 },
+  { together = [{ post = "/api/experiments", as = "admin", repeat = 2, json = { slug = "twice", name = "x", hypothesis = "x", metric = "x" } }], hold = """INSERT INTO "Experiment" (id, slug, name, hypothesis, metric, "createdBy") VALUES ('px-held', 'twice', 'x', 'x', 'x', 'x')""", statuses = { 201 = 1, 500 = 1 } },
+  # With a real split the dice decide, for each learner once.
+  { sql = """UPDATE "Experiment" SET "trafficSplit" = 50 WHERE id = 'px-x-1'""" },
+  { together = [
+    { get = "/api/experiments/px-running/variant", as = "home" }, { get = "/api/experiments/px-running/variant", as = "learner" }, { get = "/api/experiments/px-running/variant", as = "s04" }, { get = "/api/experiments/px-running/variant", as = "class_pin" },
+  ], chance = true, statuses = { 200 = 4 } },
+  { holds = """SELECT count(*) = 4 AND bool_and(variant IN ('control', 'variant')) FROM "ExperimentAssignment" WHERE "userId" IN ('px-home', 'px-learner', 'px-s04', 'px-pin')""" },
+]

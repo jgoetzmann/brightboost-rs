@@ -1,0 +1,138 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, \"studentId\", stage::text AS \"stage!\", archetype::text, level, xp, hp, energy,\n                  speed, control, focus\n           FROM \"Avatar\" WHERE \"studentId\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "studentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "studentId"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "stage!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "archetype",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "level",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "xp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "xp"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "hp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "hp"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "energy",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "energy"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "speed",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "speed"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "control",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "control"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "focus",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "focus"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "96a81b579d1cca6bdd743ab08634244249aa4a7e026eddbdd670847a13b84261"
+}

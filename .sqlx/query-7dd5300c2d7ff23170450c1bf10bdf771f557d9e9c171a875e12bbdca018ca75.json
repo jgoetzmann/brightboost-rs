@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"Avatar\" a\n           SET level = GREATEST(a.level, 1 + done.n / 2), xp = done.n * $3 + done.n / 2 * $4\n           FROM (SELECT count(*)::int AS n FROM \"Progress\"\n                 WHERE \"studentId\" = $1 AND status = 'COMPLETED'\n                   AND \"activityId\" <> 'great-work') done\n           WHERE a.\"studentId\" = $1 AND a.xp = 0 AND a.level = $2 AND done.n > 0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7dd5300c2d7ff23170450c1bf10bdf771f557d9e9c171a875e12bbdca018ca75"
+}

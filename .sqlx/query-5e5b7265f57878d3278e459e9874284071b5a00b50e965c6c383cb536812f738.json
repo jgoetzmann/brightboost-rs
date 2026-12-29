@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"PathwayEnrollment\"\n             (id, \"userId\", \"cohortId\", \"enrolledAt\", status, source, \"acceptedAt\", \"trackBoundaries\")\n           VALUES ($1, $2, $3, $4, 'active', 'self_register', $4, $5::text::jsonb)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5e5b7265f57878d3278e459e9874284071b5a00b50e965c6c383cb536812f738"
+}

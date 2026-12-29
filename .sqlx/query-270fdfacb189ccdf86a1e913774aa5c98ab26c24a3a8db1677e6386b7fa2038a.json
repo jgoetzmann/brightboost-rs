@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"User\" SET \"loginIcon\" = $3, \"preferredLanguage\" = $4,\n                      \"loginPin\" = COALESCE($5, \"loginPin\"), \"updatedAt\" = $6\n               WHERE id = $1 AND EXISTS (\n                 SELECT 1 FROM \"Enrollment\" WHERE \"studentId\" = $1 AND \"courseId\" = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "270fdfacb189ccdf86a1e913774aa5c98ab26c24a3a8db1677e6386b7fa2038a"
+}

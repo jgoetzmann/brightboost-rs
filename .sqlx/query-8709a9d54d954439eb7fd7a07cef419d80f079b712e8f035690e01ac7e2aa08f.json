@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH done AS MATERIALIZED (\n             SELECT \"studentId\", \"moduleSlug\", \"timeSpentS\", \"updatedAt\", row_number() OVER () AS n\n             FROM \"Progress\" WHERE \"studentId\" = ANY($1) AND status = 'COMPLETED')\n           SELECT per.*, COALESCE(NULLIF(m.title, ''), per.slug) AS \"title!\",\n                  (SELECT count(DISTINCT \"studentId\") FROM done) AS \"finishers!\",\n                  (SELECT count(DISTINCT \"studentId\") FROM done\n                   WHERE \"updatedAt\" >= $2) AS \"active!\"\n           FROM (SELECT \"moduleSlug\" AS slug, count(*) AS \"completed!\",\n                        sum(\"timeSpentS\")::int8 AS \"seconds!\", min(n) AS first\n                 FROM done GROUP BY \"moduleSlug\") per\n           LEFT JOIN \"Module\" m ON m.slug = per.slug\n           ORDER BY per.first",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "completed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "seconds!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "first",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "finishers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "active!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8709a9d54d954439eb7fd7a07cef419d80f079b712e8f035690e01ac7e2aa08f"
+}

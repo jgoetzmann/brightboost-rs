@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.\"activityId\", p.\"moduleSlug\", p.\"timeSpentS\", p.\"updatedAt\" AS \"updatedAt: Date\",\n                  a.kind::text\n           FROM \"Progress\" p LEFT JOIN \"Activity\" a ON a.id = p.\"activityId\"\n           WHERE p.\"studentId\" = $1 AND p.status = 'COMPLETED'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "activityId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "activityId"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "moduleSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "timeSpentS",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "timeSpentS"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "e79d0e09d2ef7d5b451d1b6848fd22d093cb42e8480d07aba3ff7901e82429f9"
+}

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"GamePersonalBest\" AS b\n             (id, \"studentId\", \"gameKey\", meta, \"playCount\", \"firstPlayedAt\", \"lastPlayedAt\")\n           VALUES ($1, $2, $3, $4::text::jsonb, 1, $5, $5)\n           ON CONFLICT (\"studentId\", \"gameKey\") DO UPDATE\n             SET meta = EXCLUDED.meta, \"playCount\" = b.\"playCount\" + 1,\n                 \"lastPlayedAt\" = EXCLUDED.\"lastPlayedAt\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "86f81b4f4ed3a88565206fdd9e139751756f0e860dde4fa561ad696a7f075cab"
+}

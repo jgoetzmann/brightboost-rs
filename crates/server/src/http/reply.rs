@@ -1,0 +1,269 @@
+//! What a handler answers with, before the pipeline adds headers and encodes it.
+
+use std::sync::Arc;
+
+use axum::http::{HeaderName, HeaderValue, StatusCode, header};
+use serde::Serialize;
+
+use super::encode::Stored;
+use crate::js::{self, Js};
+
+pub const JSON: &str = "application/json; charset=utf-8";
+const HTML: &str = "text/html; charset=utf-8";
+
+#[derive(Debug)]
+pub enum Content {
+    /// `res.end()`: no type, no ETag.
+    Empty,
+    /// `res.send(…)`: gets an ETag and may be compressed.
+    Sent(HeaderValue, Vec<u8>),
+    /// The same, for a body kept in memory with its ETag and compressed forms.
+    Stored(Arc<Stored>),
+    /// `finalhandler`'s page: no ETag, and its own content policy.
+    ErrorPage(String),
+}
+
+#[derive(Debug)]
+pub struct Reply {
+    pub status: StatusCode,
+    /// Applied in order; `None` removes a header an earlier stage set.
+    pub headers: Vec<(HeaderName, Option<HeaderValue>)>,
+    pub content: Content,
+}
+
+impl Reply {
+    fn new(status: u16, content: Content) -> Self {
+        Self {
+            status: StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            headers: Vec::new(),
+            content,
+        }
+    }
+
+    /// `res.status(status).json(value)`.
+    pub fn json<T: Serialize + ?Sized>(status: u16, value: &T) -> Self {
+        Self::json_bytes(status, js::stringify(value))
+    }
+
+    /// JSON that is already text, spelled as `JSON.stringify` spells it.
+    pub fn json_bytes(status: u16, body: Vec<u8>) -> Self {
+        Self::new(status, Content::Sent(HeaderValue::from_static(JSON), body))
+    }
+
+    /// 200 with a JSON body kept in memory.
+    pub fn stored(body: &Arc<Stored>) -> Self {
+        Self::new(200, Content::Stored(body.clone()))
+    }
+
+    pub fn ok<T: Serialize + ?Sized>(value: &T) -> Self {
+        Self::json(200, value)
+    }
+
+    /// `res.status(status).json({ error })`.
+    pub fn error(status: u16, error: &str) -> Self {
+        #[derive(Serialize)]
+        struct Body<'a> {
+            error: &'a str,
+        }
+        Self::json(status, &Body { error })
+    }
+
+    /// `res.status(status).send(text)`, typed as HTML unless `kind` says otherwise.
+    pub fn text(status: u16, kind: Option<&'static str>, body: impl Into<Vec<u8>>) -> Self {
+        let kind = HeaderValue::from_static(kind.unwrap_or(HTML));
+        Self::new(status, Content::Sent(kind, body.into()))
+    }
+
+    /// `res.sendStatus(status)`.
+    pub fn status_text(status: u16) -> Self {
+        let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        let text = status.canonical_reason().unwrap_or_default();
+        Self::text(status.as_u16(), Some("text/plain; charset=utf-8"), text)
+    }
+
+    /// `res.status(status).end()`.
+    pub fn empty(status: u16) -> Self {
+        Self::new(status, Content::Empty)
+    }
+
+    /// Express's own "Cannot GET /path" page.
+    pub fn not_found(method: &str, path: &str) -> Self {
+        let message = format!("Cannot {method} {}", encode_url(path));
+        Self::new(404, Content::ErrorPage(escape_html(&message)))
+    }
+
+    #[must_use]
+    pub fn header(mut self, name: HeaderName, value: &str) -> Self {
+        if let Ok(value) = HeaderValue::from_str(value) {
+            self.headers.push((name, Some(value)));
+        }
+        self
+    }
+
+    /// `private, max-age=…` instead of the API's no-store headers.
+    #[must_use]
+    pub fn cached_for(self, seconds: u32) -> Self {
+        self.header(
+            header::CACHE_CONTROL,
+            &format!("private, max-age={seconds}"),
+        )
+        .without(header::PRAGMA)
+        .without(header::EXPIRES)
+    }
+
+    #[must_use]
+    pub fn without(mut self, name: HeaderName) -> Self {
+        self.headers.push((name, None));
+        self
+    }
+}
+
+/// Why a handler stopped early.
+#[derive(Debug)]
+pub enum Stop {
+    Reply(Box<Reply>),
+    /// Anything Node would have thrown: logged, and answered with a plain 500.
+    Unexpected(String),
+}
+
+pub type Answer = Result<Reply, Stop>;
+
+impl From<Reply> for Stop {
+    fn from(reply: Reply) -> Self {
+        Self::Reply(Box::new(reply))
+    }
+}
+
+impl From<sqlx::Error> for Stop {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Unexpected(error.to_string())
+    }
+}
+
+impl From<Stop> for Reply {
+    fn from(stop: Stop) -> Self {
+        match stop {
+            Stop::Reply(reply) => *reply,
+            Stop::Unexpected(message) => {
+                eprintln!("Unhandled error: {message}");
+                Self::error(500, "Internal server error")
+            }
+        }
+    }
+}
+
+/// `catch (e) { console.error(…); res.status(500).json({ error }) }`.
+pub trait OrFail<T> {
+    fn or_fail(self, error: &str) -> Result<T, Stop>;
+}
+
+impl<T> OrFail<T> for Result<T, sqlx::Error> {
+    fn or_fail(self, error: &str) -> Result<T, Stop> {
+        self.map_err(|cause| {
+            eprintln!("{error}: {cause}");
+            Reply::error(500, error).into()
+        })
+    }
+}
+
+/// Stops with `{ error }`: `return res.status(status).json({ error })`.
+pub fn refuse<T>(status: u16, error: &str) -> Result<T, Stop> {
+    Err(Reply::error(status, error).into())
+}
+
+/// #872: a classroom session never sees a family's addresses, whichever
+/// endpoint echoes the user row.
+pub fn withhold_credentials(mut reply: Reply) -> Reply {
+    let body: &[u8] = match &reply.content {
+        Content::Sent(kind, body) if kind == JSON => body,
+        Content::Stored(stored) => &stored.body,
+        _ => return reply,
+    };
+    let named = ["\"email\"", "\"parentEmail\""];
+    if named
+        .iter()
+        .any(|key| memchr::memmem::find(body, key.as_bytes()).is_some())
+        && let Ok(text) = std::str::from_utf8(body)
+        && let Ok(mut value) = js::parse(text)
+    {
+        withhold(&mut value);
+        reply.content = Content::Sent(HeaderValue::from_static(JSON), js::stringify(&value));
+    }
+    reply
+}
+
+fn withhold(value: &mut Js) {
+    match value {
+        Js::Arr(items) => items.iter_mut().for_each(withhold),
+        Js::Obj(map) => {
+            for (key, value) in map.iter_mut() {
+                if key == "email" || key == "parentEmail" {
+                    *value = Js::Null;
+                } else {
+                    withhold(value);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn escape_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("&quot;"),
+            '&' => out.push_str("&amp;"),
+            '\'' => out.push_str("&#39;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// `encodeurl`: percent-encodes what a URL may not hold, and leaves valid
+/// `%XX` alone.
+fn encode_url(url: &str) -> String {
+    let bytes = url.as_bytes();
+    let mut out = String::with_capacity(url.len());
+    for (i, b) in bytes.iter().enumerate() {
+        let hex = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_hexdigit);
+        let keep = match b {
+            b'%' => hex(i + 1) && hex(i + 2),
+            b'!' | b'#'..=b';' | b'=' | b'?'..=b'_' | b'a'..=b'z' | b'|' | b'~' => true,
+            _ => false,
+        };
+        if keep {
+            out.push(char::from(*b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Content, Reply, encode_url, withhold_credentials};
+
+    #[test]
+    fn urls_are_encoded_once() {
+        assert_eq!(
+            encode_url("/a%20b/%zz/é\"`{"),
+            "/a%20b/%25zz/%C3%A9%22%60%7B"
+        );
+    }
+
+    #[test]
+    fn classroom_replies_lose_addresses_at_any_depth() {
+        let body = br#"{"email":"a@b.co","list":[{"parentEmail":"p","name":"email"}]}"#;
+        let reply = withhold_credentials(Reply::json_bytes(200, body.to_vec()));
+        let Content::Sent(_, got) = reply.content else {
+            panic!("no body")
+        };
+        let want = br#"{"email":null,"list":[{"parentEmail":null,"name":"email"}]}"#;
+        assert_eq!(got, want);
+    }
+}

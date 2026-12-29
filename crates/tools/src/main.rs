@@ -7,7 +7,9 @@ use brightboost_parity::{
 };
 
 mod args;
+mod bench;
 mod check;
+mod finishes;
 mod local;
 mod parity;
 mod postgres;
@@ -20,8 +22,13 @@ cargo bright local              start the servers on a seeded database, with gen
     --port N   --reset   --fixtures
 cargo bright parity [text]      replay the corpus on two servers; only scenarios whose name has the text
     --left node|URL   --right node|rust|URL   --rust-bin FILE   --jobs N   --list   --all
-    --shuffle   --write-statements
+    --shuffle   --write-statements   --show
 cargo bright planted            prove that the harness reports each planted difference
+cargo bright bench [name]       CPU, throughput and latency of both servers on the same requests
+    --seconds N   --rounds N   --clients N   --delay-ms N, added to every trip to the database
+    --every, one request for each ported read   --gate N, fail under N times or at a slower median
+cargo bright finishes           many learners finish activities at once, and every ledger must add up
+    --count N   --node-count N, to compare   --clients N   --delay-ms N   --gate N
 cargo bright coverage           which branches of the read endpoints the corpus never takes
 cargo bright ledger [--write]   compare port/routes.toml with the live router, or write it
 cargo bright sync               name the routes whose Node source changed since they were recorded
@@ -115,6 +122,8 @@ fn run() -> Result<bool> {
         "local" => local::local(&Args::parse(raw, local::OPTIONS)?),
         "parity" => parity::parity(&Args::parse(raw, parity::OPTIONS)?),
         "planted" => parity::planted(&Args::parse(raw, parity::OPTIONS)?),
+        "bench" => bench::bench(&Args::parse(raw, bench::OPTIONS)?),
+        "finishes" => finishes::finishes(&Args::parse(raw, finishes::OPTIONS)?),
         "coverage" => parity::coverage(&Args::parse(raw, parity::OPTIONS)?),
         "" | "help" | "--help" => {
             print!("{USAGE}");

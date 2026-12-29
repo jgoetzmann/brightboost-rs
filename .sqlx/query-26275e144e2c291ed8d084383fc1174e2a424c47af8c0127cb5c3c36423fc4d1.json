@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH x AS (\n             SELECT id, name,\n                    (SELECT count(*) FROM \"ExperimentAssignment\" a WHERE a.\"experimentId\" = x.id)\n                      AS users\n             FROM \"Experiment\" x WHERE slug = $5 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ), stored AS (\n             INSERT INTO \"ExperimentEvent\"\n               (id, \"experimentId\", \"userId\", variant, \"eventName\", \"eventValue\", metadata,\n                timestamp)\n             SELECT $6, x.id, $1, COALESCE(a.variant, 'control'), $7, $8, $9::text::jsonb, $10\n             FROM x LEFT JOIN \"ExperimentAssignment\" a\n               ON a.\"experimentId\" = x.id AND a.\"userId\" = $1)\n           SELECT name, users AS \"users!\" FROM x",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "users!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Float8",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "26275e144e2c291ed8d084383fc1174e2a424c47af8c0127cb5c3c36423fc4d1"
+}

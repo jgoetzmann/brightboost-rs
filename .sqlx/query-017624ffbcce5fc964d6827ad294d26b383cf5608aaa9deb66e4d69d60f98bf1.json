@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH learner AS (\n             SELECT * FROM unnest($1::text[], $2::timestamp[]) WITH ORDINALITY AS l (id, since, n)),\n           earned AS MATERIALIZED (\n             SELECT e.\"userId\", sum(e.amount) AS xp,\n                    sum(e.amount) FILTER (WHERE e.\"createdAt\" >= $3) AS week,\n                    min(e.n) FILTER (WHERE e.\"createdAt\" >= $3) AS first\n             FROM (SELECT \"userId\", amount, \"createdAt\", row_number() OVER () AS n\n                   FROM \"PathwayXpEvent\" WHERE \"userId\" = ANY($1)) e\n             JOIN learner l ON l.id = e.\"userId\" AND e.\"createdAt\" >= l.since\n             GROUP BY e.\"userId\"),\n           top AS (\n             SELECT b.slug, count(*) AS count\n             FROM (SELECT \"userId\", slug, \"earnedAt\", row_number() OVER () AS n\n                   FROM \"PathwayBadge\" WHERE \"userId\" = ANY($1)) b\n             JOIN learner l ON l.id = b.\"userId\" AND b.\"earnedAt\" >= l.since\n             GROUP BY b.slug ORDER BY count(*) DESC, min(b.n) LIMIT 1)\n           SELECT COALESCE(e.xp, 0) AS \"xp!\", COALESCE(e.week, 0) AS \"week!\", e.first AS \"first?\",\n                  COALESCE(g.\"currentStreak\", 0) AS \"streak!\",\n                  d.\"allComplete\" IS TRUE AS \"goalsDone!\",\n                  top.slug AS \"badge?\", top.count AS \"badges?\"\n           FROM learner l\n           LEFT JOIN earned e ON e.\"userId\" = l.id\n           LEFT JOIN \"PathwayGamification\" g ON g.\"userId\" = l.id\n           LEFT JOIN \"PathwayDailyGoal\" d ON d.\"userId\" = l.id AND d.date = $4\n           LEFT JOIN top ON true\n           ORDER BY l.n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "xp!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "week!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "first?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "streak!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "goalsDone!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "badge?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayBadge\"",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "badges?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TimestampArray",
+        "Timestamp",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "017624ffbcce5fc964d6827ad294d26b383cf5608aaa9deb66e4d69d60f98bf1"
+}

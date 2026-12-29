@@ -12,7 +12,7 @@ use crate::{
     Result,
     canon::Canon,
     compare::{Difference, Facts, differing, facts, lines},
-    corpus::{Action, Scenario, Spec},
+    corpus::{Action, Scenario, Spec, Together},
     ledger::Ledger,
     plant::{How, Plant, Rewriter},
     recorder::{Lose, Sent},
@@ -28,6 +28,12 @@ const REFUSED: u16 = 400;
 /// One machine serves this many pairs without the server's 1.5 s limits being hit by chance.
 pub const DEFAULT_JOBS: usize = 6;
 
+async fn in_time<T>(at: &str, sent: impl Future<Output = Result<T>>) -> Result<T> {
+    tokio::time::timeout(REQUEST_LIMIT, sent)
+        .await
+        .map_err(|_| format!("{at}: no answer in {} s", REQUEST_LIMIT.as_secs()))?
+}
+
 #[derive(Clone)]
 pub struct Options {
     pub left: Target,
@@ -35,6 +41,8 @@ pub struct Options {
     pub jobs: usize,
     /// Where the left server writes its V8 coverage.
     pub coverage: Option<PathBuf>,
+    /// Keep what the left server answers, for whoever writes a case.
+    pub show: bool,
 }
 
 #[derive(Default)]
@@ -47,6 +55,8 @@ pub struct Report {
     /// Successful requests for which the right server took more statements than the left.
     pub dearer: Vec<String>,
     pub elapsed: Duration,
+    /// Each request with its answer, if `Options::show` asks for them.
+    pub answers: Vec<String>,
     /// Seconds per scenario, for finding the slow ones.
     pub times: Vec<(Duration, String)>,
 }
@@ -58,6 +68,7 @@ impl Report {
         self.differences.extend(other.differences);
         self.dearer.extend(other.dearer);
         self.times.extend(other.times);
+        self.answers.extend(other.answers);
         for (route, (n, by)) in other.statements {
             let most = self.statements.entry(route).or_insert((n, by.clone()));
             // The name breaks ties, so the ledger does not depend on the order of the run.
@@ -95,6 +106,7 @@ impl Pair {
             env,
             coverage: options.coverage.as_ref(),
             lose: Lose::Nothing,
+            rewrite: None,
             clock_only,
             shuffled: false,
             name: format!("{name}.left"),
@@ -104,6 +116,10 @@ impl Pair {
             env,
             coverage: None,
             lose,
+            rewrite: match plant.map(|p| p.how) {
+                Some(How::Statement(from, to)) => Some((from, to)),
+                _ => None,
+            },
             clock_only,
             shuffled: true,
             name: format!("{name}.right"),
@@ -133,6 +149,7 @@ impl Pair {
 /// One scenario while it runs.
 struct Run<'a> {
     ledger: &'a Ledger,
+    show: bool,
     scenario: &'a Scenario,
     report: Report,
 }
@@ -148,6 +165,17 @@ impl Run<'_> {
         });
     }
 
+    fn show(&mut self, at: &str, exchange: &Exchange) -> Result<()> {
+        if self.show {
+            let answer = String::from_utf8_lossy(&exchange.response.decoded()?).into_owned();
+            let (name, status) = (&self.scenario.name, exchange.response.status);
+            self.report
+                .answers
+                .push(format!("{name}, {at}\n    {status} {answer}"));
+        }
+        Ok(())
+    }
+
     fn broken(&mut self, at: &str, what: String) {
         self.differs(at, (what, String::new(), String::new()));
     }
@@ -157,9 +185,8 @@ impl Run<'_> {
             let at = |s: &Spec| format!("step {i}: {}", s.label);
             match action {
                 Action::Request(spec) => self.one(pair, spec, &at(spec)).await?,
-                Action::Together(specs, statuses) => {
-                    self.together(pair, specs, statuses, &format!("step {i}"))
-                        .await?;
+                Action::Together(all) => {
+                    self.together(pair, all, &format!("step {i}")).await?;
                 }
                 Action::Locked(table, spec) => {
                     let lock = format!(r#"BEGIN; LOCK TABLE "{table}" IN ACCESS EXCLUSIVE MODE"#);
@@ -182,6 +209,23 @@ impl Run<'_> {
                 Action::Sql(sql) => {
                     try_join!(pair.left.prepare(sql), pair.right.prepare(sql))
                         .map_err(|e| format!("step {i}: {e}"))?;
+                }
+                Action::Holds(query) => {
+                    let (left, right) = try_join!(pair.left.holds(query), pair.right.holds(query))
+                        .map_err(|e| format!("step {i}: {e}"))?;
+                    for (side, answer) in [("left", left), ("right", right)] {
+                        if !answer {
+                            let what = format!("holds: not true on the {side}: {}", query.trim());
+                            self.broken(&format!("step {i}"), what);
+                        }
+                    }
+                }
+                Action::Outside(modes) => {
+                    pair.left.outside(modes)?;
+                    // A planted difference: nothing goes wrong outside the right server.
+                    if !matches!(pair.plant.map(|p| p.how), Some(How::NoTrouble)) {
+                        pair.right.outside(modes)?;
+                    }
                 }
                 Action::Database(mode) => {
                     for side in [&pair.left, &pair.right] {
@@ -212,9 +256,7 @@ impl Run<'_> {
         let left = pair.left.request(spec)?;
         let right = pair.right.request(spec)?;
         let sent = async { try_join!(pair.left.send(&left), pair.right.send(&right)) };
-        let (l, r) = tokio::time::timeout(REQUEST_LIMIT, sent)
-            .await
-            .map_err(|_| format!("{at}: no answer in {} s", REQUEST_LIMIT.as_secs()))??;
+        let (l, r) = in_time(at, sent).await?;
         self.compare(pair, spec, at, (&left, l), (&right, r)).await
     }
 
@@ -227,8 +269,17 @@ impl Run<'_> {
         (right, r): (&crate::http::Request, Exchange),
     ) -> Result<()> {
         self.report.requests += 1;
-        let took =
-            [&pair.left, &pair.right].map(|s| s.proxy.as_ref().map_or(0, |p| p.take().len()));
+        let ran = [&pair.left, &pair.right].map(|s| {
+            s.proxy
+                .as_ref()
+                .map(crate::pgproxy::PgProxy::take)
+                .unwrap_or_default()
+        });
+        let took = [ran[0].len(), ran[1].len()];
+        self.show(
+            &format!("{at} ({} and {} statements)", took[0], took[1]),
+            &l,
+        )?;
         // A query that Node gave up on while its table was locked runs later, among another request's.
         let countable = !self
             .scenario
@@ -245,9 +296,13 @@ impl Run<'_> {
                 self.report.add(one);
             }
             if took[1] > took[0] {
+                let what: Vec<_> = ran[1].iter().map(|s| start_of(s)).collect();
                 self.report.dearer.push(format!(
-                    "{} {at}: {} statements, not {}",
-                    self.scenario.name, took[1], took[0]
+                    "{} {at}: {} statements, not {}: {}",
+                    self.scenario.name,
+                    took[1],
+                    took[0],
+                    what.join("; ")
                 ));
             }
         }
@@ -279,12 +334,18 @@ impl Run<'_> {
         saved.map(|_| ()).map_err(|e| format!("{at}: {e}").into())
     }
 
-    async fn rows(&mut self, pair: &mut Pair, at: &str) -> Result<()> {
+    /// Spoils the right database if that is the planted difference.
+    async fn spoil(pair: &mut Pair) -> Result<()> {
         if let Some(How::Rows(sql)) = pair.plant.map(|p| p.how)
             && let Some(tracker) = pair.right.tracker.as_mut()
         {
             tracker.execute(sql).await?;
         }
+        Ok(())
+    }
+
+    async fn rows(&mut self, pair: &mut Pair, at: &str) -> Result<()> {
+        Self::spoil(pair).await?;
         let (left, right) = try_join!(pair.left.changed(), pair.right.changed())?;
         if let Some(difference) = lines("rows", &left, &right) {
             self.differs(at, difference);
@@ -294,13 +355,8 @@ impl Run<'_> {
 
     /// Which of several simultaneous requests wins is chance, so the answers are compared as a
     /// set: sorted by what is not random in them.
-    async fn together(
-        &mut self,
-        pair: &mut Pair,
-        specs: &[Spec],
-        statuses: &BTreeMap<u16, usize>,
-        at: &str,
-    ) -> Result<()> {
+    async fn together(&mut self, pair: &mut Pair, all: &Together, at: &str) -> Result<()> {
+        let specs = &all.specs;
         let build = |side: &mut Side| {
             specs
                 .iter()
@@ -309,27 +365,65 @@ impl Run<'_> {
         };
         let left = build(&mut pair.left)?;
         let right = build(&mut pair.right)?;
-        let (l, r) = try_join!(
-            pair.left.send_together(&left),
-            pair.right.send_together(&right)
-        )?;
+        let (l, r) = if let Some(hold) = &all.hold {
+            let sent = async {
+                try_join!(
+                    pair.left.send_queued(&left, hold, all.keep),
+                    pair.right.send_queued(&right, hold, all.keep)
+                )
+            };
+            let ((l, queued), (r, _)) = in_time(at, sent).await?;
+            // The right server may take its locks elsewhere; then its answers show whether that
+            // is right. On the left it means that the case does not do what it says.
+            if !queued {
+                self.broken(
+                    at,
+                    "a request did not wait for the lock that is held".into(),
+                );
+            }
+            (l, r)
+        } else {
+            let sent = async {
+                try_join!(
+                    pair.left.send_together(&left),
+                    pair.right.send_together(&right)
+                )
+            };
+            in_time(at, sent).await?
+        };
         self.report.requests += specs.len();
-        let mut got: BTreeMap<u16, usize> = BTreeMap::new();
-        for e in &l {
-            *got.entry(e.response.status).or_default() += 1;
+        for (spec, answer) in specs.iter().zip(&l) {
+            self.show(&format!("{at}: {}", spec.label), answer)?;
         }
-        if got != *statuses {
-            self.broken(
-                at,
-                format!("expected statuses {statuses:?}, the left server answered {got:?}"),
-            );
+        for (side, answers) in [("left", &l), ("right", &r)] {
+            let mut got: BTreeMap<u16, usize> = BTreeMap::new();
+            for e in answers {
+                *got.entry(e.response.status).or_default() += 1;
+            }
+            // Only the left one is held to the corpus; the right one is compared with the left.
+            let ours = side == "left" || all.chance;
+            if ours && got != all.statuses {
+                let want = &all.statuses;
+                self.broken(
+                    at,
+                    format!("expected statuses {want:?}, the {side} server answered {got:?}"),
+                );
+            }
         }
         for side in [&pair.left, &pair.right] {
             // Not a count of any one route.
             side.proxy.as_ref().map(crate::pgproxy::PgProxy::take);
         }
-        let l = as_set(&left, &l, &mut pair.left.canon)?;
-        let r = as_set(&right, &r, &mut pair.right.canon)?;
+        if all.chance {
+            Self::spoil(pair).await?;
+            try_join!(pair.left.rebase(), pair.right.rebase())?;
+            return Ok(());
+        }
+        let (l, l_left) = as_set(&left, &l, &mut pair.left.canon)?;
+        let (r, r_left) = as_set(&right, &r, &mut pair.right.canon)?;
+        if let Some(difference) = lines(COUNTDOWN, &l_left, &r_left) {
+            self.differs(at, difference);
+        }
         for (i, (l, r)) in l.iter().zip(&r).enumerate() {
             for difference in differing(l, r) {
                 self.differs(&format!("{at}, answer {i} in sorted order"), difference);
@@ -365,21 +459,39 @@ impl Run<'_> {
     }
 }
 
+/// What a limiter says is left. The request that arrives first gets the highest number, and it
+/// need not be the one that wins, so of simultaneous requests the numbers are a set of their own.
+const COUNTDOWN: &str = "header ratelimit-remaining";
+
+/// Enough of a statement to tell which it is.
+fn start_of(statement: &str) -> String {
+    const SHOWN: usize = 60;
+    let words: Vec<_> = statement.split_whitespace().collect();
+    words.join(" ").chars().take(SHOWN).collect()
+}
+
 fn as_set(
     requests: &[crate::http::Request],
     answers: &[Exchange],
     canon: &mut Canon,
-) -> Result<Vec<Facts>> {
+) -> Result<(Vec<Facts>, Vec<String>)> {
     let mut all = Vec::new();
     for (request, answer) in requests.iter().zip(answers) {
         let mut scratch = canon.unnumbered();
-        let key = format!("{:?}", facts(request, answer, &mut scratch)?);
-        all.push((key, request, answer));
+        let mut key = facts(request, answer, &mut scratch)?;
+        key.remove(COUNTDOWN);
+        all.push((format!("{key:?}"), request, answer));
     }
     all.sort_by(|a, b| a.0.cmp(&b.0));
-    all.into_iter()
-        .map(|(_, q, a)| facts(q, a, canon))
-        .collect()
+    let mut countdown = Vec::new();
+    let mut sorted = Vec::new();
+    for (_, request, answer) in all {
+        let mut one = facts(request, answer, canon)?;
+        countdown.extend(one.remove(COUNTDOWN));
+        sorted.push(one);
+    }
+    countdown.sort();
+    Ok((sorted, countdown))
 }
 
 fn rendered(sent: &[Sent], kind: &str, canon: &mut Canon) -> Vec<String> {
@@ -402,7 +514,13 @@ fn address(index: usize) -> String {
     )
 }
 
-async fn scenario(pair: &mut Pair, ledger: &Ledger, scenario: &Scenario, index: usize) -> Report {
+async fn scenario(
+    pair: &mut Pair,
+    ledger: &Ledger,
+    scenario: &Scenario,
+    index: usize,
+    show: bool,
+) -> Report {
     let started = Instant::now();
     pair.left.begin(address(index), !scenario.own);
     pair.right.begin(address(index), !scenario.own);
@@ -412,6 +530,7 @@ async fn scenario(pair: &mut Pair, ledger: &Ledger, scenario: &Scenario, index: 
     }
     let mut run = Run {
         ledger,
+        show,
         scenario,
         report: Report {
             scenarios: 1,
@@ -459,12 +578,13 @@ async fn own_pair(
         Ok(pair) => pair,
         Err(e) => return failed(e.to_string()),
     };
-    let mut report = scenario(&mut pair, &ledger, &one, index).await;
+    let mut report = scenario(&mut pair, &ledger, &one, index, options.show).await;
     match pair.stop().await {
         Err(e) => report.add(failed(e.to_string())),
         Ok((left, right)) => {
             let mut run = Run {
                 ledger: &ledger,
+                show: false,
                 scenario: &one,
                 report: Report::default(),
             };
@@ -493,6 +613,7 @@ async fn lane(
     };
     let mut run = Run {
         ledger: &ledger,
+        show: false,
         scenario: &whole,
         report: Report::default(),
     };
@@ -505,7 +626,7 @@ async fn lane(
         }
     };
     for (index, one) in &all {
-        let report = scenario(&mut pair, &ledger, one, *index).await;
+        let report = scenario(&mut pair, &ledger, one, *index, options.show).await;
         run.report.add(report);
     }
     match pair.stop().await {
@@ -596,19 +717,23 @@ pub async fn planted(
     let mut out = Vec::new();
     while let Some(done) = tasks.join_next().await {
         let (i, plant, report) = done?;
-        let stray: Vec<String> = report
-            .differences
+        let found = &report.differences;
+        let stray: Vec<String> = found
             .iter()
-            .filter(|d| !d.what.starts_with(plant.found_as))
+            .filter(|d| !plant.found_as.iter().any(|f| d.what.starts_with(f)))
             .map(ToString::to_string)
             .collect();
-        let verdict = match report.differences.first() {
-            None => Err("nothing was reported".to_owned()),
-            Some(_) if !stray.is_empty() => Err(format!(
-                "something else was reported:\n{}",
-                stray.join("\n")
-            )),
-            Some(first) => Ok(first.to_string()),
+        let missing = plant
+            .found_as
+            .iter()
+            .find(|f| !found.iter().any(|d| d.what.starts_with(**f)));
+        let verdict = match (found.first(), missing) {
+            _ if !stray.is_empty() => {
+                let stray = stray.join("\n");
+                Err(format!("something else was reported:\n{stray}"))
+            }
+            (Some(first), None) => Ok(first.to_string()),
+            (_, missing) => Err(format!("not reported: {}", missing.unwrap_or(&"anything"))),
         };
         out.push((i, plant.name, verdict));
     }

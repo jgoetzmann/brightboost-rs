@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH found AS (\n             SELECT c.id, $2 = 'admin' OR EXISTS (\n                      SELECT 1 FROM \"Course\" WHERE id = c.\"courseId\" AND \"teacherId\" = $1) AS member\n             FROM \"Creation\" c\n             WHERE c.id = $5 AND c.type <> $6 AND ($4 OR EXISTS (\n               SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ), boosted AS (\n             UPDATE \"Creation\" c SET encouragements = c.encouragements + 1, \"updatedAt\" = $7\n             FROM found WHERE c.id = found.id AND found.member\n             RETURNING c.encouragements)\n           SELECT found.member AS \"member!\", boosted.encouragements AS \"encouragements?\"\n           FROM found LEFT JOIN boosted ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "member!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "encouragements?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "encouragements"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      true
+    ]
+  },
+  "hash": "7bad02bad2d76e8d95a8039d8b44b43657a1e04d888212c587a4d4bd1b6f6ec7"
+}

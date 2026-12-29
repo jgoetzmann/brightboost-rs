@@ -1,0 +1,181 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH claim AS (\n             INSERT INTO \"Progress\" AS p (id, \"studentId\", \"moduleSlug\", \"lessonId\", \"activityId\",\n                                          status, \"timeSpentS\", \"updatedAt\", \"gameSpecific\")\n             VALUES ($1, $2, $3, $4, $5, 'COMPLETED', $6, $7, $8::text::jsonb)\n             ON CONFLICT (\"studentId\", \"activityId\") DO UPDATE\n               SET status = 'COMPLETED', \"timeSpentS\" = p.\"timeSpentS\" + $6, \"updatedAt\" = $7,\n                   \"gameSpecific\" = COALESCE($8::text::jsonb, p.\"gameSpecific\")\n               WHERE p.status <> 'COMPLETED'\n             RETURNING p.id, p.\"moduleSlug\", p.\"lessonId\", p.\"timeSpentS\")\n           SELECT claim.id AS \"progress!\", claim.\"moduleSlug\" AS \"slug!\",\n                  claim.\"lessonId\" AS lesson, claim.\"timeSpentS\" AS \"seconds!\",\n                  a.id, a.stage::text AS \"stage!\", a.archetype::text, a.level, a.xp, a.hp,\n                  a.energy, a.speed, a.control, a.focus\n           FROM claim JOIN \"Avatar\" a ON a.\"studentId\" = $2\n           FOR UPDATE OF a",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "progress!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "slug!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "lesson",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "lessonId"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "seconds!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "timeSpentS"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "stage!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "archetype",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "level",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "xp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "xp"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "hp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "hp"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "energy",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "energy"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "speed",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "speed"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "control",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "control"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "focus",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "focus"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Timestamp",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "88f9c227b10ba5385a7cd38d64ae21f0fd0fcccc8b095d77636dee38dd8650ac"
+}

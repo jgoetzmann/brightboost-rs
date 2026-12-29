@@ -1,0 +1,126 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id AS \"id!\", a.title AS \"title!\", a.description, a.\"activityId\",\n                  COALESCE(act.title, a.title) AS \"activityTitle!\",\n                  m.slug AS \"moduleSlug?\", act.\"lessonId\" AS \"lessonId?\",\n                  a.\"dueDate\" AS \"dueDate!\", c.name AS \"courseName!\",\n                  (p.status = 'COMPLETED') IS TRUE AS \"completed!\"\n           FROM (SELECT *, row_number() OVER (ORDER BY \"createdAt\" DESC) AS n FROM \"Assignment\"\n                 WHERE \"courseId\" = ANY(ARRAY(SELECT \"courseId\" FROM \"Enrollment\"\n                                              WHERE \"studentId\" = $1))\n                   AND status = 'Open') a\n           JOIN \"Course\" c ON c.id = a.\"courseId\"\n           LEFT JOIN \"Activity\" act ON act.id = a.\"activityId\"\n           LEFT JOIN \"Lesson\" l ON l.id = act.\"lessonId\"\n           LEFT JOIN \"Unit\" u ON u.id = l.\"unitId\"\n           LEFT JOIN \"Module\" m ON m.id = u.\"moduleId\"\n           LEFT JOIN \"Progress\" p ON p.\"studentId\" = $1 AND p.\"activityId\" = a.\"activityId\"\n           ORDER BY a.n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Assignment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Assignment\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Assignment\"",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "activityId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Assignment\"",
+            "name": "activityId"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "activityTitle!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "moduleSlug?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Module\"",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "lessonId?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Activity\"",
+            "name": "lessonId"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "dueDate!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Assignment\"",
+            "name": "dueDate"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "courseName!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "completed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      null,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "d2842c0bac06ab47c0191072296ae7145ff874bdfe83b63ef74a38c66e665e31"
+}

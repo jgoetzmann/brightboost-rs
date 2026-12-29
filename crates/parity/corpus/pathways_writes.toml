@@ -1,0 +1,384 @@
+# What a facilitator and a learner change. The learners of px-co-main are one per consent case.
+
+# --- a facilitator's cohorts --------------------------------------------------------------------
+
+[[scenario]]
+name = "cohort: what the body must be"
+as = "facilitator"
+step = [
+  { post = "/api/pathways/cohorts", expect = 400, json = { name = "N", band = "launch", trackIds = ["cyber-launch"] }, but = [
+    { name = "<absent>" }, { name = "" }, { name = "{{times:201:x}}" }, { name = "{{times:101:🦊}}" }, { name = 1 }, { name = "<null>" }, { name = ["N"] },
+    { band = "<absent>" }, { band = "Launch" }, { band = "" }, { band = "<null>" }, { band = 3 }, { band = ["launch"] },
+    { sitePartner = "<null>" }, { sitePartner = 5 }, { sitePartner = {} },
+    { trackIds = "<absent>" }, { trackIds = [] }, { trackIds = "cyber-launch" }, { trackIds = "<null>" }, { trackIds = ["a", 1] }, { trackIds = ["<null>"] }, { trackIds = { a = 1 } },
+    { startDate = "" }, { startDate = "2026-01-01" }, { startDate = "2026-01-01T00:00:00" }, { startDate = "2026-01-01T00:00:00+02:00" }, { startDate = "2026-02-30T00:00:00Z" }, { startDate = "<null>" }, { startDate = 1767225600000 },
+    { endDate = "tomorrow" }, { endDate = "2026-13-01T00:00:00Z" }, { endDate = "2026-01-01T24:00:00Z" },
+    { description = "{{times:2001:x}}" }, { description = "<null>" }, { description = 1 },
+    { maxEnrollment = 0 }, { maxEnrollment = 501 }, { maxEnrollment = 1.5 }, { maxEnrollment = "25" }, { maxEnrollment = "<null>" }, { maxEnrollment = "<raw:1e400>" }, { maxEnrollment = -1 },
+    { name = "", band = "x", trackIds = [], maxEnrollment = 0 },
+  ] },
+  { post = "/api/pathways/cohorts", expect = 400, bodies = ["", "null", "[]", "{}", "\"x\"", "{", "{\"a\":1}x"] },
+  { put = "/api/pathways/facilitator/cohorts/px-co-main", expect = 400, json = {}, but = [
+    { name = "" }, { name = "<null>" }, { band = "x" }, { sitePartner = "<null>" }, { trackIds = [] }, { trackIds = ["a", "<null>"] }, { startDate = "" }, { startDate = "<null>" }, { endDate = "x" }, { description = "{{times:2001:x}}" }, { maxEnrollment = 0 }, { maxEnrollment = "<null>" }, { maxEnrollment = 2.5, name = 1 },
+  ] },
+  { put = "/api/pathways/facilitator/cohorts/px-co-main", expect = 400, bodies = ["null", "[]", "[1]", "7", "{"] },
+  # No body is an empty one.
+  { put = "/api/pathways/facilitator/cohorts/px-co-main", body = "", expect = 200 },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/notes", expect = 400, json = { text = "x" }, but = [{ text = "<absent>" }, { text = "" }, { text = "{{times:2001:x}}" }, { text = "{{times:1001:🦊}}" }, { text = "<null>" }, { text = 1 }] },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/notes", expect = 400, bodies = ["", "null", "[]"] },
+  # Texts Postgres cannot store.
+  { post = "/api/pathways/cohorts", expect = 500, json = { name = "N", band = "launch", trackIds = ["t"] }, but = [{ name = "<raw:\"a\\u0000\">" }, { trackIds = ["<raw:\"\\u0000\">"] }, { description = "<raw:\"\\u0000\">" }] },
+  { put = "/api/pathways/facilitator/cohorts/px-co-main", expect = 500, json = { name = "<raw:\"\\u0000\">" } },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/notes", expect = 500, json = { text = "<raw:\"\\u0000\">" } },
+]
+
+[[scenario]]
+name = "cohort: created, changed, moved through its life"
+step = [
+  { post = "/api/pathways/cohorts", as = "facilitator", expect = 201, json = { name = "N", band = "launch", trackIds = ["cyber-launch"] }, but = [
+    {},
+    { name = "{{times:100:🦊}}", band = "mixed", sitePartner = "", description = "", maxEnrollment = 1, trackIds = ["", "a\"b", "{c,d}", "NULL", "é"], startDate = "2026-01-02T03:04:05.678Z", endDate = "2026-06-30T23:59Z", status = "active", joinCode = "PXMAIN", facilitatorId = "px-other" },
+    { name = " <b> ", band = "explorer", maxEnrollment = 500, description = "{{times:2000:d}}", sitePartner = "YMCA 'x'", startDate = "1999-12-31T23:59:59.9999999Z" },
+    { maxEnrollment = 25.0, endDate = "9999-12-31T23:59:59Z", startDate = "0001-01-01T00:00:00Z" },
+  ] },
+  { post = "/api/pathways/cohorts", as = { admin = 201, idle_teacher = 201, seed_facilitator = 201 }, json = { name = "Mine", band = "mixed", trackIds = ["a", "b"] }, save = { made = "/id" } },
+  { get = ["/api/pathways/cohorts", "/api/pathways/cohorts/{{made}}"], as = "seed_facilitator", expect = 200 },
+  # Nothing given changes nothing, not even the time of the last change.
+  { put = "/api/pathways/facilitator/cohorts/px-co-main", as = "facilitator", expect = 200, json = {}, but = [
+    {}, { unknown = 1, status = "ended", joinCode = "X" }, { name = "Renamed" }, { band = "explorer" }, { sitePartner = "" }, { trackIds = ["7", "new"] }, { startDate = "2026-05-05T05:05:05.5Z" }, { endDate = "2026-05-06T00:00:00Z" }, { description = "" }, { maxEnrollment = 500 },
+    { name = "All", band = "mixed", sitePartner = "S", trackIds = ["cyber-launch"], startDate = "2026-01-01T00:00:00Z", endDate = "2026-01-02T00:00:00Z", description = "D", maxEnrollment = 2 },
+  ] },
+  { put = "/api/pathways/facilitator/cohorts/px-co-empty", as = "facilitator", expect = 200, json = { name = "Nobody yet" } },
+  { post = ["/api/pathways/facilitator/cohorts/px-co-main/start", "/api/pathways/facilitator/cohorts/px-co-main/pause", "/api/pathways/facilitator/cohorts/px-co-main/end", "/api/pathways/facilitator/cohorts/px-co-main/archive"], as = "facilitator", repeat = 2, expect = 200 },
+  # From any state to any other.
+  { post = ["/api/pathways/facilitator/cohorts/px-co-main/start", "/api/pathways/facilitator/cohorts/px-co-ended/pause"], as = "facilitator", json = { status = "x" }, expect = 200 },
+  { get = "/api/pathways/cohorts", as = "facilitator", expect = 200 },
+]
+
+[[scenario]]
+name = "cohort: of another facilitator"
+step = [
+  { put = ["/api/pathways/facilitator/cohorts/px-co-main", "/api/pathways/facilitator/cohorts/nope"], as = { other_teacher = 404, admin = 404, idle_teacher = 404 }, json = { name = "Taken" } },
+  { post = [
+    "/api/pathways/facilitator/cohorts/px-co-main/start", "/api/pathways/facilitator/cohorts/px-co-main/pause", "/api/pathways/facilitator/cohorts/px-co-main/end", "/api/pathways/facilitator/cohorts/px-co-main/archive", "/api/pathways/facilitator/cohorts/px-co-main/regenerate-code",
+  ], as = { other_teacher = 404, admin = 404 } },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/notes", as = { other_teacher = 404, admin = 404 }, json = { text = "mine" } },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", as = { other_teacher = 404, admin = 404 }, json = { email = "x@parity.example" } },
+  { delete = ["/api/pathways/facilitator/cohorts/px-co-main/invites/px-in-1", "/api/pathways/facilitator/cohorts/px-co-main/learners/px-l01"], as = { other_teacher = 404, admin = 404 } },
+  # The body is refused before the cohort is looked for.
+  { put = "/api/pathways/facilitator/cohorts/px-co-main", as = "other_teacher", json = { name = "" }, expect = 400 },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", as = "other_teacher", json = { email = "x" }, expect = 400 },
+  { post = "/api/pathways/facilitator/cohorts/%00/start", as = "facilitator", expect = 500 },
+  { put = "/api/pathways/facilitator/cohorts/%00", as = "facilitator", json = {}, expect = 500 },
+  { delete = "/api/pathways/facilitator/cohorts/px-co-main/learners/%00", as = "facilitator", expect = 500 },
+  { delete = "/api/pathways/facilitator/cohorts/px-co-main/invites/%00", as = "facilitator", expect = 500 },
+]
+
+[[scenario]]
+name = "cohort: a new join code"
+step = [
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/regenerate-code", as = "facilitator", expect = 200, save = { code = "/joinCode" } },
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "learner", expect = 404 },
+  { get = "/api/pathways/enroll/preview?joinCode={{code}}", as = "learner", expect = 200 },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/regenerate-code", as = "facilitator", repeat = 2, json = { joinCode = "MINE00" }, expect = 200 },
+]
+
+[[scenario]]
+name = "cohort: notes"
+as = "facilitator"
+step = [
+  # A list there is, none, JSON's null, and an empty one.
+  { sql = '''UPDATE "PathwayCohort" SET notes = 'null' WHERE id = 'px-co-ended'; UPDATE "PathwayCohort" SET notes = '[]' WHERE id = 'px-co-levels'''' },
+  { post = ["/api/pathways/facilitator/cohorts/px-co-main/notes", "/api/pathways/facilitator/cohorts/px-co-empty/notes", "/api/pathways/facilitator/cohorts/px-co-ended/notes", "/api/pathways/facilitator/cohorts/px-co-levels/notes"], repeat = 2, expect = 200, json = { text = "Ünï \"q\" \\ \n🦊", author = "me", ts = "x" } },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/notes", expect = 200, json = { text = " " }, but = [{}, { text = "{{times:2000:x}}" }] },
+  # What no request stores: a text gives its characters, a number and an object have none to give.
+  { sql = '''UPDATE "PathwayCohort" SET notes = '"a🦊"' WHERE id = 'px-co-main'; UPDATE "PathwayCohort" SET notes = '{"a":1}' WHERE id = 'px-co-ended'; UPDATE "PathwayCohort" SET notes = '7' WHERE id = 'px-co-levels'''' },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/notes", expect = 200, json = { text = "x" } },
+  { post = ["/api/pathways/facilitator/cohorts/px-co-ended/notes", "/api/pathways/facilitator/cohorts/px-co-levels/notes"], expect = 500, json = { text = "x" } },
+]
+
+# --- invitations ----------------------------------------------------------------------------------
+
+[[scenario]]
+name = "invite: which addresses"
+as = "facilitator"
+step = [
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", expect = 400, json = { email = "x" }, but = [{}, { email = "<absent>" }, { email = "" }, { email = " " }, { email = "<null>" }, { email = 1 }, { email = ["a@b.co"] }, { email = "a@b" }, { email = "a b@c.co" }, { email = "a@b.co,c@d.co" }, { email = "{{times:251:a}}@b.co" }, { email = "é@b.co" }] },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", expect = 400, bodies = ["", "[]", "null", "{}", "{"] },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", expect = 202, json = { email = "someone@parity.example" }, but = [{}, { email = "  SomeONE@Parity.Example\n" }, { email = "{{times:250:a}}@b.co" }, { email = "learner@parity.example" }, { email = "o'neil+x@b.co" }] },
+  { get = "/api/pathways/cohorts/px-co-main", expect = 200 },
+]
+
+[[scenario]]
+name = "invite: an address that has an invitation"
+as = "facilitator"
+step = [
+  # Pending, expired, declined; accepted by a learner who is still here, who never confirmed, who left.
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", expect = 202, json = {}, but = [{ email = "waiting@parity.example" }, { email = "late@parity.example" }, { email = "no@parity.example" }, { email = "l02@parity.example" }] },
+  { sql = '''UPDATE "PathwayEnrollment" SET "acceptedAt" = NULL WHERE id = 'px-en-px-l02-px-co-main'''' },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", expect = 202, json = { email = "l02@parity.example" } },
+  { sql = '''UPDATE "PathwayEnrollment" SET "acceptedAt" = "enrolledAt", status = 'revoked' WHERE id = 'px-en-px-l02-px-co-main'; UPDATE "PathwayInvite" SET status = 'accepted' WHERE id = 'px-in-4'''' },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", expect = 202, json = { email = "l02@parity.example" } },
+  { sql = '''UPDATE "PathwayEnrollment" SET status = 'completed' WHERE id = 'px-en-px-l02-px-co-main'; UPDATE "PathwayInvite" SET status = 'accepted' WHERE id = 'px-in-4'''' },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", expect = 202, json = { email = "l02@parity.example" } },
+  # Accepted by nobody, by somebody of another cohort, and taken back.
+  { sql = '''UPDATE "PathwayInvite" SET "acceptedById" = NULL WHERE id = 'px-in-4'; UPDATE "PathwayInvite" SET status = 'accepted', "acceptedById" = 'px-pin' WHERE id = 'px-in-1'; UPDATE "PathwayInvite" SET status = 'revoked', "revokedAt" = '2020-01-01' WHERE id = 'px-in-2'''' },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", expect = 202, json = {}, but = [{ email = "l02@parity.example" }, { email = "waiting@parity.example" }, { email = "late@parity.example" }] },
+]
+
+[[scenario]]
+name = "invite: taken back"
+as = "facilitator"
+step = [
+  # Pending, expired, declined. A second time there is nothing to take back.
+  { delete = ["/api/pathways/facilitator/cohorts/px-co-main/invites/px-in-1", "/api/pathways/facilitator/cohorts/px-co-main/invites/px-in-2", "/api/pathways/facilitator/cohorts/px-co-main/invites/px-in-3"], expect = 204 },
+  { delete = ["/api/pathways/facilitator/cohorts/px-co-main/invites/px-in-1", "/api/pathways/facilitator/cohorts/px-co-main/invites/px-in-4", "/api/pathways/facilitator/cohorts/px-co-main/invites/nope", "/api/pathways/facilitator/cohorts/px-co-main/invites/px-in-5", "/api/pathways/facilitator/cohorts/px-co-main/invites/px-in-6"], expect = 404 },
+  { get = "/api/pathways/cohorts/px-co-main", expect = 200 },
+]
+
+[[scenario]]
+name = "invite: accepted"
+step = [
+  { post = ["/api/pathways/student/invitations/nope/accept", "/api/pathways/student/invitations/px-in-1/accept", "/api/pathways/student/invitations/px-in-4/accept"], as = { learner = 404, class_code = 404, class_pin = 404, facilitator = 404, admin = 404 } },
+  { post = "/api/pathways/student/invitations/px-in-7/accept", as = "learner", expect = 410 },
+  # One who was removed comes back, one who is new, one with more of either.
+  { post = ["/api/pathways/student/invitations/px-in-5/accept", "/api/pathways/student/invitations/px-in-6/accept"], as = "learner", repeat = 2, json = { cohortId = "px-co-main" }, expect = 200 },
+  { get = ["/api/pathways/student/home", "/api/pathways/student/invitations"], as = "learner", expect = 200 },
+  # To the parent's address, which is the child's login: not the child's. The other child's is its own.
+  { post = "/api/pathways/student/invitations/px-in-8/accept", as = "managed", expect = 404 },
+  { post = "/api/pathways/student/invitations/px-in-10/accept", as = "managed_alone", expect = 200 },
+  { post = "/api/pathways/student/invitations/px-in-9/accept", as = { home = 200, learner = 404 } },
+  { post = "/api/pathways/student/invitations/%00/accept", as = "learner", expect = 500 },
+  # Declined, taken back, and accepted by another account that had this address.
+  { sql = '''UPDATE "PathwayInvite" SET status = 'declined' WHERE id = 'px-in-5'; UPDATE "PathwayInvite" SET status = 'revoked' WHERE id = 'px-in-6'; UPDATE "PathwayInvite" SET status = 'accepted', "acceptedById" = 'px-l01' WHERE id = 'px-in-7'''' },
+  { post = ["/api/pathways/student/invitations/px-in-5/accept", "/api/pathways/student/invitations/px-in-6/accept", "/api/pathways/student/invitations/px-in-7/accept"], as = "learner", expect = 404 },
+]
+
+[[scenario]]
+name = "invite: accepted by one who is already enrolled"
+step = [
+  # Trusted: the moment of consent stays, tracks listed since are added.
+  { sql = '''UPDATE "PathwayInvite" SET "cohortId" = 'px-co-main' WHERE id = 'px-in-5'; UPDATE "PathwayCohort" SET "trackIds" = '{10,cyber-launch,9,b,a}' WHERE id = 'px-co-main'''' },
+  { post = "/api/pathways/student/invitations/px-in-5/accept", as = "learner", expect = 200 },
+  # Never confirmed, and one who paused: active again. Texts that are no moment stay.
+  { sql = '''UPDATE "PathwayInvite" SET "expiresAt" = "expiresAt" + interval '9 days' WHERE id = 'px-in-7'; UPDATE "PathwayInvite" SET "cohortId" = 'px-co-ended', email = 'px-pin@parity.example' WHERE id = 'px-in-9'; UPDATE "User" SET email = 'PX-Pin@parity.example' WHERE id = 'px-pin'; UPDATE "User" SET "sessionVersion" = 0 WHERE id = 'px-pin'; UPDATE "PathwayEnrollment" SET "trackBoundaries" = '{"x":"y","n":5,"3":"three","cyber-launch":null}' WHERE id = 'px-en-px-pin-px-co-ended'''' },
+  { post = "/api/pathways/student/invitations/px-in-7/accept", as = "learner", expect = 200 },
+  { post = "/api/pathways/student/invitations/px-in-9/accept", as = "class_pin", expect = 200 },
+  # A cohort without a list of tracks.
+  { sql = '''UPDATE "PathwayCohort" SET "trackIds" = NULL WHERE id = 'px-co-empty'''' },
+  { post = "/api/pathways/student/invitations/px-in-6/accept", as = "learner", expect = 200 },
+]
+
+[[scenario]]
+name = "invite: declined"
+step = [
+  { post = ["/api/pathways/student/invitations/nope/decline", "/api/pathways/student/invitations/px-in-1/decline", "/api/pathways/student/invitations/px-in-3/decline"], as = { learner = 404, class_code = 404, facilitator = 404, admin = 404 } },
+  { post = "/api/pathways/student/invitations/px-in-8/decline", as = "managed", expect = 404 },
+  # An expired one can still be declined.
+  { post = ["/api/pathways/student/invitations/px-in-5/decline", "/api/pathways/student/invitations/px-in-7/decline"], as = "learner", expect = 200 },
+  { post = ["/api/pathways/student/invitations/px-in-5/decline", "/api/pathways/student/invitations/px-in-5/accept"], as = "learner", expect = 404 },
+  { post = "/api/pathways/student/invitations/px-in-10/decline", as = "managed_alone", expect = 200 },
+  { post = "/api/pathways/student/invitations/%00/decline", as = "learner", expect = 500 },
+  { get = "/api/pathways/student/invitations", as = "learner", expect = 200 },
+  { get = "/api/pathways/cohorts/px-co-empty", as = "facilitator", expect = 200 },
+]
+
+# --- joining by code ------------------------------------------------------------------------------
+
+[[scenario]]
+name = "enroll: what is refused"
+step = [
+  { post = "/api/pathways/enroll", as = "home", expect = 400, json = { joinCode = "PXMAIN" }, but = [{ joinCode = "<absent>" }, { joinCode = "" }, { joinCode = "<null>" }, { joinCode = 7 }, { joinCode = ["PXMAIN"] }, { joinCode = "<null>", cohortId = "" }, { joinCode = " " }] },
+  { post = "/api/pathways/enroll", as = "home", expect = 400, bodies = ["", "[]", "null", "{}", "{"] },
+  # Without the version of the preview, or with one that is no text.
+  { post = "/api/pathways/enroll", as = "home", expect = 400, json = { joinCode = "PXMAIN" }, but = [{}, { version = "" }, { version = 1 }, { version = "<null>" }] },
+  { post = "/api/pathways/enroll", as = "home", expect = 409, json = { joinCode = " pxmain ", version = "x" } },
+  { post = "/api/pathways/enroll", as = "home", expect = 404, json = { joinCode = "nope", version = "x" }, but = [{}, { joinCode = "nope", cohortId = "px-co-main" }, { joinCode = "<absent>", cohortId = "px-co-main" }, { joinCode = " ", cohortId = "px-co-main" }] },
+  # Removed: told so whatever was sent.
+  { post = "/api/pathways/enroll", as = "learner", expect = 403, json = { joinCode = "PXOTHR" }, but = [{}, { version = "x" }, { joinCode = "<absent>", cohortId = "px-co-other" }] },
+  { post = "/api/pathways/enroll", as = "learner", expect = 500, json = {}, but = [{ joinCode = "<raw:\"\\u0000\">" }, { cohortId = "<raw:\"\\u0000\">" }] },
+]
+
+[[scenario]]
+name = "enroll: joining, again, and with more to share"
+step = [
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "new_learner", expect = 200, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "new_learner", json = { joinCode = "pxmain", version = "{{version}}" }, expect = 200 },
+  # Nothing left to share: no version is asked for.
+  { post = "/api/pathways/enroll", as = "new_learner", expect = 200, json = { joinCode = "PXMAIN" }, but = [{}, { version = "{{version}}" }, { joinCode = "<absent>", cohortId = "px-co-main" }] },
+  { put = "/api/pathways/facilitator/cohorts/px-co-main", as = "facilitator", json = { trackIds = ["new", "cyber-launch", "2", "1"] }, expect = 200 },
+  { post = "/api/pathways/enroll", as = "new_learner", json = { cohortId = "px-co-main", version = "{{version}}" }, expect = 409 },
+  { get = "/api/pathways/enroll/preview?cohortId=px-co-main", as = { new_learner = 200 }, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "new_learner", json = { cohortId = "px-co-main", version = "{{version}}" }, expect = 200 },
+  # Trusted once and with other tracks; neither trusted nor removed; never confirmed.
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "learner", expect = 200, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXMAIN", version = "{{version}}" }, repeat = 2, expect = 200 },
+  { get = "/api/pathways/enroll/preview?joinCode=PXENDE", as = "class_pin", expect = 200, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "class_pin", json = { joinCode = "PXENDE", version = "{{version}}" }, repeat = 2, expect = 200 },
+  { get = "/api/pathways/enroll/preview?joinCode=PXENDE", as = "learner", expect = 200, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXENDE", version = "{{version}}" }, repeat = 2, expect = 200 },
+  # Not only learners.
+  { get = "/api/pathways/enroll/preview?joinCode=PXOTHR", as = "facilitator", expect = 200, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "facilitator", json = { joinCode = "PXOTHR", version = "{{version}}" }, expect = 200 },
+  { get = "/api/pathways/cohorts/px-co-main", as = "facilitator", expect = 200 },
+  { get = "/api/pathways/student/home", as = { learner = 200, new_learner = 200, class_pin = 200 } },
+]
+
+# A cohort without tracks has nothing to share, and can still be joined.
+[[scenario]]
+name = "enroll: closes the learner's invitation"
+step = [
+  { get = "/api/pathways/enroll/preview?joinCode=PXNONE", as = "learner", expect = 200, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXNONE", version = "{{version}}" }, expect = 200 },
+  { sql = '''UPDATE "PathwayInvite" SET "cohortId" = 'px-co-main' WHERE id IN ('px-in-5', 'px-in-8')''' },
+  # Joined before, and an invitation waits. One of another cohort does not close.
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "learner", expect = 200, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXMAIN", version = "{{version}}" }, repeat = 2, expect = 200 },
+  { sql = '''UPDATE "PathwayInvite" SET status = 'pending' WHERE id = 'px-in-5'''' },
+  { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXMAIN" }, expect = 200 },
+  # The parent's invitation stays open when the child joins.
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "managed", expect = 200, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "managed", json = { joinCode = "PXMAIN", version = "{{version}}" }, expect = 200 },
+]
+
+[[scenario]]
+name = "enroll: shares a limit with the preview, one for each account"
+step = [
+  { post = "/api/pathways/enroll", as = "learner", json = {}, repeat = 29, expect = 400 },
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "learner", expect = 200 },
+  { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXMAIN" }, expect = 429 },
+  { post = "/api/pathways/enroll", as = "learner", from = 1, json = { joinCode = "PXMAIN" }, expect = 429 },
+  { post = "/api/pathways/enroll", as = "new_learner", json = { joinCode = "PXMAIN" }, expect = 400 },
+]
+
+[[scenario]]
+name = "a learner removed"
+as = "facilitator"
+step = [
+  # Trusted, with an address in capitals and an accepted invitation; without an address; never confirmed;
+  # removed before; not enrolled; nobody.
+  { delete = ["/api/pathways/facilitator/cohorts/px-co-main/learners/px-l02", "/api/pathways/facilitator/cohorts/px-co-main/learners/px-l03", "/api/pathways/facilitator/cohorts/px-co-main/learners/px-l07", "/api/pathways/facilitator/cohorts/px-co-main/learners/px-l08", "/api/pathways/facilitator/cohorts/px-co-main/learners/px-pin", "/api/pathways/facilitator/cohorts/px-co-main/learners/nobody"], repeat = 2, expect = 204 },
+  # Pending and declined invitations of theirs go too, in this cohort only.
+  { sql = '''UPDATE "PathwayInvite" SET "cohortId" = 'px-co-ended' WHERE id = 'px-in-7'; UPDATE "PathwayInvite" SET "cohortId" = 'px-co-ended', email = 'l01@parity.example', status = 'declined' WHERE id = 'px-in-3'''' },
+  { delete = ["/api/pathways/facilitator/cohorts/px-co-ended/learners/px-learner", "/api/pathways/facilitator/cohorts/px-co-ended/learners/px-l01"], expect = 204 },
+  { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXENDE", version = "x" }, expect = 403 },
+  { post = "/api/pathways/facilitator/cohorts/px-co-ended/learners", json = { email = "learner@parity.example" }, expect = 202 },
+  { get = ["/api/pathways/cohorts/px-co-main", "/api/pathways/cohorts/px-co-ended", "/api/pathways/facilitator/learners"], expect = 200 },
+  { get = ["/api/pathways/student/home", "/api/pathways/student/invitations"], as = "learner", expect = 200 },
+]
+
+# --- at once --------------------------------------------------------------------------------------
+
+[[scenario]]
+name = "at once: two first joins"
+step = [
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "new_learner", expect = 200, save = { version = "/version" } },
+  { together = [
+    { post = "/api/pathways/enroll", as = "new_learner", json = { joinCode = "PXMAIN", version = "{{version}}" }, repeat = 2 },
+  ], hold = '''SELECT pg_advisory_xact_lock(hashtext('px-learner-new'), hashtext('px-co-main'))''', statuses = { 200 = 2 } },
+  { holds = '''SELECT count(*) = 1 FROM "PathwayEnrollment" WHERE "userId" = 'px-learner-new'''' },
+]
+
+[[scenario]]
+name = "at once: one invitation accepted twice, or declined as well"
+step = [
+  { together = [
+    { post = "/api/pathways/student/invitations/px-in-6/accept", as = "learner", repeat = 2 },
+  ], hold = '''SELECT 1 FROM "PathwayInvite" WHERE id = 'px-in-6' FOR UPDATE''', statuses = { 200 = 1, 409 = 1 } },
+  { together = [
+    { post = "/api/pathways/student/invitations/px-in-5/accept", as = "learner" },
+    { post = "/api/pathways/student/invitations/px-in-5/decline", as = "learner" },
+  ], hold = '''SELECT 1 FROM "PathwayInvite" WHERE id = 'px-in-5' FOR UPDATE''', statuses = { 200 = 1, 404 = 1 } },
+]
+
+[[scenario]]
+name = "at once: a learner joins and is removed"
+step = [
+  { sql = '''UPDATE "PathwayCohort" SET "trackIds" = '{cyber-launch,new}' WHERE id = 'px-co-main'''' },
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "learner", expect = 200, save = { version = "/version" } },
+  # Whichever is first, the learner is removed in the end.
+  { together = [
+    { delete = "/api/pathways/facilitator/cohorts/px-co-main/learners/px-learner", as = "facilitator" },
+    { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXMAIN", version = "{{version}}" } },
+  ], hold = '''SELECT pg_advisory_xact_lock(hashtext('px-learner'), hashtext('px-co-main'))''', statuses = { 204 = 1, 403 = 1 } },
+  { get = "/api/pathways/enroll/preview?joinCode=PXENDE", as = "learner", expect = 200, save = { version = "/version" } },
+  { together = [
+    { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXENDE", version = "{{version}}" } },
+    { delete = "/api/pathways/facilitator/cohorts/px-co-ended/learners/px-learner", as = "facilitator" },
+  ], hold = '''SELECT pg_advisory_xact_lock(hashtext('px-learner'), hashtext('px-co-ended'))''', statuses = { 204 = 1, 200 = 1 } },
+]
+
+[[scenario]]
+name = "at once: one address invited twice"
+as = "facilitator"
+step = [
+  { together = [
+    { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", json = { email = "twice@parity.example" }, repeat = 2 },
+  ], hold = '''INSERT INTO "PathwayInvite" (id, "cohortId", email, "invitedById", "expiresAt") VALUES ('px-held', 'px-co-main', 'twice@parity.example', 'px-facilitator', now())''', statuses = { 202 = 2 } },
+  { holds = '''SELECT count(*) = 1 FROM "PathwayInvite" WHERE email = 'twice@parity.example'''' },
+]
+
+# Node can lose one of two notes, so only what is certain is compared.
+[[scenario]]
+name = "at once: two notes"
+as = "facilitator"
+step = [
+  { together = [
+    { post = "/api/pathways/facilitator/cohorts/px-co-main/notes", json = { text = "one" } },
+    { post = "/api/pathways/facilitator/cohorts/px-co-main/notes", json = { text = "two" } },
+  ], chance = true, statuses = { 200 = 2 } },
+  { holds = '''SELECT jsonb_array_length(notes) BETWEEN 2 AND 3 FROM "PathwayCohort" WHERE id = 'px-co-main'''' },
+]
+
+# --- when the database fails ----------------------------------------------------------------------
+
+# The first insert of an enrollment meets one that another request made, as if by a registration.
+[[scenario]]
+name = "enroll: the row appeared in between"
+step = [
+  { sql = '''
+    CREATE SEQUENCE px_tries;
+    CREATE FUNCTION px_taken() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF nextval('px_tries') < 2 THEN RAISE unique_violation USING MESSAGE = 'duplicate key value violates unique constraint "PathwayEnrollment_userId_cohortId_key"', DETAIL = 'Key ("userId", "cohortId")=(a, b) already exists.'; END IF;
+      RETURN NEW; END $$;
+    CREATE TRIGGER px_taken BEFORE INSERT ON "PathwayEnrollment" FOR EACH ROW EXECUTE FUNCTION px_taken()''' },
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "new_learner", expect = 200, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", as = "new_learner", json = { joinCode = "PXMAIN", version = "{{version}}" }, expect = 200 },
+  # Twice is once too often.
+  { sql = '''ALTER SEQUENCE px_tries INCREMENT BY -1 MINVALUE -99; DELETE FROM "PathwayEnrollment" WHERE "userId" = 'px-learner-new'''' },
+  { sql = '''SELECT nextval('px_tries')''' },
+  { post = "/api/pathways/enroll", as = "new_learner", json = { joinCode = "PXMAIN", version = "{{version}}" }, expect = 500 },
+]
+
+[[scenario]]
+name = "cohorts and invitations without the tables"
+step = [
+  { sql = 'ALTER TABLE "PathwayEnrollment" RENAME TO "PathwayEnrollment_off"' },
+  { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXMAIN", version = "x" }, expect = 500 },
+  # What was already changed is taken back.
+  { post = "/api/pathways/student/invitations/px-in-5/accept", as = "learner", expect = 500 },
+  { delete = "/api/pathways/facilitator/cohorts/px-co-main/learners/px-l01", as = "facilitator", expect = 500 },
+  { sql = 'ALTER TABLE "PathwayInvite" RENAME TO "PathwayInvite_off"' },
+  { post = ["/api/pathways/student/invitations/px-in-5/accept", "/api/pathways/student/invitations/px-in-5/decline"], as = "learner", expect = 500 },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", as = "facilitator", json = { email = "a@parity.example" }, expect = 500 },
+  { delete = "/api/pathways/facilitator/cohorts/px-co-main/invites/px-in-1", as = "facilitator", expect = 500 },
+  { sql = 'ALTER TABLE "PathwayCohort" RENAME TO "PathwayCohort_off"' },
+  { post = "/api/pathways/cohorts", as = "facilitator", json = { name = "N", band = "launch", trackIds = ["a"] }, expect = 500 },
+  { put = "/api/pathways/facilitator/cohorts/px-co-main", as = "facilitator", json = { name = "N" }, expect = 500 },
+  { post = ["/api/pathways/facilitator/cohorts/px-co-main/start", "/api/pathways/facilitator/cohorts/px-co-main/regenerate-code"], as = "facilitator", expect = 500 },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/notes", as = "facilitator", json = { text = "N" }, expect = 500 },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", as = "facilitator", json = { email = "a@parity.example" }, expect = 500 },
+]
+
+[[scenario]]
+name = "cohorts and invitations without a database"
+step = [
+  { db = "refuse" },
+  { post = "/api/pathways/cohorts", as = "facilitator", json = { name = "N", band = "launch", trackIds = ["a"] }, expect = 503 },
+  { post = "/api/pathways/cohorts", as = "facilitator", json = {}, expect = 503 },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/start", as = "facilitator", expect = 503 },
+  { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXMAIN" }, expect = 503 },
+  { post = "/api/pathways/student/invitations/px-in-5/accept", as = "learner", expect = 503 },
+  { delete = "/api/pathways/facilitator/cohorts/px-co-main/learners/px-l01", as = "facilitator", expect = 503 },
+  { db = "ok" },
+]

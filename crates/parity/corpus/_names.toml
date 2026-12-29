@@ -21,8 +21,12 @@ s02 = { id = "px-s02", role = "student", auth = "class_code" }
 no_sv = { id = "px-s02", role = "student", auth = "password", no_sv = true }
 idle_no_sv = { id = "px-idle", role = "teacher", no_sv = true }
 s03 = { id = "px-s03", role = "student" }
+# Enrolled in the full class, without any attempt at a check.
+s13 = { id = "px-s13", role = "student", auth = "class_code" }
 explorer = { id = "explorer-set2", role = "student", auth = "password" }
 s04 = { id = "px-s04", role = "student", auth = "class_code" }
+s05 = { id = "px-s05", role = "student" }
+s06 = { id = "px-s06", role = "student", auth = "class_code" }
 managed_alone = { id = "px-managed-alone", role = "student", auth = "password" }
 managed = { id = "px-managed", role = "student", auth = "password" }
 bio_upper = { id = "px-bio-upper", role = "student", auth = "class_code" }
@@ -31,10 +35,17 @@ bio_nowhere = { id = "px-bio-nowhere", role = "student", auth = "class_code" }
 bio_short = { id = "px-bio-short", role = "student", auth = "class_code" }
 bio_ai = { id = "px-bio-ai", role = "student", auth = "class_code" }
 bio_general = { id = "px-bio-general", role = "student", auth = "class_code" }
+ai_ready = { id = "px-ai-ready", role = "student", auth = "class_code" }
+quantum_ready = { id = "px-quantum-ready", role = "student", auth = "class_code" }
+fresh = { id = "px-fresh", role = "student", auth = "class_code" }
+almost = { id = "px-almost", role = "student", auth = "class_code" }
+behind = { id = "px-behind", role = "student", auth = "class_code" }
 seed_facilitator = { id = { sql = "SELECT id FROM \"User\" WHERE email = 'facilitator@test.com'" }, role = "teacher", auth = "password" }
 
 [vars]
 star_class = { sql = "SELECT id FROM \"Course\" WHERE \"joinCode\" = 'STARS1'" }
 eto_cohort = { sql = "SELECT id FROM \"PathwayCohort\" WHERE \"joinCode\" = 'ETO2026'" }
+# A variant for the lower band; those of the upper have fixed ids, `classroom-g35-…`.
+k2_variant = { sql = "SELECT v.id FROM \"ModuleVariant\" v JOIN \"ModuleFamily\" f ON f.id = v.\"familyId\" WHERE f.key = 'bridge' AND v.band = 'k2'" }
 marcus = { sql = "SELECT id FROM \"User\" WHERE email = 'marcus@test.com'" }
 long200 = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"

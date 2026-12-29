@@ -1,0 +1,113 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.\"cohortId\", i.status, i.\"expiresAt\" AS \"expiresAt: Date\",\n                      i.\"acceptedById\" = me.id AS \"mine?\", COALESCE(c.\"trackIds\", '{}') AS \"trackIds!\",\n                      e.status AS \"enrolled?\", e.source AS \"source?\",\n                      e.\"acceptedAt\" AS \"since?: Date\", e.\"trackBoundaries\"::text AS \"snapshot?: Json\"\n               FROM \"User\" me\n               JOIN \"PathwayInvite\" i ON i.email = lower(me.email)\n               JOIN \"PathwayCohort\" c ON c.id = i.\"cohortId\"\n               LEFT JOIN \"PathwayEnrollment\" e ON e.\"userId\" = me.id AND e.\"cohortId\" = c.id\n               WHERE me.id = $1 AND ($4 OR (me.role = $2 AND me.\"sessionVersion\" = $3)) AND i.id = $5\n                 AND (me.\"homeAccessEnabled\" AND me.\"managedByParent\"\n                      AND lower(me.\"parentEmail\") = lower(me.email)) IS NOT TRUE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cohortId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayInvite\"",
+            "name": "cohortId"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayInvite\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "expiresAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayInvite\"",
+            "name": "expiresAt"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "mine?",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "trackIds!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "enrolled?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "source?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "since?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "acceptedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "snapshot?: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "45a6a44b9b6fe8459e82956bb6d950645c39733e3dc4793e707aaf66ef4b8005"
+}

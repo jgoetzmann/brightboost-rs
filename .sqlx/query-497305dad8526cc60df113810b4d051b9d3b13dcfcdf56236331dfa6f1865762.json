@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(sum(\"durationMinutes\"), 0) AS \"minutes!\", count(id) AS \"sessions!\"\n           FROM \"PDSession\" WHERE \"teacherId\" = $1 AND NOT \"isTemplate\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "minutes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "sessions!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "497305dad8526cc60df113810b4d051b9d3b13dcfcdf56236331dfa6f1865762"
+}

@@ -1,0 +1,256 @@
+[[scenario]]
+name = "an adult is invited and sets up a home login"
+as = "teacher"
+step = [
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = " Adult@Parity.example ", currentPassword = "Password1", studentId = "px-s02" }, expect = 202, save_mail = { first = "token=([0-9a-f]+)" } },
+  # A second invitation ends the first.
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "second@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { second = "token=([0-9a-f]+)" } },
+  { post = "/api/auth/home-access/invite", as = "guest", json = { token = "{{first}}" }, expect = 410 },
+  { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{first}}", email = "home1@parity.example", password = "Homework1" }, expect = 410 },
+  { post = "/api/auth/home-access/invite", as = "guest", json = { token = "{{second}}" }, expect = 200 },
+  { get = "/api/auth/home-access/invite/{{second}}", as = "guest", expect = 200 },
+  # Refusals leave it open.
+  { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{second}}", email = "owner@parity.example", password = "Homework1" }, expect = 409 },
+  { get = "/api/get-progress", as = "s01", expect = 200 },
+  { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{second}}", email = " Home1@Parity.example", password = "Homework1", role = "admin" }, expect = 200 },
+  # It works once, and ends the sessions of the child.
+  { get = "/api/get-progress", as = "s01", expect = 403 },
+  { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{second}}", email = "home2@parity.example", password = "Homework2" }, expect = 409 },
+  { post = "/api/auth/home-access/invite", as = "guest", json = { token = "{{second}}" }, expect = 409 },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 409 },
+  { post = "/api/login", as = "guest", json = { email = "home1@parity.example", password = "Homework1" }, expect = 200, save = { home1 = "/token" } },
+  { get = "/api/get-progress", as = "raw:Bearer {{home1}}", expect = 200 },
+  # Without an icon the login by mail is the only one.
+  { post = "/api/teacher/courses/px-full/students/px-s03/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { third = "token=([0-9a-f]+)" } },
+  { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{third}}", email = "home3@parity.example", password = "{{times:97:é}}Aa1" }, expect = 200 },
+  { post = "/api/login", as = "guest", json = { email = "home3@parity.example", password = "{{times:97:é}}Aa1" }, expect = 200, save = { home3 = "/token" } },
+  { post = "/api/auth/home-access/credentials", as = "raw:Bearer {{home3}}", json = { currentPassword = "{{times:97:é}}Aa1", password = "Homework3" }, expect = 200 },
+  { get = "/api/get-progress", as = "raw:Bearer {{home3}}", expect = 403 },
+]
+
+[[scenario]]
+name = "an invitation that is refused"
+as = "teacher"
+step = [
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 400, but = [
+    { adultEmail = "" }, { adultEmail = "adult" }, { adultEmail = "{{times:242:e}}@parity.example" }, { adultEmail = "<absent>" }, { adultEmail = "<null>" }, { currentPassword = "" }, { currentPassword = "<absent>" }, { currentPassword = "{{times:101:x}}" }, { currentPassword = 1 }, { adultEmail = "x", currentPassword = "" },
+  ] },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", bodies = ["", "[]", "null", "{"], expect = 400 },
+  { post = ["/api/teacher/courses/px%20full/students/px-s01/home-access/invite", "/api/teacher/courses/px-full/students/{{times:51:x}}/home-access/invite"], json = {}, expect = 400 },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "password1" }, expect = 403, but = [{}, { currentPassword = "🦊" }] },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, as = { idle_no_sv = 403, admin = 403, student = 403, home = 403, class_code = 403, other_teacher = 404 } },
+  { post = ["/api/teacher/courses/px-gone/students/px-s01/home-access/invite", "/api/teacher/courses/px-theirs/students/px-s01/home-access/invite", "/api/teacher/courses/px-full/students/px-pin/home-access/invite", "/api/teacher/courses/px-full/students/nobody/home-access/invite", "/api/teacher/courses/px-full/students/px-idle/home-access/invite"], json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 404 },
+  # A child who has an address, a password or home access already.
+  { post = ["/api/teacher/courses/px-full/students/px-s05/home-access/invite", "/api/teacher/courses/px-small/students/px-pin/home-access/invite", "/api/teacher/courses/px-full/students/px-home/home-access/invite", "/api/teacher/courses/px-full/students/student-123/home-access/invite"], json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 409 },
+  { sql = """UPDATE "User" SET "homeAccessEnabled" = true WHERE id = 'px-s02'; UPDATE "User" SET name = $n$  <b>"O'Neil"&  Jr$n$ WHERE id = 'px-s04'; UPDATE "User" SET name = '' WHERE id = 'px-s06'""" },
+  { post = "/api/teacher/courses/px-full/students/px-s02/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 409 },
+  { post = ["/api/teacher/courses/px-full/students/px-s04/home-access/invite", "/api/teacher/courses/px-full/students/px-s06/home-access/invite", "/api/teacher/courses/px-full/students/px-s09/home-access/invite"], json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202 },
+  # The child leaves between the check and the write.
+  { together = [{ post = "/api/teacher/courses/px-full/students/px-s07/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" } }], hold = """DELETE FROM "Enrollment" WHERE "studentId" = 'px-s07'""", keep = true, statuses = { 404 = 1 } },
+  # The way of before is gone for everybody.
+  { post = "/api/auth/home-access/enable", json = { email = "x@parity.example", password = "Password1" }, as = { teacher = 410, student = 410, home = 410, class_pin = 410 } },
+  { post = "/api/auth/home-access/enable", bodies = ["", "[]"], expect = 410 },
+  { sql = 'ALTER TABLE "AuditLog" RENAME TO "AuditLog_off"' },
+  { post = "/api/teacher/courses/px-full/students/px-s08/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password2" }, expect = 403 },
+  { post = "/api/teacher/courses/px-full/students/px-s08/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202 },
+  { sql = 'ALTER TABLE "HomeAccessInvite" RENAME TO "HomeAccessInvite_off"' },
+  { post = "/api/teacher/courses/px-full/students/px-s08/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 500 },
+]
+
+[[scenario]]
+name = "an invitation when mail fails"
+as = "teacher"
+step = [
+  # Nothing may stay that nobody was told of. The invitation before it stays ended.
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { first = "token=([0-9a-f]+)" } },
+  { outside = { mail = "refuse" } },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 503 },
+  { outside = { mail = "reject" } },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 503 },
+  { outside = { mail = "ok" } },
+  { post = "/api/auth/home-access/invite", as = "guest", json = { token = "{{first}}" }, expect = 410 },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { last = "token=([0-9a-f]+)" } },
+  { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{last}}", email = "home1@parity.example", password = "Homework1" }, expect = 200 },
+]
+
+[[scenario]]
+name = "a proof that is refused"
+step = [
+  { post = "/api/auth/home-access/invite", json = { token = "px-i-open" }, expect = 200 },
+  { post = "/api/auth/home-access/invite", json = { token = "px-i-used" }, expect = 409 },
+  { post = "/api/auth/home-access/invite", json = { token = "px-i-revoked" }, expect = 410, but = [{}, { token = "px-i-expired" }, { token = "px-i-loose" }, { token = "px-i-nowhere" }, { token = "px-i-moved" }] },
+  { post = "/api/auth/home-access/invite", json = { token = "nope" }, expect = 404, but = [{}, { token = " " }, { token = "{{long200}}" }, { token = "px-i-open " }] },
+  { post = "/api/auth/home-access/invite", from = 1, json = { token = "" }, expect = 400, but = [{}, { token = "<absent>" }, { token = "<null>" }, { token = 1 }, { token = ["px-i-open"] }, { token = "{{long200}}x" }] },
+  { post = "/api/auth/home-access/invite", from = 1, bodies = ["", "[]", "\"px-i-open\"", "null", "{"], expect = 400 },
+  { post = "/api/auth/home-access/accept", from = 2, json = { token = "px-i-open", email = "new1@parity.example", password = "Homework1" }, expect = 409, but = [{}, { token = "px-i-used" }] },
+  { post = "/api/auth/home-access/accept", from = 2, json = { token = "px-i-revoked", email = "new1@parity.example", password = "Homework1" }, expect = 410, but = [{}, { token = "px-i-expired" }, { token = "px-i-loose" }, { token = "px-i-nowhere" }, { token = "px-i-moved" }] },
+  { post = "/api/auth/home-access/accept", from = 2, json = { token = "nope", email = "new1@parity.example", password = "Homework1" }, expect = 404 },
+  { post = "/api/auth/home-access/accept", from = 3, json = { token = "px-i-open", email = "new1@parity.example", password = "Homework1" }, expect = 400, but = [
+    { token = "" }, { token = "{{long200}}x" }, { token = "<absent>" }, { email = "" }, { email = "new1" }, { email = "{{times:242:e}}@parity.example" }, { email = "<null>" }, { email = "<absent>" }, { password = "" }, { password = "Homew1" }, { password = "homework1" }, { password = "HOMEWORK1" }, { password = "Homework" }, { password = "{{times:101:x}}" }, { password = "<absent>" }, { password = 1 }, { token = 1, email = "x", password = "" },
+  ] },
+  { post = "/api/auth/home-access/accept", from = 4, bodies = ["", "[]", "null", "{"], expect = 400 },
+  # A token from an old session is not looked at.
+  { post = "/api/auth/home-access/invite", as = "bad:expired", json = { token = "px-i-open" }, expect = 200 },
+  { sql = 'ALTER TABLE "HomeAccessInvite" RENAME TO "HomeAccessInvite_off"' },
+  { post = "/api/auth/home-access/invite", from = 4, json = { token = "px-i-open" }, expect = 500 },
+  { post = "/api/auth/home-access/accept", from = 4, json = { token = "px-i-open", email = "new1@parity.example", password = "Homework1" }, expect = 500 },
+]
+
+[[scenario]]
+name = "homeAccessProofLimiter counts the refusals of three endpoints together"
+step = [
+  { post = "/api/auth/home-access/invite", json = { token = "px-i-open" }, expect = 200, repeat = 3 },
+  { post = "/api/auth/home-access/invite", json = { token = "nope" }, expect = 404, repeat = 7 },
+  { get = "/api/auth/home-access/invite/nope", expect = 404, repeat = 7 },
+  { post = "/api/auth/home-access/accept", json = {}, expect = 400, repeat = 6 },
+  { post = ["/api/auth/home-access/invite", "/api/auth/home-access/accept"], json = { token = "px-i-open" }, expect = 429 },
+  { post = "/api/auth/home-access/invite", from = 1, json = { token = "px-i-open" }, expect = 200 },
+]
+
+[[scenario]]
+name = "an invitation accepted twice at once"
+as = "teacher"
+step = [
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { proof = "token=([0-9a-f]+)" } },
+  { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home1@parity.example", password = "Homework1" }, parallel = 3, chance = true, statuses = { 200 = 1, 409 = 2 } },
+  { holds = """SELECT count(*) = 1 FROM "User" u JOIN "HomeAccessInvite" i ON i."studentId" = u.id WHERE u.id = 'px-s01' AND u.email = 'home1@parity.example' AND i."usedAt" IS NOT NULL""" },
+  # Two addresses for one invitation: one of them, whole.
+  { post = "/api/teacher/courses/px-full/students/px-s02/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { proof = "token=([0-9a-f]+)" } },
+  { together = [
+    { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home2@parity.example", password = "Homework1" } },
+    { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home3@parity.example", password = "Homework1" } },
+  ], chance = true, statuses = { 200 = 1, 409 = 1 } },
+  { holds = """SELECT count(*) = 1 FROM "User" WHERE email IN ('home2@parity.example', 'home3@parity.example')""" },
+  # Two children, one address.
+  { post = "/api/teacher/courses/px-full/students/px-s03/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { three = "token=([0-9a-f]+)" } },
+  { post = "/api/teacher/courses/px-full/students/px-s04/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { four = "token=([0-9a-f]+)" } },
+  { together = [
+    { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{three}}", email = "home4@parity.example", password = "Homework1" } },
+    { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{four}}", email = "home4@parity.example", password = "Homework1" } },
+  ], chance = true, statuses = { 200 = 1, 409 = 1 } },
+  { holds = """SELECT count(*) = 1 FROM "HomeAccessInvite" WHERE "studentId" IN ('px-s03', 'px-s04') AND "usedAt" IS NOT NULL""" },
+]
+
+[[scenario]]
+name = "an invitation whose ground goes while it is accepted"
+as = "teacher"
+step = [
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { proof = "token=([0-9a-f]+)" } },
+  # Each is checked again under its lock: the place in the class, the class, its teacher, the invitation, the child.
+  { together = [{ post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home1@parity.example", password = "Homework1" } }], hold = """UPDATE "Course" SET "teacherId" = 'px-other' WHERE id = 'px-full'""", keep = true, statuses = { 410 = 1 } },
+  { sql = """UPDATE "Course" SET "teacherId" = 'px-owner' WHERE id = 'px-full'""" },
+  { together = [{ post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home1@parity.example", password = "Homework1" } }], hold = """UPDATE "User" SET role = 'admin' WHERE id = 'px-owner'""", keep = true, statuses = { 410 = 1 } },
+  { sql = """UPDATE "User" SET role = 'teacher' WHERE id = 'px-owner'""" },
+  { sql = """UPDATE "User" SET "sessionVersion" = 0 WHERE id = 'px-owner'""" },
+  { together = [{ post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home1@parity.example", password = "Homework1" } }], hold = """UPDATE "HomeAccessInvite" SET "revokedAt" = '2026-01-01' WHERE "studentId" = 'px-s01'""", keep = true, statuses = { 410 = 1 } },
+  { sql = """UPDATE "HomeAccessInvite" SET "revokedAt" = NULL WHERE "studentId" = 'px-s01'""" },
+  { together = [{ post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home1@parity.example", password = "Homework1" } }], hold = """UPDATE "HomeAccessInvite" SET "enrollmentId" = NULL WHERE "studentId" = 'px-s01'""", keep = true, statuses = { 410 = 1 } },
+  { sql = """UPDATE "HomeAccessInvite" SET "enrollmentId" = 'px-e-full-px-s01' WHERE "studentId" = 'px-s01'""" },
+  { together = [{ post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home1@parity.example", password = "Homework1" } }], hold = """UPDATE "User" SET email = 'taken@parity.example' WHERE id = 'px-s01'""", keep = true, statuses = { 409 = 1 } },
+  { sql = """UPDATE "User" SET email = NULL WHERE id = 'px-s01'""" },
+  # An acceptance that was first is not undone when the child leaves.
+  { together = [{ post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home1@parity.example", password = "Homework1" } }], hold = """DELETE FROM "Enrollment" WHERE id = 'px-e-full-px-s01'""", statuses = { 200 = 1 } },
+  { sql = """DELETE FROM "Enrollment" WHERE id = 'px-e-full-px-s01'""" },
+  { post = "/api/login", as = "guest", json = { email = "home1@parity.example", password = "Homework1" }, expect = 200 },
+  { post = "/api/teacher/courses/px-full/students/px-s02/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { proof = "token=([0-9a-f]+)" } },
+  { together = [{ post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home2@parity.example", password = "Homework1" } }], hold = """DELETE FROM "Enrollment" WHERE id = 'px-e-full-px-s02'""", keep = true, statuses = { 410 = 1 } },
+  { holds = """SELECT email IS NULL FROM "User" WHERE id = 'px-s02'""" },
+]
+
+[[scenario]]
+name = "an invitation accepted while the class is deleted"
+as = "teacher"
+step = [
+  { post = "/api/teacher/courses", json = { name = "First" }, expect = 201, save = { one = "/id" } },
+  { post = "/api/teacher/courses", json = { name = "Second" }, expect = 201, save = { two = "/id" } },
+  { sql = """INSERT INTO "Enrollment" (id, "studentId", "courseId") VALUES ('px-one', 'px-s01', '{{one}}'), ('px-two', 'px-s02', '{{two}}')""" },
+  { post = "/api/teacher/courses/{{one}}/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { first = "token=([0-9a-f]+)" } },
+  { post = "/api/teacher/courses/{{two}}/students/px-s02/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { second = "token=([0-9a-f]+)" } },
+  # Accepted first, the login stays; deleted first, there is none.
+  { together = [
+    { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{first}}", email = "home1@parity.example", password = "Homework1" } },
+    { delete = "/api/teacher/courses/{{one}}" },
+  ], hold = """SELECT 1 FROM "Enrollment" WHERE id = 'px-one' FOR UPDATE""", statuses = { 200 = 2 } },
+  { together = [
+    { delete = "/api/teacher/courses/{{two}}" },
+    { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{second}}", email = "home2@parity.example", password = "Homework1" } },
+  ], hold = """SELECT 1 FROM "Enrollment" WHERE id = 'px-two' FOR UPDATE""", statuses = { 200 = 1, 410 = 1 } },
+  { holds = """SELECT count(*) = 1 FROM "User" WHERE email IN ('home1@parity.example', 'home2@parity.example')""" },
+]
+
+[[scenario]]
+name = "changing the home login"
+as = "home"
+step = [
+  { post = "/api/auth/home-access/credentials", json = { currentPassword = "Password1", parentEmail = " Other@Parity.example " }, expect = 200 },
+  # The parent's address ends every session, so each change begins with a sign-in.
+  { get = "/api/profile", expect = 403 },
+  { post = "/api/login", as = "guest", json = { email = "home@parity.example", password = "Password1" }, expect = 200, save = { home = "/token" } },
+  { post = "/api/auth/home-access/credentials", as = "raw:Bearer {{home}}", json = { currentPassword = "Password1", parentEmail = "" }, expect = 200 },
+  { post = "/api/login", as = "guest", json = { email = "home@parity.example", password = "Password1" }, expect = 200, save = { home = "/token" } },
+  { post = "/api/auth/home-access/credentials", as = "raw:Bearer {{home}}", json = { currentPassword = "Password1", managedByParent = true }, expect = 200 },
+  { post = "/api/auth/home-access/credentials", as = "raw:Bearer {{home}}", json = { currentPassword = "Password1", email = "HOME@parity.example" }, expect = 200 },
+  { post = "/api/auth/home-access/credentials", as = "raw:Bearer {{home}}", json = { currentPassword = "Password1", email = "owner@parity.example" }, expect = 409, but = [{}, { managedByParent = false, password = "Homework1" }] },
+  { post = "/api/auth/home-access/credentials", as = "raw:Bearer {{home}}", json = { currentPassword = "Password1", managedByParent = false }, expect = 200 },
+  { post = "/api/login", as = "guest", json = { email = "home@parity.example", password = "Password1" }, expect = 200, save = { home = "/token" } },
+  { post = "/api/auth/home-access/credentials", as = "raw:Bearer {{home}}", json = { currentPassword = "Password1", email = "moved@parity.example", password = "Homework1", parentEmail = "p@parity.example", managedByParent = true, homeAccessEnabled = false, xp = 7 }, expect = 200 },
+  { post = "/api/login", as = "guest", json = { email = "home@parity.example", password = "Password1" }, expect = 401 },
+  { post = "/api/login", as = "guest", json = { email = "moved@parity.example", password = "Homework1" }, expect = 200, save = { home = "/token" } },
+  { post = "/api/auth/home-access/credentials", as = "raw:Bearer {{home}}", json = { currentPassword = "Homework1", password = "Homework1" }, expect = 200 },
+]
+
+[[scenario]]
+name = "a change to the home login that is refused"
+as = "home"
+step = [
+  { post = "/api/auth/home-access/credentials", json = { currentPassword = "Password1" }, expect = 400, but = [
+    {}, { note = 1 }, { currentPassword = "" }, { currentPassword = "<absent>" }, { currentPassword = "{{times:101:x}}" }, { currentPassword = 1 }, { email = "" }, { email = "x" }, { email = "<null>" }, { email = "{{times:242:e}}@parity.example" }, { password = "" }, { password = "homework1" }, { password = "HOMEWORK1" }, { password = "Homework" }, { password = "{{times:101:x}}" }, { password = "<null>" },
+    { parentEmail = " " }, { parentEmail = "x" }, { parentEmail = "<null>" }, { parentEmail = 1 }, { parentEmail = "{{times:242:e}}@parity.example" }, { managedByParent = "true" }, { managedByParent = "<null>" }, { managedByParent = 0 }, { currentPassword = 1, email = "x", password = "" },
+  ] },
+  { post = "/api/auth/home-access/credentials", bodies = ["", "[]", "null", "{"], expect = 400 },
+  { post = "/api/auth/home-access/credentials", json = { currentPassword = "password1", email = "moved@parity.example" }, expect = 403, but = [{}, { email = "<absent>" }, { currentPassword = "🦊" }] },
+  { post = "/api/auth/home-access/credentials", json = { currentPassword = "Password1", email = "moved@parity.example" }, as = { teacher = 403, admin = 403, class_pin = 403, class_code = 403, s03 = 403, lonely = 403, managed = 403, student = 403 } },
+  # Another change was first: this one no longer knows the password, or finds the address gone.
+  { together = [{ post = "/api/auth/home-access/credentials", json = { currentPassword = "Password1", email = "moved@parity.example" } }], hold = """UPDATE "User" SET password = 'x' WHERE id = 'px-home'""", keep = true, statuses = { 403 = 1 } },
+  { sql = """UPDATE "User" SET password = (SELECT password FROM "User" WHERE id = 'px-owner') WHERE id = 'px-home'""" },
+  { sql = """UPDATE "User" SET "sessionVersion" = 0 WHERE id = 'px-home'""" },
+  { sql = 'ALTER TABLE "AuditLog" RENAME TO "AuditLog_off"' },
+  { post = "/api/auth/home-access/credentials", json = { currentPassword = "Password2", managedByParent = true }, expect = 403 },
+  { post = "/api/auth/home-access/credentials", json = { currentPassword = "Password1", managedByParent = true }, expect = 200 },
+]
+
+[[scenario]]
+name = "two changes of the home login at once"
+as = "home"
+step = [
+  # One password: whoever is second finds it changed, or finds the session over.
+  { together = [
+    { post = "/api/auth/home-access/credentials", json = { currentPassword = "Password1", password = "Homework1" } },
+    { post = "/api/auth/home-access/credentials", json = { currentPassword = "Password1", password = "Homework2" } },
+  ], hold = """SELECT 1 FROM "User" WHERE id = 'px-home' FOR UPDATE""", statuses = { 200 = 1, 403 = 1 } },
+  { post = "/api/login", as = "guest", json = { email = "home@parity.example", password = "Homework1" }, expect = 200 },
+]
+
+[[scenario]]
+name = "sensitiveOpsLimiter counts both endpoints"
+as = "teacher"
+step = [
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = {}, expect = 400, repeat = 25 },
+  { post = "/api/auth/home-access/credentials", as = "home", json = {}, expect = 400, repeat = 25 },
+  { post = "/api/auth/home-access/credentials", as = "home", json = {}, expect = 429 },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = {}, expect = 429 },
+  { post = "/api/auth/home-access/enable", json = {}, expect = 410 },
+  { post = "/api/auth/home-access/credentials", as = "guest", json = {}, expect = 401 },
+]
+
+[[scenario]]
+name = "mail that never answers"
+step = [
+  # The mail library gives up on a silent server after half a minute, and the answers wait for it.
+  { outside = { mail = "stall" } },
+  { together = [
+    { post = "/api/forgot-password", json = { email = "lonely@parity.example" } },
+    { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", as = "teacher", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" } },
+  ], statuses = { 200 = 1, 503 = 1 } },
+  { holds = """SELECT count(*) = 0 FROM "HomeAccessInvite" WHERE "studentId" = 'px-s01'""" },
+]

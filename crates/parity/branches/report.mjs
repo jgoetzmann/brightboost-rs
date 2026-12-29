@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * Reads the V8 coverage of a corpus run and says which branches of the read endpoints it missed.
+ * Reads the V8 coverage of a corpus run and says which branches of the endpoints below it missed.
  *
  *   node report.mjs ROOT COVERAGE_DIR UNREACHED < routes.json     (use `cargo bright coverage`)
  *
- * In scope is what a step 2 route can run: its handler and middleware, every top-level function or
- * class they name, directly or through another file of the backend, and the middleware of the whole
- * application. Names are followed without asking whether the call happens, so the scope errs on the
- * large side. What a file does once, while it loads, is not measured. A branch that stays uncovered must be in UNREACHED with its reason, and an entry
+ * In scope is what a step 2 route, or any route of a file in WHOLE, can run: its handler and
+ * middleware, every top-level function or class they name, directly or through another file of the
+ * backend, and the middleware of the whole application. Names are followed without asking whether
+ * the call happens, so the scope errs on the large side. What a file does once, while it loads, is
+ * not measured. A branch that stays uncovered must be in UNREACHED with its reason, and an entry
  * there that is covered after all is an error too.
  */
 import fs from "node:fs";
@@ -173,8 +174,24 @@ function barrel(file) {
   ].map((m) => fs.realpathSync(link.resolve(m[1])));
 }
 
-const reads = routes.filter((r) => r.step === 2);
-let handlers = 0;
+/** Files whose writing endpoints have cases for every branch too. */
+const WHOLE = ["backend/src/routes/pathways.ts"];
+const measured = routes.filter((r) => r.step === 2 || WHOLE.includes(r.source));
+const found = new Set();
+/** The path of a registration as a pattern; a `${part}` of it stands for any text. */
+function pattern(node, inRouter) {
+  // Only the static frontend is served by one, and it is no endpoint.
+  if (node.regex) return /$^/;
+  const quote = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts =
+    node.type === "TemplateLiteral"
+      ? node.quasis.map((q) => q.value.cooked)
+      : [node.value];
+  // A "/" inside a router is the place where the router is mounted.
+  return inRouter && parts.join("") === "/"
+    ? /^/
+    : new RegExp(`(^|[^/])${parts.map(quote).join("[^/]+")}$`);
+}
 const VERBS = ["get", "post", "put", "patch", "delete", "options"];
 for (const source of new Set(routes.map((r) => r.source))) {
   const file = path.join(
@@ -192,21 +209,20 @@ for (const source of new Set(routes.map((r) => r.source))) {
         return;
       if (!["app", "router"].includes(callee.object.name)) return;
       const verb = callee.property.name;
-      const at = typeof args[0]?.value === "string" ? args[0].value : null;
       const route =
         VERBS.includes(verb) &&
         args.length > 1 &&
         args[0].type !== "Identifier";
-      // The mount point is the whole path of a "/" inside a router.
-      const read =
-        route &&
-        at &&
-        verb === "get" &&
-        reads.some(
-          (r) => r.source === source && (r.path.endsWith(at) || at === "/"),
-        );
-      if (read) handlers += 1;
-      if (read || (!route && verb !== "listen"))
+      const path = route && pattern(args[0], callee.object.name === "router");
+      const serves = measured.filter(
+        (r) =>
+          route &&
+          r.source === source &&
+          r.method.toLowerCase() === verb &&
+          path.test(r.path),
+      );
+      for (const r of serves) found.add(r);
+      if (serves.length || (!route && verb !== "listen"))
         for (const a of args) reach(file, a);
     },
   });
@@ -312,10 +328,9 @@ for (const u of unreached)
     problems.push(
       `unreached.json lists a branch that is covered or gone: ${u.file} ${u.branch}\n    ${u.line}`,
     );
-if (handlers !== reads.length)
-  problems.push(
-    `${reads.length} read routes in the ledger, ${handlers} handlers found`,
-  );
+for (const r of measured)
+  if (!found.has(r))
+    problems.push(`no handler found for ${r.method} ${r.path} in ${r.source}`);
 
 const sum = table.reduce(
   (a, r) => a.map((v, i) => (i ? v + r[i] : "total")),
@@ -336,6 +351,6 @@ for (const [reason, n] of reasons)
   console.log(`${String(n).padStart(4)}  ${reason}`);
 if (problems.length) console.log(`\n${problems.join("\n")}`);
 console.log(
-  `\n${processes} server runs, ${handlers} read handlers, ${problems.length} unexplained`,
+  `\n${processes} server runs, ${found.size} endpoints, ${problems.length} unexplained`,
 );
 process.exit(problems.length ? 1 : 0);

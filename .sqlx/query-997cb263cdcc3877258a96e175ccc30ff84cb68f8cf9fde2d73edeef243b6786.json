@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH course AS (\n             SELECT c.id, c.name, EXISTS (\n               SELECT 1 FROM \"Enrollment\" e WHERE e.\"studentId\" = $1 AND e.\"courseId\" = c.id\n             ) AS already\n             FROM \"Course\" c WHERE c.\"joinCode\" = $5 AND ($4 OR EXISTS (\n               SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ), joined AS (\n             INSERT INTO \"Enrollment\" (id, \"studentId\", \"courseId\", \"enrolledAt\")\n             SELECT $6, $1, id, $7 FROM course WHERE NOT already\n           )\n           SELECT id, name, already AS \"already!\" FROM course",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "already!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "997cb263cdcc3877258a96e175ccc30ff84cb68f8cf9fde2d73edeef243b6786"
+}

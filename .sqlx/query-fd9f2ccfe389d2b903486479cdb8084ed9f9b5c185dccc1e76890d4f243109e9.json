@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id AS \"courseId!\", c.name AS \"courseName!\", c.\"gradeBand\" AS \"gradeBand!\",\n                  c.kind AS \"kind!\", e.\"enrolledAt\" AS \"enrolledAt: Date\"\n           FROM \"Enrollment\" e\n           LEFT JOIN LATERAL (\n             SELECT id, name, \"gradeBand\", kind FROM \"Course\"\n             WHERE id = e.\"courseId\" OFFSET 0) c ON true\n           WHERE e.\"studentId\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "courseId!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "courseName!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "gradeBand!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "gradeBand"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "enrolledAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Enrollment\"",
+            "name": "enrolledAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "fd9f2ccfe389d2b903486479cdb8084ed9f9b5c185dccc1e76890d4f243109e9"
+}

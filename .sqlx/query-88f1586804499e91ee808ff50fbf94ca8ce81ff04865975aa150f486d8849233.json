@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id FROM \"Enrollment\" e\n           JOIN \"Course\" c ON c.id = e.\"courseId\"\n           JOIN \"User\" t ON t.id = c.\"teacherId\"\n           WHERE e.id = $1 AND e.\"studentId\" = $2 AND e.\"courseId\" = $3\n             AND c.\"teacherId\" = $4 AND t.role = 'teacher'\n           FOR SHARE OF e, c, t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Enrollment\"",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "88f1586804499e91ee808ff50fbf94ca8ce81ff04865975aa150f486d8849233"
+}

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"ExperimentAssignment\" (id, \"experimentId\", \"userId\", variant, \"assignedAt\")\n           VALUES ($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "91144b98b37aa217d83ec257e113cae766873cd699c554798fcbb5acf6a42c93"
+}

@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.slug AS \"slug?\", count(*) AS \"count!\"\n           FROM \"Activity\" a\n           JOIN \"Lesson\" l ON l.id = a.\"lessonId\"\n           JOIN \"Unit\" u ON u.id = l.\"unitId\"\n           JOIN \"Module\" m ON m.id = u.\"moduleId\"\n           WHERE m.slug IN (SELECT \"moduleSlug\" FROM \"Progress\"\n                            WHERE \"studentId\" = $1 AND status = 'COMPLETED')\n           GROUP BY m.slug\n           UNION ALL\n           SELECT NULL, count(*) FROM \"PulseResponse\" WHERE \"respondentId\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "52c9a8bb2cacf39d35ed3c805772e687befd69b0516cb42d5c7bc91b2ad9745a"
+}

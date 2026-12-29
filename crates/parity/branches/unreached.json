@@ -234,6 +234,66 @@
     "reason": "every caller passes the argument"
   },
   {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "const body = ((_a = req.body) !== null && _a !== void 0 ? _a : {});",
+    "reason": "the body parser leaves an object or refuses"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "data.startDate = parsed.data.startDate",
+    "reason": "the schema refuses an empty text"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "data.endDate = parsed.data.endDate ? new Date(parsed.data.endDate) : null;",
+    "reason": "the schema refuses an empty text"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "else",
+    "line": "if (!conflict)",
+    "reason": "needs a random code that another cohort has"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "? yes",
+    "line": "author: (_b = author === null || author === void 0 ? void 0 : author.name) !== null && _b !== void 0 ? _b : \"Facilitator\",",
+    "reason": "the session check found the account, and its name is required in the database schema"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": ": no",
+    "line": "author: (_b = author === null || author === void 0 ? void 0 : author.name) !== null && _b !== void 0 ? _b : \"Facilitator\",",
+    "reason": "the session check found the account, and its name is required in the database schema"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "? yes",
+    "line": "rawEmail: (_a = req.body) === null || _a === void 0 ? void 0 : _a.email,",
+    "reason": "the body parser leaves an object or refuses"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "&& left is false",
+    "line": "if (after &&",
+    "reason": "the row was stored a moment before, and nothing deletes it"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "? yes",
+    "line": "const since = scope === null || scope === void 0 ? void 0 : scope.sinceByUser.get(userId);",
+    "reason": "the scope is missing only for a cohort id, and none is given"
+  },
+  {
+    "file": "routes/pathways.js",
+    "branch": "|| left is true",
+    "line": "if (!scope || !since) {",
+    "reason": "the scope is missing only for a cohort id, and none is given"
+  },
+  {
     "file": "server.js",
     "branch": "if",
     "line": "if (res.headersSent)",
@@ -282,10 +342,46 @@
     "reason": "needs a row to vanish between two statements of one request"
   },
   {
-    "file": "services/homeAccess.js",
+    "file": "services/gamification.js",
     "branch": "if",
-    "line": "if (lock) {",
-    "reason": "only a write endpoint passes the arguments that lead here"
+    "line": "if (amount <= 0) {",
+    "reason": "every award and badge is worth something"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": ": no",
+    "line": "sourceRefId: sourceRefId !== null && sourceRefId !== void 0 ? sourceRefId : null,",
+    "reason": "every caller names what the award is for"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": "if",
+    "line": "if (!def)",
+    "reason": "every caller names a badge of the catalog"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": "? yes",
+    "line": "if (gap === 2 && ((_a = fresh === null || fresh === void 0 ? void 0 : fresh.streakFreezesAvailable) !== null && _a !== void 0 ? _a : 0) > 0) {",
+    "reason": "the row was found or made at the start, and its columns are required in the database schema"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": ": no",
+    "line": "if (gap === 2 && ((_a = fresh === null || fresh === void 0 ? void 0 : fresh.streakFreezesAvailable) !== null && _a !== void 0 ? _a : 0) > 0) {",
+    "reason": "the row was found or made at the start, and its columns are required in the database schema"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": "? yes",
+    "line": "const longest = Math.max((_a = state === null || state === void 0 ? void 0 : state.longestStreak) !== null && _a !== void 0 ? _a : 0, newStreak);",
+    "reason": "the row was found or made at the start, and its columns are required in the database schema"
+  },
+  {
+    "file": "services/gamification.js",
+    "branch": ": no",
+    "line": "const longest = Math.max((_a = state === null || state === void 0 ? void 0 : state.longestStreak) !== null && _a !== void 0 ? _a : 0, newStreak);",
+    "reason": "the row was found or made at the start, and its columns are required in the database schema"
   },
   {
     "file": "services/homeAccess.js",
@@ -349,12 +445,6 @@
   },
   {
     "file": "services/pathwaysAccess.js",
-    "branch": "if",
-    "line": "if (lock)",
-    "reason": "only a write endpoint passes the arguments that lead here"
-  },
-  {
-    "file": "services/pathwaysAccess.js",
     "branch": "? yes",
     "line": "enrollment: { state, acceptedAt: null, source: (_a = row === null || row === void 0 ? void 0 : row.source) !== null && _a !== void 0 ? _a : null },",
     "reason": "the state is revoked only when there is a row, and source is required in the schema"
@@ -373,12 +463,6 @@
   },
   {
     "file": "services/pathwaysAccess.js",
-    "branch": "called",
-    "line": "async function lockEnrollmentRow(tx, userId, cohortId) {",
-    "reason": "only a write endpoint passes the arguments that lead here"
-  },
-  {
-    "file": "services/pathwaysAccess.js",
     "branch": "? yes",
     "line": "if (!(user === null || user === void 0 ? void 0 : user.email))",
     "reason": "needs a row to vanish between two statements of one request"
@@ -390,10 +474,34 @@
     "reason": "the keys of one object are never equal"
   },
   {
-    "file": "services/progress.js",
+    "file": "services/pathwaysAccess.js",
     "branch": "if",
-    "line": "if (!advanced)",
-    "reason": "the caller passes the constants of the Reedlight lesson, which match"
+    "line": "if (row.status === \"revoked\") {",
+    "reason": "every writer of this row holds the same advisory lock, so nobody changes it in between"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": "|| left is true",
+    "line": "if (confirmed.count !== 1 || row.status === \"revoked\") {",
+    "reason": "every writer of this row holds the same advisory lock, so nobody changes it in between"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": "if",
+    "line": "if (confirmed.count !== 1 || row.status === \"revoked\") {",
+    "reason": "every writer of this row holds the same advisory lock, so nobody changes it in between"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": "? yes",
+    "line": "const trackIds = (_a = cohort === null || cohort === void 0 ? void 0 : cohort.trackIds) !== null && _a !== void 0 ? _a : [];",
+    "reason": "an invitation has a cohort, and Prisma reads a missing list as an empty one"
+  },
+  {
+    "file": "services/pathwaysAccess.js",
+    "branch": ": no",
+    "line": "const trackIds = (_a = cohort === null || cohort === void 0 ? void 0 : cohort.trackIds) !== null && _a !== void 0 ? _a : [];",
+    "reason": "an invitation has a cohort, and Prisma reads a missing list as an empty one"
   },
   {
     "file": "services/progress.js",
@@ -405,24 +513,6 @@
     "file": "services/progress.js",
     "branch": "if",
     "line": "if (activity.id !== advanced.activityId ||",
-    "reason": "the caller passes the constants of the Reedlight lesson, which match"
-  },
-  {
-    "file": "services/progress.js",
-    "branch": "&& left is false",
-    "line": "if (\"prerequisite\" in advanced && !completedIds.has(advanced.prerequisite)) {",
-    "reason": "the caller passes the constants of the Reedlight lesson, which match"
-  },
-  {
-    "file": "services/progress.js",
-    "branch": "? yes",
-    "line": ": advanced.specialty === \"QUANTUM\"",
-    "reason": "the caller passes the constants of the Reedlight lesson, which match"
-  },
-  {
-    "file": "services/progress.js",
-    "branch": "? yes",
-    "line": "throw new ProgressWriteError(403, advanced.specialty === \"AI\"",
     "reason": "the caller passes the constants of the Reedlight lesson, which match"
   },
   {

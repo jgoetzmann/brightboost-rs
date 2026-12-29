@@ -1,0 +1,139 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id AS \"id?\", a.kind::text, t.id AS \"template?\", t.title AS \"title?\",\n                  t.\"gradeRange\" AS \"gradeRange?\", t.subject AS \"subject?\", mine.id AS \"attempt?\",\n                  mine.score AS \"score?\", mine.\"totalQuestions\" AS \"total?\",\n                  mine.\"createdAt\" AS \"takenAt?: Date\",\n                  a.kind = 'POST' AND NOT EXISTS (\n                    SELECT 1 FROM \"BenchmarkAttempt\" done\n                    JOIN \"BenchmarkAssignment\" pre ON pre.id = done.\"assignmentId\"\n                    WHERE done.\"studentId\" = $1 AND pre.\"courseId\" = $2 AND pre.kind = 'PRE'\n                      AND pre.\"templateId\" = a.\"templateId\") AS \"locked?\"\n           FROM (SELECT 1 FROM \"Enrollment\" WHERE \"studentId\" = $1 AND \"courseId\" = $2) enrolled\n           LEFT JOIN \"BenchmarkAssignment\" a ON a.\"courseId\" = $2 AND a.status = 'OPEN'\n           LEFT JOIN \"BenchmarkTemplate\" t ON t.id = a.\"templateId\"\n           LEFT JOIN \"BenchmarkAttempt\" mine\n             ON mine.\"assignmentId\" = a.id AND mine.\"studentId\" = $1\n           ORDER BY a.\"createdAt\" ASC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAssignment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "template?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "title?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "gradeRange?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "gradeRange"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "subject?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "attempt?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "score?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "score"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "total?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "totalQuestions"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "takenAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "locked?",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "d012d672e0009731a466c532791c0c7306b681c9c30f65f75cf05acb472099bd"
+}

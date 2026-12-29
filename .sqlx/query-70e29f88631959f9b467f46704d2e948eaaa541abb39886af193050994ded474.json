@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT meta::text AS \"meta: Json\" FROM \"GamePersonalBest\"\n           WHERE \"studentId\" = $1 AND \"gameKey\" = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "meta: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "70e29f88631959f9b467f46704d2e948eaaa541abb39886af193050994ded474"
+}

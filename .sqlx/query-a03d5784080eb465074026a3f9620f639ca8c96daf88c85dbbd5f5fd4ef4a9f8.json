@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH shelf AS NOT MATERIALIZED (\n             SELECT id, content, \"updatedAt\" FROM \"Creation\"\n             WHERE \"courseId\" = $3 AND \"authorId\" = $4 AND type = $5)\n           SELECT c.content::text AS \"content: Json\", c.\"updatedAt\" AS \"updatedAt?: Date\",\n                  EXISTS (SELECT 1 FROM shelf WHERE id = $2) AS \"has_parent!\"\n           FROM (VALUES (1)) one LEFT JOIN shelf c ON c.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "content: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "updatedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "has_parent!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "a03d5784080eb465074026a3f9620f639ca8c96daf88c85dbbd5f5fd4ef4a9f8"
+}

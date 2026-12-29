@@ -1,0 +1,21 @@
+[[scenario]]
+name = "giving feedback"
+as = "student"
+step = [
+  { post = "/api/feedback", json = { role = "parent", liked = "Everything 🦊", confused = "<nothing>", strongest = "\t", pilotInterest = "high", wantsFollowUp = true, email = "someone@parity.example", userId = "px-other" }, expect = 201, but = [
+    {}, { pilotInterest = "medium", wantsFollowUp = false }, { pilotInterest = "low", wantsFollowUp = "<absent>" }, { pilotInterest = "na", email = "" }, { pilotInterest = "<absent>", email = "<absent>" }, { role = "", liked = "", confused = "", strongest = "" },
+    { role = "{{times:50:r}}", liked = "{{times:2000:l}}", confused = "{{times:2000:c}}", strongest = "{{times:2000:s}}" }, { email = "A.b+c-d'e@Sub.Example.co" },
+  ] },
+  { post = "/api/feedback", bodies = ["", "{}"], expect = 201 },
+  { post = "/api/feedback", json = { role = "x" }, expect = 400, but = [
+    { role = "{{times:51:r}}" }, { role = "<null>" }, { role = 1 }, { liked = "{{times:2001:l}}" }, { liked = [] }, { confused = "{{times:2001:c}}" }, { confused = "<null>" }, { strongest = "{{times:2001:s}}" }, { strongest = {} },
+    { pilotInterest = "HIGH" }, { pilotInterest = "" }, { pilotInterest = "<null>" }, { wantsFollowUp = "true" }, { wantsFollowUp = 1 }, { wantsFollowUp = "<null>" },
+    { email = "nope" }, { email = " a@b.co" }, { email = "a@b" }, { email = "a..b@c.co" }, { email = "ñ@c.co" }, { email = "<null>" }, { email = 1 }, { email = "{{times:195:a}}@bb.co" }, { email = " " },
+    { role = 1, liked = 1, email = "nope" }, { liked = 1, pilotInterest = "x" },
+  ] },
+  { post = "/api/feedback", bodies = ["[]", "null", "\"x\""], expect = 400 },
+  { post = "/api/feedback", json = { liked = "Yes" }, as = { teacher = 201, admin = 201, class_code = 201, learner = 201, guest = 401 } },
+  { post = "/api/feedback", bodies = ["{\"liked\":\"\\u0000\"}"], expect = 500 },
+  { sql = 'ALTER TABLE "Feedback" RENAME TO "Feedback_off"' },
+  { post = "/api/feedback", json = { liked = "Yes" }, expect = 500 },
+]

@@ -11,3 +11,26 @@ step = [
   { sql = 'ALTER TABLE "PulseResponse" RENAME TO "PulseResponse_off"' },
   { get = "/api/teacher/courses/px-full/pulse/summary", as = "teacher", expect = 500 },
 ]
+
+[[scenario]]
+name = "answering"
+as = "class_pin"
+step = [
+  { post = "/api/pulse", json = { courseId = "px-small", kind = "PRE", score = 1, answers = { b = 1, a = [true, "<null>", { z = 1.50, y = "é🦊" }], "10" = "ten", "9" = "nine" }, respondentId = "px-home" }, expect = 201, but = [
+    {}, { kind = "POST", score = 5 }, { score = 3, answers = "<absent>" }, { score = 4.0, answers = { a = "<absent>", b = "<absent>", "10" = "<absent>", "9" = "<absent>" } }, { answers = { b = "<raw:1e21>", a = "<raw:-0>", c = "<raw:0.1000>", d = "<raw:12345678901234567>" } },
+  ] },
+  { get = "/api/teacher/courses/px-small/pulse/summary", as = "teacher", expect = 200 },
+  # The field is named in front of the message.
+  { post = "/api/pulse", json = { courseId = "px-small", kind = "PRE", score = 3 }, expect = 400, but = [
+    { courseId = "<absent>" }, { courseId = "" }, { courseId = "{{times:51:c}}" }, { courseId = 1 }, { kind = "<absent>" }, { kind = "pre" }, { kind = "<null>" }, { kind = "MID" },
+    { score = "<absent>" }, { score = 0 }, { score = 6 }, { score = 2.5 }, { score = "3" }, { score = "<null>" }, { score = "<raw:1e400>" }, { score = "<raw:-1e999>" }, { answers = "<null>" }, { answers = [1] }, { answers = "x" },
+    { courseId = "", kind = "", score = 0 }, { kind = "", score = 0 }, { score = 6.5 },
+  ] },
+  { post = "/api/pulse", bodies = ["", "[]", "null", "[1]"], expect = 400 },
+  { post = "/api/pulse", json = { courseId = "px-full", kind = "PRE", score = 3 }, as = { class_pin = 403, student = 201, home = 201, teacher = 403, idle_teacher = 201, admin = 201, lonely = 403, guest = 401 } },
+  { post = "/api/pulse", json = { courseId = "px-gone", kind = "PRE", score = 3 }, expect = 403 },
+  { post = "/api/pulse", bodies = ["{\"courseId\":\"px-small\",\"kind\":\"PRE\",\"score\":2,\"answers\":{\"a\":\"\\u0000\"}}", "{\"courseId\":\"px-small\",\"kind\":\"PRE\",\"score\":2,\"answers\":{\"a\":\"\\ud800\"}}"], expect = 500 },
+  { post = "/api/pulse", bodies = ["{\"courseId\":\"px-small\",\"kind\":\"PRE\",\"score\":2,\"answers\":{\"a\":1,\"b\":2,\"a\":3}}"], expect = 201 },
+  { sql = 'ALTER TABLE "PulseResponse" RENAME TO "PulseResponse_off"' },
+  { post = "/api/pulse", json = { courseId = "px-small", kind = "PRE", score = 3 }, expect = 500 },
+]

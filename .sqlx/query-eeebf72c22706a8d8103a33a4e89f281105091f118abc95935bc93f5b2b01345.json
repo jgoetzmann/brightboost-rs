@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH receipt AS (\n             INSERT INTO \"ActivityFinishReceipt\" (\"progressId\", \"attemptId\", \"isReplay\")\n             SELECT $1, $2::text::uuid, true WHERE $2::text IS NOT NULL\n             ON CONFLICT DO NOTHING RETURNING 1),\n           counted AS (SELECT $2::text IS NULL OR EXISTS (SELECT 1 FROM receipt) AS yes),\n           finding AS (\n             INSERT INTO \"ReedlightFinding\" (\"progressId\", \"gradeBand\", \"conditionId\", report)\n             SELECT $1, $3, $4, $5::text::jsonb FROM counted WHERE yes AND $3::text IS NOT NULL\n             ON CONFLICT DO NOTHING),\n           reported AS (\n             UPDATE \"Progress\" SET \"gameSpecific\" = $6::text::jsonb, \"updatedAt\" = $7\n             FROM counted WHERE id = $1 AND yes AND $6::text IS NOT NULL\n             RETURNING status::text, \"timeSpentS\")\n           SELECT yes AS \"counted!\", reported.status AS \"status?\",\n                  reported.\"timeSpentS\" AS \"seconds?\"\n           FROM counted LEFT JOIN reported ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "counted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "seconds?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "timeSpentS"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "eeebf72c22706a8d8103a33a4e89f281105091f118abc95935bc93f5b2b01345"
+}

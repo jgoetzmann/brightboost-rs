@@ -1,0 +1,140 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.\"studentId\", i.\"invitedById\", i.\"courseId\", i.\"enrollmentId\",\n                  i.\"adultEmail\", i.\"expiresAt\" AS \"expiresAt: Date\",\n                  i.\"usedAt\" IS NOT NULL AS \"used!\", i.\"revokedAt\" IS NOT NULL AS \"revoked!\",\n                  s.name AS child, COALESCE(s.\"loginIcon\", '') <> '' AS \"has_icon!\",\n                  EXISTS(SELECT 1 FROM \"Enrollment\" e\n                         JOIN \"Course\" c ON c.id = e.\"courseId\"\n                         JOIN \"User\" t ON t.id = c.\"teacherId\"\n                         WHERE e.id = i.\"enrollmentId\" AND e.\"studentId\" = i.\"studentId\"\n                           AND e.\"courseId\" = i.\"courseId\" AND c.\"teacherId\" = i.\"invitedById\"\n                           AND t.role = 'teacher') AS \"authorized!\"\n           FROM \"HomeAccessInvite\" i JOIN \"User\" s ON s.id = i.\"studentId\"\n           WHERE i.\"tokenHash\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"HomeAccessInvite\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "studentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"HomeAccessInvite\"",
+            "name": "studentId"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "invitedById",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"HomeAccessInvite\"",
+            "name": "invitedById"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "courseId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"HomeAccessInvite\"",
+            "name": "courseId"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "enrollmentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"HomeAccessInvite\"",
+            "name": "enrollmentId"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "adultEmail",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"HomeAccessInvite\"",
+            "name": "adultEmail"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "expiresAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"HomeAccessInvite\"",
+            "name": "expiresAt"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "used!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "revoked!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "child",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "has_icon!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "authorized!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      null,
+      null,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "4133fadae428b94ff3094dfeb84dccad77d70160f36224b7903da46bef782145"
+}

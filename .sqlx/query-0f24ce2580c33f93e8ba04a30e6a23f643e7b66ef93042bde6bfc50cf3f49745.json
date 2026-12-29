@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"Enrollment\" (id, \"studentId\", \"courseId\", \"enrolledAt\")\n               VALUES ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0f24ce2580c33f93e8ba04a30e6a23f643e7b66ef93042bde6bfc50cf3f49745"
+}

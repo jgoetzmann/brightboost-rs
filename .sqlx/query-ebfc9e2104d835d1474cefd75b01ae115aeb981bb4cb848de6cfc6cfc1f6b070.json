@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(\n            SELECT 1 FROM \"Enrollment\" e\n            JOIN \"Course\" c ON c.id = e.\"courseId\"\n            JOIN \"User\" s ON s.id = e.\"studentId\"\n            WHERE e.\"studentId\" = $1 AND c.\"teacherId\" = $2 AND s.role = 'student'\n        ) AS \"enrolled!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enrolled!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ebfc9e2104d835d1474cefd75b01ae115aeb981bb4cb848de6cfc6cfc1f6b070"
+}

@@ -20,3 +20,112 @@ step = [
   { get = ["/api/module-catalog/families", "/api/module-catalog/variants", "/api/teacher/courses/px-full/module-assignments"], as = "teacher", expect = 500 },
   { get = "/api/student/assigned-modules", as = "student", expect = 500 },
 ]
+
+[[scenario]]
+name = "the band of a class"
+as = "teacher"
+step = [
+  { put = "/api/teacher/courses/px-full/band", json = { gradeBand = "k2" }, expect = 200, but = [{}, { gradeBand = "g3_5", name = "No" }, { gradeBand = "k2" }] },
+  { get = "/api/student/assigned-modules", as = "student", expect = 200 },
+  { put = "/api/teacher/courses/px-full/band", bodies = ["", "{}", "[]", "{\"gradeBand\":\"K2\"}", "{\"gradeBand\":null}", "{\"gradeBand\":\"\"}", "{\"gradeBand\":[\"k2\"]}"], expect = 400 },
+  { put = "/api/teacher/courses/px-gone/band", bodies = ["{}"], expect = 400 },
+  { put = ["/api/teacher/courses/px-gone/band", "/api/teacher/courses/px-theirs/band"], json = { gradeBand = "k2" }, expect = 404 },
+  { put = "/api/teacher/courses/px-full/band", json = { gradeBand = "k2" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+]
+
+[[scenario]]
+name = "assigning a module"
+as = "teacher"
+step = [
+  { sql = """UPDATE "Course" SET "gradeBand" = 'g3_5' WHERE id = 'px-empty'""" },
+  # Each goes to the end. The same again changes only what it says.
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-sky-shield" }, expect = 201, save = { first = "/id" } },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-fast-lane", isLocked = true, dueAt = "2027-01-31T08:30:15.123456Z", courseId = "px-full" }, expect = 201, save = { second = "/id" } },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-fast-lane" }, expect = 201, repeat = 2 },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-fast-lane" }, expect = 201, but = [
+    { isLocked = false }, { dueAt = "<null>" }, { orderIndex = 7 }, { orderIndex = 0, isLocked = true, dueAt = "2027-02-01T00:00:00Z" }, { orderIndex = 2147483647 }, { orderIndex = 3.0 }, { dueAt = "0001-01-01T00:00:00Z" }, { dueAt = "9999-12-31T23:59:59.999Z" }, { dueAt = "2024-02-29T00:00:00.1Z" }, { dueAt = "2027-01-31T08:30Z" },
+  ] },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-maze-maps", dueAt = "<null>" }, expect = 201, save = { third = "/id" } },
+  { get = "/api/teacher/courses/px-empty/module-assignments", expect = 200 },
+  { post = "/api/teacher/courses/px-full/module-assignments", json = { moduleVariantId = "classroom-g35-sky-shield" }, expect = 201 },
+  { post = "/api/teacher/courses/px-small/module-assignments", json = { moduleVariantId = "{{k2_variant}}", orderIndex = 0 }, expect = 201 },
+  { get = "/api/student/assigned-modules", as = "home", expect = 200 },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-sky-shield" }, expect = 400, but = [
+    { moduleVariantId = "<absent>" }, { moduleVariantId = "" }, { moduleVariantId = 1 }, { moduleVariantId = "<null>" }, { orderIndex = -1 }, { orderIndex = 1.5 }, { orderIndex = "1" }, { orderIndex = "<null>" }, { isLocked = "true" }, { isLocked = "<null>" }, { isLocked = 0 },
+    { dueAt = "" }, { dueAt = "2027-01-31" }, { dueAt = "2027-01-31T08:30:00" }, { dueAt = "2027-01-31T08:30:00+01:00" }, { dueAt = "2027-02-30T08:30:00Z" }, { dueAt = "2027-01-31T25:00:00Z" }, { dueAt = "2027-01-31t08:30:00z" }, { dueAt = 1 }, { dueAt = " 2027-01-31T08:30:00Z" }, { dueAt = "2025-02-29T00:00:00Z" },
+    { moduleVariantId = "", orderIndex = -1, dueAt = "x" }, { orderIndex = -1.5 }, { orderIndex = "<raw:1e400>" },
+  ] },
+  { post = "/api/teacher/courses/px-empty/module-assignments", bodies = ["", "[]"], expect = 400 },
+  # More than the column holds.
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-sky-shield", orderIndex = 2147483648 }, expect = 500 },
+  { sql = """UPDATE "ClassModuleAssignment" SET "orderIndex" = 2147483647 WHERE id = '{{third}}'""" },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-waterworks" }, expect = 500 },
+  # Which refusal comes first: the class, the variant, its band, then whether it can be played.
+  { post = ["/api/teacher/courses/px-gone/module-assignments", "/api/teacher/courses/px-theirs/module-assignments"], json = { moduleVariantId = "nope" }, expect = 404 },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "nope" }, expect = 404 },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "px-v-3" }, expect = 400, but = [{}, { moduleVariantId = "{{k2_variant}}" }] },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "px-v-2" }, expect = 409, but = [{}, { moduleVariantId = "px-v-4" }, { moduleVariantId = "px-v-5" }, { moduleVariantId = "px-v-d" }] },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-sky-shield" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+]
+
+[[scenario]]
+name = "moving, changing and removing an assigned module"
+as = "teacher"
+step = [
+  # Tied places are numbered on the first move, and what is archived is not on the list.
+  { post = "/api/teacher/courses/px-full/module-assignments/px-ma-2/move", json = { direction = "down" }, expect = 200 },
+  { post = "/api/teacher/courses/px-full/module-assignments/px-ma-2/move", json = { direction = "up", by = 3 }, expect = 200, repeat = 5 },
+  { get = "/api/teacher/courses/px-full/module-assignments", expect = 200 },
+  { post = "/api/teacher/courses/px-full/module-assignments/px-ma-1/move", json = { direction = "down" }, expect = 200, repeat = 2 },
+  { post = "/api/teacher/courses/px-small/module-assignments/px-ma-6/move", json = { direction = "up" }, expect = 200 },
+  { post = "/api/teacher/courses/px-full/module-assignments/px-ma-1/move", bodies = ["", "{}", "[]", "{\"direction\":\"left\"}", "{\"direction\":null}", "{\"direction\":\"UP\"}", "{\"direction\":1}"], expect = 400 },
+  { post = [
+    "/api/teacher/courses/px-full/module-assignments/px-ma-4/move", "/api/teacher/courses/px-full/module-assignments/px-ma-6/move", "/api/teacher/courses/px-full/module-assignments/nope/move",
+    "/api/teacher/courses/px-gone/module-assignments/px-ma-1/move", "/api/teacher/courses/px-theirs/module-assignments/px-ma-1/move", "/api/teacher/courses/px-empty/module-assignments/px-ma-1/move",
+  ], json = { direction = "up" }, expect = 404 },
+  { post = "/api/teacher/courses/px-full/module-assignments/px-ma-1/move", json = { direction = "up" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  { put = "/api/teacher/courses/px-full/module-assignments/px-ma-1", json = { orderIndex = 9, isLocked = true, dueAt = "2027-03-01T00:00:00.5Z", moduleVariantId = "px-v-2" }, expect = 200, but = [
+    {}, { orderIndex = "<absent>", isLocked = false, dueAt = "<absent>" }, { dueAt = "<null>" }, { orderIndex = 0, isLocked = "<absent>" }, { orderIndex = "<absent>", isLocked = "<absent>", dueAt = "<absent>" },
+  ] },
+  { put = "/api/teacher/courses/px-full/module-assignments/px-ma-4", bodies = ["", "{}"], expect = 200 },
+  { put = "/api/teacher/courses/px-full/module-assignments/px-ma-1", json = { orderIndex = 1 }, expect = 400, but = [{ orderIndex = -1 }, { orderIndex = 0.5 }, { orderIndex = "<null>" }, { isLocked = "<null>" }, { isLocked = "no" }, { dueAt = "soon" }, { dueAt = "" }, { dueAt = false }] },
+  { put = "/api/teacher/courses/px-full/module-assignments/px-ma-1", json = { orderIndex = 2147483648 }, expect = 500 },
+  { put = ["/api/teacher/courses/px-full/module-assignments/px-ma-6", "/api/teacher/courses/px-small/module-assignments/px-ma-1", "/api/teacher/courses/px-gone/module-assignments/px-ma-1", "/api/teacher/courses/px-full/module-assignments/nope"], json = { orderIndex = 1 }, expect = 404 },
+  { put = "/api/teacher/courses/px-full/module-assignments/px-ma-1", json = { orderIndex = 1 }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  { delete = ["/api/teacher/courses/px-full/module-assignments/px-ma-6", "/api/teacher/courses/px-full/module-assignments/nope", "/api/teacher/courses/px-gone/module-assignments/px-ma-1"], expect = 404 },
+  { delete = "/api/teacher/courses/px-full/module-assignments/px-ma-1", as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  { delete = ["/api/teacher/courses/px-full/module-assignments/px-ma-1", "/api/teacher/courses/px-full/module-assignments/px-ma-4"], expect = 200 },
+  { delete = "/api/teacher/courses/px-full/module-assignments/px-ma-1", expect = 404 },
+  { get = "/api/teacher/courses/px-full/module-assignments", expect = 200 },
+]
+
+[[scenario]]
+name = "at once: the order of the modules of a class"
+as = "teacher"
+step = [
+  { sql = """UPDATE "Course" SET "gradeBand" = 'g3_5' WHERE id = 'px-empty'""" },
+  # The class is locked, so two go to two places, and one that is sent twice to one.
+  { together = [
+    { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-sky-shield" } },
+    { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-fast-lane" } },
+  ], hold = """SELECT 1 FROM "Course" WHERE id = 'px-empty' FOR UPDATE""", statuses = { 201 = 2 } },
+  { together = [{ post = "/api/teacher/courses/px-empty/module-assignments", repeat = 2, json = { moduleVariantId = "classroom-g35-maze-maps" } }], hold = """SELECT 1 FROM "Course" WHERE id = 'px-empty' FOR UPDATE""", statuses = { 201 = 2 } },
+  { together = [
+    { post = "/api/teacher/courses/px-full/module-assignments/px-ma-2/move", json = { direction = "up" } },
+    { post = "/api/teacher/courses/px-full/module-assignments/px-ma-1/move", json = { direction = "up" } },
+  ], hold = """SELECT 1 FROM "Course" WHERE id = 'px-full' FOR UPDATE""", statuses = { 200 = 2 } },
+  # A second tab removed it after it was found.
+  { together = [{ delete = "/api/teacher/courses/px-full/module-assignments/px-ma-3" }], hold = """DELETE FROM "ClassModuleAssignment" WHERE id = 'px-ma-3'""", keep = true, statuses = { 500 = 1 } },
+  { together = [{ put = "/api/teacher/courses/px-full/module-assignments/px-ma-5", json = { orderIndex = 3 } }], hold = """DELETE FROM "ClassModuleAssignment" WHERE id = 'px-ma-5'""", keep = true, statuses = { 500 = 1 } },
+]
+
+[[scenario]]
+name = "changing assigned modules without the table"
+as = "teacher"
+step = [
+  { sql = 'ALTER TABLE "ClassModuleAssignment" RENAME TO "ClassModuleAssignment_off"' },
+  { post = "/api/teacher/courses/px-full/module-assignments", json = { moduleVariantId = "classroom-g35-sky-shield" }, expect = 500 },
+  { post = "/api/teacher/courses/px-full/module-assignments/px-ma-1/move", json = { direction = "up" }, expect = 500 },
+  { put = "/api/teacher/courses/px-full/module-assignments/px-ma-1", json = { orderIndex = 1 }, expect = 500 },
+  { delete = "/api/teacher/courses/px-full/module-assignments/px-ma-1", expect = 500 },
+]

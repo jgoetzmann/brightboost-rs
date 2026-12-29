@@ -1,0 +1,532 @@
+# What a learner does, and what it earns: XP, levels, badges, streaks and the goals of the day.
+
+# --- milestones, sections, homework ---------------------------------------------------------------
+
+[[scenario]]
+name = "work: what the body must be"
+as = "learner"
+step = [
+  { post = "/api/pathways/student/milestones", expect = 400, json = { trackSlug = "t", moduleSlug = "m", status = "completed" }, but = [
+    { trackSlug = "<absent>" }, { trackSlug = "" }, { trackSlug = 1 }, { trackSlug = "<null>" }, { moduleSlug = "<absent>" }, { moduleSlug = "" }, { moduleSlug = [] },
+    { status = "<absent>" }, { status = "done" }, { status = "" }, { status = "<null>" }, { score = -1 }, { score = 101 }, { score = 1.5 }, { score = "5" }, { score = "<null>" }, { score = "<raw:1e400>" },
+    { trackSlug = "", moduleSlug = "", status = "x", score = 1000 },
+  ] },
+  { patch = "/api/pathways/student/milestones/section", expect = 400, json = { trackSlug = "t", moduleSlug = "m", section = "hook", completed = true }, but = [
+    { trackSlug = "" }, { trackSlug = "<absent>" }, { moduleSlug = "" }, { moduleSlug = 7 }, { section = "<absent>" }, { section = "Hook" }, { section = "toString" }, { section = "<null>" }, { completed = "<absent>" }, { completed = "true" }, { completed = 1 }, { completed = "<null>" },
+    { timeSpentMinutes = -1 }, { timeSpentMinutes = 601 }, { timeSpentMinutes = 0.5 }, { timeSpentMinutes = "3" }, { timeSpentMinutes = "<null>" },
+  ] },
+  { post = "/api/pathways/student/milestones/homework", expect = 400, json = { trackSlug = "t", moduleSlug = "m", response = "r" }, but = [
+    { trackSlug = "" }, { moduleSlug = "" }, { response = "" }, { response = "<absent>" }, { response = "{{times:5001:x}}" }, { response = "{{times:2501:🦊}}" }, { response = 5 }, { response = "<null>" },
+  ] },
+  { post = "/api/pathways/student/labs/attempt", expect = 400, json = { labSlug = "l", score = 1 }, but = [
+    { labSlug = "" }, { labSlug = "<absent>" }, { labSlug = "{{times:65:x}}" }, { labSlug = "{{times:33:🦊}}" }, { labSlug = 1 }, { mode = "" }, { mode = "{{times:65:x}}" }, { mode = "<null>" }, { mode = 1 },
+    { score = "<absent>" }, { score = -1 }, { score = 10001 }, { score = 0.1 }, { score = "1" }, { score = "<null>" }, { hintsUsed = -1 }, { hintsUsed = 21 }, { hintsUsed = 1.5 }, { hintsUsed = "<null>" },
+  ] },
+  { post = ["/api/pathways/student/milestones", "/api/pathways/student/milestones/homework", "/api/pathways/student/labs/attempt"], expect = 400, bodies = ["", "null", "[]", "{}", "7", "{"] },
+  { patch = "/api/pathways/student/milestones/section", expect = 400, bodies = ["", "null", "[]", "{}", "{"] },
+  # Texts Postgres cannot store.
+  { post = "/api/pathways/student/milestones", expect = 500, json = { trackSlug = "t", moduleSlug = "<raw:\"\\u0000\">", status = "completed" } },
+  { patch = "/api/pathways/student/milestones/section", expect = 500, json = { trackSlug = "<raw:\"\\u0000\">", moduleSlug = "m", section = "hook", completed = true } },
+  { post = "/api/pathways/student/milestones/homework", expect = 500, json = { trackSlug = "t", moduleSlug = "m", response = "<raw:\"\\u0000\">" } },
+  { post = "/api/pathways/student/labs/attempt", expect = 500, json = { labSlug = "l", score = 1 }, but = [{ labSlug = "<raw:\"\\u0000\">" }, { output = "<raw:\"\\u0000\">" }] },
+]
+
+[[scenario]]
+name = "milestone: made and changed"
+step = [
+  { post = "/api/pathways/student/milestones", as = "learner", expect = 200, json = { trackSlug = "new", moduleSlug = "m", status = "not_started" }, but = [
+    {}, { status = "in_progress", score = 0 }, { status = "completed", score = 100, artifacts = { b = [1, 2.50, "é", { z = "<null>" }], a = "<raw:1e21>", aa = true } }, { status = "completed" }, { status = "in_progress", artifacts = "text" },
+    { status = "not_started", artifacts = 5 }, { artifacts = [] }, { artifacts = false }, { artifacts = "" }, { artifacts = "<raw:-0>" }, { artifacts = "<raw:0.1000>" }, { trackSlug = "new2", status = "completed", score = 3, artifacts = { url = "x" }, userId = "px-l01", completedAt = "2020-01-01", quizScore = 5 },
+    { trackSlug = " ", moduleSlug = "🦊" }, { moduleSlug = "toString", status = "completed" },
+  ] },
+  # One that has everything: sections and answers stay.
+  { post = "/api/pathways/student/milestones", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", status = "in_progress" }, but = [{}, { status = "completed", score = 1 }] },
+  { post = "/api/pathways/student/milestones", as = "learner", expect = 200, json = { trackSlug = "new", moduleSlug = "m", status = "in_progress", artifacts = "<null>" } },
+  { post = "/api/pathways/student/milestones", as = { new_learner = 200, facilitator = 200, admin = 200, class_code = 200 }, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", status = "completed", score = 50 } },
+  { get = "/api/pathways/student/milestones", as = { learner = 200, new_learner = 200 } },
+  # What was not given is NULL; a null that was given is JSON's.
+  { holds = '''SELECT (SELECT artifacts = 'null' FROM "PathwayMilestone" WHERE "userId" = 'px-learner' AND "trackSlug" = 'new' AND "moduleSlug" = 'm') AND (SELECT artifacts IS NULL FROM "PathwayMilestone" WHERE "userId" = 'px-learner-new')''' },
+]
+
+[[scenario]]
+name = "section: a new learner's first module, to the end"
+step = [
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", repeat = 2, expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", section = "hook", completed = true, timeSpentMinutes = 7 } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", section = "reading", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", section = "lesson", completed = true, timeSpentMinutes = 600 } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", section = "practice", completed = true, timeSpentMinutes = 0 } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", section = "homework", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", section = "quiz", completed = true } },
+  { get = ["/api/pathways/student/milestones", "/api/pathways/gamification/me/events", "/api/pathways/gamification/me/badges"], as = { new_learner = 200 } },
+  # Taken back and done again pays again, but the module only once.
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", section = "quiz", completed = false } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", section = "quiz", completed = false } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", section = "quiz", completed = true } },
+  # The same module of another track: its module award has been given.
+  { sql = '''INSERT INTO "PathwayMilestone" (id, "userId", "trackSlug", "moduleSlug", status, "hookCompleted", "readingCompleted", "lessonCompleted", "practiceCompleted", "homeworkSubmitted") VALUES ('px-ms-other', 'px-learner-new', 'other', 'm1', 'in_progress', true, true, true, true, true)''' },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "other", moduleSlug = "m1", section = "quiz", completed = true } },
+  { get = ["/api/pathways/student/milestones", "/api/pathways/gamification/me/events", "/api/pathways/gamification/me/badges"], as = { new_learner = 200 } },
+]
+
+[[scenario]]
+name = "section: what stands there already"
+step = [
+  # Completed before: the state falls back, the date stays, nothing is paid.
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", section = "hook", completed = true, timeSpentMinutes = 5 } },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", section = "quiz", completed = true, timeSpentMinutes = 5 } },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", section = "hook", completed = false } },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", section = "hook", completed = true } },
+  # A first touch that completes nothing.
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "untouched", section = "reading", completed = false, timeSpentMinutes = 3 } },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "untouched", section = "reading", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "untouched2", section = "quiz", completed = true } },
+  # Another module: a second reading earns no second badge.
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "untouched2", section = "reading", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = { facilitator = 200, admin = 200, class_code = 200, home = 200 }, json = { trackSlug = "t", moduleSlug = "m", section = "practice", completed = true } },
+  # More minutes than the column holds.
+  { sql = '''UPDATE "PathwayMilestone" SET "timeSpentMinutes" = 2147483647 WHERE id = 'px-ms-px-learner-42-m3'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 500, json = { trackSlug = "42", moduleSlug = "m3", section = "lesson", completed = true, timeSpentMinutes = 1 } },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "42", moduleSlug = "m3", section = "lesson", completed = true } },
+  { get = ["/api/pathways/student/milestones", "/api/pathways/gamification/me/events", "/api/pathways/gamification/me/badges"], as = { learner = 200, facilitator = 200 } },
+]
+
+[[scenario]]
+name = "homework: handed in, again, and the last of a track"
+step = [
+  { post = "/api/pathways/student/milestones/homework", as = "learner", repeat = 2, expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", response = "Ünï\n🦊" } },
+  { post = "/api/pathways/student/milestones/homework", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", response = "{{times:5000:x}}" } },
+  { post = "/api/pathways/student/milestones/homework", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "digital-safety-sim", response = "My answer" } },
+  { post = "/api/pathways/student/milestones/homework", as = "new_learner", repeat = 2, expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "capstone-security-plan", response = "My answer" } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "capstone-security-plan", section = "homework", completed = false } },
+  # The badges and the module award are there already.
+  { post = "/api/pathways/student/milestones/homework", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "capstone-security-plan", response = "My answer" } },
+  { sql = '''INSERT INTO "PathwayBadge" (id, "userId", slug) VALUES ('px-bd-cc', 'px-home', 'capstone_creator')''' },
+  { post = "/api/pathways/student/milestones/homework", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "capstone-security-plan", response = "My answer" } },
+  { post = "/api/pathways/student/milestones/homework", as = "facilitator", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "m1", response = "My answer" } },
+  { get = ["/api/pathways/student/milestones", "/api/pathways/gamification/me/events", "/api/pathways/gamification/me/badges"], as = { learner = 200, new_learner = 200, home = 200 } },
+]
+
+# --- labs -----------------------------------------------------------------------------------------
+
+[[scenario]]
+name = "labs: first, better, worse"
+step = [
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "l1", score = 0 } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "l1", score = 0 } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "l1", score = 5, hintsUsed = 1, mode = "boss", output = { z = 1, a = [1.0, "é"] } } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "l1", score = 4, hintsUsed = 0, output = "x" } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "l1", score = 10000, hintsUsed = 20, output = [] } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "password-strength", score = 1, hintsUsed = 1 } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "password-strength", score = 1 } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "phishing-showdown", score = 89, hintsUsed = 1 } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "phishing-showdown", score = 90, hintsUsed = 1, mode = "timed" } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "phishing-showdown", score = 95 } },
+  # Played before, without an award for it.
+  { post = "/api/pathways/student/labs/attempt", as = "learner", expect = 200, json = { labSlug = "phishing-showdown", score = 551 } },
+  { post = "/api/pathways/student/labs/attempt", as = "learner", expect = 200, json = { labSlug = "phishing-showdown", score = 551 } },
+  { post = "/api/pathways/student/labs/attempt", as = "learner", expect = 200, json = { labSlug = "phishing-showdown", score = 552, output = 0 } },
+  { post = "/api/pathways/student/labs/attempt", as = "learner", expect = 200, json = { labSlug = "l2", score = 3, output = "<null>" } },
+  { post = "/api/pathways/student/labs/attempt", as = "learner", expect = 200, json = { labSlug = "l3", score = 3, output = false } },
+  { post = "/api/pathways/student/labs/attempt", as = { facilitator = 200, admin = 200, class_pin = 200 }, json = { labSlug = "l1", score = 90 } },
+  { get = "/api/pathways/student/labs", as = { learner = 200, new_learner = 200 } },
+  { holds = '''SELECT (SELECT bool_and(output IS NOT NULL) FROM "PathwayLabAttempt" WHERE "userId" = 'px-learner-new') AND (SELECT bool_and(metadata IS NOT NULL) FROM "PathwayBadge" WHERE "userId" = 'px-learner-new') AND (SELECT bool_and(metadata IS NOT NULL) FROM "PathwayXpEvent" WHERE "userId" = 'px-learner-new')''' },
+  { get = ["/api/pathways/student/milestones", "/api/pathways/gamification/me/events", "/api/pathways/gamification/me/badges"], as = { new_learner = 200, learner = 200 } },
+]
+
+# --- goals of the day, streaks, levels ------------------------------------------------------------
+
+[[scenario]]
+name = "goals: by the level chosen"
+step = [
+  { sql = '''INSERT INTO "PathwayOnboarding" ("userId", "dailyGoalLevel") VALUES ('px-learner', 'light'), ('px-learner-new', 'heavy'), ('px-home', 'medium'), ('px-pin', 'odd'), ('px-lonely', NULL)''' },
+  { get = "/api/pathways/gamification/me/daily-goals", repeat = 2, as = { learner = 200, new_learner = 200, home = 200, class_pin = 200, lonely = 200, class_code = 200, facilitator = 200, admin = 200 } },
+  # Light is done with one section and a second act; heavy asks for two of them.
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "hook", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "lesson", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "practice", completed = true } },
+  { post = "/api/pathways/student/labs/attempt", as = "learner", expect = 200, json = { labSlug = "g", score = 5, hintsUsed = 1 } },
+  { post = "/api/pathways/student/labs/attempt", as = "learner", expect = 200, json = { labSlug = "g", score = 6, hintsUsed = 1 } },
+  { post = "/api/pathways/student/labs/attempt", as = "learner", expect = 200, json = { labSlug = "g", score = 7, hintsUsed = 1 } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "hook", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "lesson", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "practice", completed = true } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "g", score = 5, hintsUsed = 1 } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "g", score = 6, hintsUsed = 1 } },
+  { post = "/api/pathways/student/labs/attempt", as = "new_learner", expect = 200, json = { labSlug = "g", score = 7, hintsUsed = 1 } },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "quiz", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "hook", completed = true } },
+  { post = "/api/pathways/student/labs/attempt", as = "home", expect = 200, json = { labSlug = "g", score = 1, hintsUsed = 1 } },
+  { post = "/api/pathways/student/labs/attempt", as = "home", expect = 200, json = { labSlug = "g", score = 2, hintsUsed = 1 } },
+  { get = ["/api/pathways/gamification/me/daily-goals", "/api/pathways/gamification/me", "/api/pathways/gamification/me/events"], as = { learner = 200, new_learner = 200, home = 200 } },
+]
+
+[[scenario]]
+name = "goals: what an operator could write"
+step = [
+  # None, one that is no object, one that is done, one without a count, and yesterday's.
+  { sql = '''INSERT INTO "PathwayDailyGoal" (id, "userId", date, goals, "updatedAt") VALUES
+      ('px-g1', 'px-learner', (now() AT TIME ZONE 'UTC')::date, '[]', now()), ('px-g2', 'px-learner-new', (now() AT TIME ZONE 'UTC')::date, '[{"slug":"complete_section","target":1},{"slug":"earn_xp","current":5,"target":15},{"slug":"other","completed":1},null]', now()),
+      ('px-g3', 'px-home', (now() AT TIME ZONE 'UTC')::date, '[{"slug":"earn_xp","current":99,"target":100,"label":"x","more":{"b":1}}]', now()), ('px-g4', 'px-pin', (now() AT TIME ZONE 'UTC')::date - 1, '[]', now())''' },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "hook", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "lesson", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "hook", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "new_learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "lesson", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "hook", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "lesson", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "class_pin", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "hook", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "class_pin", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "lesson", completed = true } },
+  { sql = '''UPDATE "PathwayDailyGoal" SET goals = '[{"slug":"try_lab_or_quiz","current":0,"target":2}]' WHERE id = 'px-g3'''' },
+  { post = "/api/pathways/student/labs/attempt", as = "home", expect = 200, json = { labSlug = "g", score = 0 } },
+  { post = "/api/pathways/student/labs/attempt", as = "home", expect = 200, json = { labSlug = "g", score = 0 } },
+  { get = "/api/pathways/gamification/me/daily-goals", as = { learner = 200, new_learner = 200, home = 200, class_pin = 200 } },
+  { sql = '''UPDATE "PathwayDailyGoal" SET goals = '{"a":1}' WHERE id = 'px-g1'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 500, json = { trackSlug = "cyber-launch", moduleSlug = "g1", section = "practice", completed = true } },
+]
+
+[[scenario]]
+name = "streaks"
+step = [
+  { post = "/api/pathways/gamification/me/activity", repeat = 2, as = { new_learner = 200, learner = 200, facilitator = 200, admin = 200 } },
+  # Streak 2 to 3.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 day', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # 6 to 7.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 6, 9, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 day', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # 7 again, paid before.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 6, 6, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 day', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # 29 to 30.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 29, 29, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 day', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # 30 again.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 29, 40, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 day', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # Today.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC') + interval '5 hours', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # A gap of two with a freeze.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 5, 2, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '2 days', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # Without.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 5, 2, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '2 days', 0, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # Without, and a new week brings one.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '2 days', 0, 1, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '7 days', '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # Three days.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 5, 0, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '3 days', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # Tomorrow.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 5, 2, date_trunc('day', now() AT TIME ZONE 'UTC') + interval '1 day', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # Never.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 5, 2, NULL, 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # Six days since the freeze came.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 0, 2, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 day', 0, 0, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '6 days', '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # Several freezes.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 day', 3, 2, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '8 days', '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # Late in a day.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 second', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '6 days 1 second', '2020-01-01')''' },
+  { post = "/api/pathways/gamification/me/activity", as = "home", expect = 200 },
+  # With an act that earns: the award comes first.
+  { sql = '''DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'; DELETE FROM "PathwayXpEvent" WHERE "userId" = 'px-home'; DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 100, 2, 6, 6, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 day', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "s1", section = "reading", completed = true } },
+  { get = ["/api/pathways/student/milestones", "/api/pathways/gamification/me/events", "/api/pathways/gamification/me/badges"], as = { home = 200 } },
+]
+
+[[scenario]]
+name = "levels: up by one, by several, to the top"
+step = [
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 49, 1, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 499, 10, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 495, 10, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 1999, 25, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 6990, 50, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 16999, 75, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 36190, 99, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 38195, 99, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 60000, 100, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 5, 1, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', -20, 1, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC'), 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01'); DELETE FROM "PathwayMilestone" WHERE "userId" = 'px-home'; DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home'''' },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "reading", completed = true } },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  # A stored level that says otherwise is what a learner sees.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-home', 10, 40, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 day', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "home", expect = 200 },
+  { patch = "/api/pathways/student/milestones/section", as = "home", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "v1", section = "hook", completed = true } },
+]
+
+[[scenario]]
+name = "a learner's standing, on first sight and after"
+step = [
+  { get = ["/api/pathways/gamification/me/level", "/api/pathways/gamification/me"], repeat = 2, as = { new_learner = 200, learner = 200, facilitator = 200, admin = 200, class_code = 200 } },
+  { get = "/api/pathways/gamification/me", as = { home = 200, class_pin = 200 } },
+  { sql = '''INSERT INTO "PathwayBadge" (id, "userId", slug, "earnedAt") SELECT format('px-many-%s', n), 'px-learner', (ARRAY['toString', 'reader', 'helper', 'polyglot', 'x', 'first', 'y'])[n], now() - n * interval '1 hour' FROM generate_series(1, 7) n; UPDATE "PathwayGamification" SET "lastActiveDate" = '2026-01-02T03:04:05.6' WHERE "userId" = 'px-learner'''' },
+  { get = "/api/pathways/gamification/me", as = "learner", expect = 200 },
+]
+
+# --- challenges -----------------------------------------------------------------------------------
+
+[[scenario]]
+name = "challenges: a wrong flag, hints, the right one, a replay"
+as = "new_learner"
+step = [
+  { post = "/api/pathways/challenges/hex-hunt/submit", expect = 400, json = { submittedFlag = "x" }, but = [{ submittedFlag = "<absent>" }, { submittedFlag = "" }, { submittedFlag = "{{times:501:x}}" }, { submittedFlag = 7 }, { submittedFlag = "<null>" }, { teamId = 5 }, { teamId = "<null>" }] },
+  { post = "/api/pathways/challenges/hex-hunt/submit", expect = 400, bodies = ["", "null", "[]", "{"] },
+  # The body is refused before the challenge is looked for.
+  { post = "/api/pathways/challenges/nope/submit", json = {}, expect = 400 },
+  { post = ["/api/pathways/challenges/nope/submit", "/api/pathways/challenges/toString/submit", "/api/pathways/challenges/HEX-HUNT/submit", "/api/pathways/challenges/%00/submit"], json = { submittedFlag = "x" }, expect = 404 },
+  { post = ["/api/pathways/challenges/nope/hint", "/api/pathways/challenges/hex-hunt%20/hint"], expect = 404 },
+  { post = "/api/pathways/challenges/hex-hunt/submit", expect = 200, json = { submittedFlag = "x" }, but = [{}, { submittedFlag = " " }, { submittedFlag = "{{times:500:x}}" }, { submittedFlag = "the flag is\tcipherspace." }] },
+  { post = "/api/pathways/challenges/hex-hunt/submit", expect = 500, json = { submittedFlag = "x", teamId = "nope" }, but = [{}, { teamId = "" }, { submittedFlag = "<raw:\"\\u0000\">", teamId = "<absent>" }] },
+  { post = "/api/pathways/challenges/hex-hunt/hint", repeat = 2, expect = 200, json = { hint = 3 } },
+  { post = "/api/pathways/challenges/hex-hunt/submit", expect = 200, json = { submittedFlag = " \u00a0THE Flag is CipherSpace.\n" } },
+  { post = "/api/pathways/challenges/hex-hunt/hint", repeat = 3, expect = 200 },
+  { post = "/api/pathways/challenges/hex-hunt/submit", json = { submittedFlag = "the flag is cipherspace." }, expect = 200 },
+  { post = "/api/pathways/challenges/caesars-secret/submit", json = { submittedFlag = "theflagisautumnleaves" }, expect = 200 },
+  { get = ["/api/pathways/challenges", "/api/pathways/gamification/me/events", "/api/pathways/gamification/me/badges"], expect = 200 },
+  { sql = '''INSERT INTO "PathwayCtfTeam" (id, name, "inviteCode") VALUES ('px-team', 'Team', 'PXTEAM')''' },
+  { post = "/api/pathways/challenges/base64-buddy/submit", json = { submittedFlag = "theflagissilverlining", teamId = "px-team" }, expect = 200 },
+  { post = "/api/pathways/challenges/base64-buddy/submit", json = { submittedFlag = "no", teamId = "px-team" }, expect = 200 },
+  # Solved a day ago, and not active since.
+  { sql = '''DELETE FROM "PathwayGamification" WHERE "userId" = 'px-learner-new'; INSERT INTO "PathwayGamification" ("userId", "totalXp", "currentLevel", "currentStreak", "longestStreak", "lastActiveDate", "streakFreezesAvailable", "streakFreezesUsedThisWeek", "lastFreezeRefresh", "updatedAt") VALUES ('px-learner-new', 100, 2, 2, 2, date_trunc('day', now() AT TIME ZONE 'UTC') - interval '1 day', 1, 0, date_trunc('day', now() AT TIME ZONE 'UTC'), '2020-01-01')''' },
+  { post = "/api/pathways/challenges/hex-hunt/submit", json = { submittedFlag = "the flag is cipherspace." }, expect = 200 },
+  { post = "/api/pathways/challenges/hex-hunt/hint", as = { learner = 200, facilitator = 200, admin = 200, class_code = 200 } },
+  { post = "/api/pathways/challenges/hex-hunt/submit", as = "learner", json = { submittedFlag = "the flag is cipherspace." }, expect = 200 },
+  { post = "/api/pathways/challenges/caesars-secret/submit", as = "learner", json = { submittedFlag = "theflagisautumnleaves" }, expect = 200 },
+  { post = "/api/pathways/challenges/port-scan-read/submit", as = "facilitator", json = { submittedFlag = "6666" }, expect = 200 },
+]
+
+[[scenario]]
+name = "challenges: every one of them, and the badges for many"
+as = "home"
+step = [
+  { post = "/api/pathways/challenges/caesars-secret/submit", json = { submittedFlag = "theflagisautumnleaves" }, expect = 200 },
+  { post = "/api/pathways/challenges/hidden-in-plain-sight/submit", json = { submittedFlag = "hidden_treasure_2026" }, expect = 200 },
+  { post = "/api/pathways/challenges/image-metadata/submit", json = { submittedFlag = "metadata_revealed_the_truth" }, expect = 200 },
+  { post = "/api/pathways/challenges/ping-the-pattern/submit", json = { submittedFlag = "192.168.1.7" }, expect = 200 },
+  { post = "/api/pathways/challenges/backwards-mind/submit", json = { submittedFlag = "ifireversethesewordsthentheflagisstoredcode" }, expect = 200 },
+  { post = "/api/pathways/challenges/base64-buddy/submit", json = { submittedFlag = "theflagissilverlining" }, expect = 200 },
+  { post = "/api/pathways/challenges/hex-hunt/submit", json = { submittedFlag = "the flag is cipherspace." }, expect = 200 },
+  { post = "/api/pathways/challenges/layered-mystery/submit", json = { submittedFlag = "theflagisdeeplyhidden" }, expect = 200 },
+  { post = "/api/pathways/challenges/vigenere-visit/submit", json = { submittedFlag = "theflagisrivermouth" }, expect = 200 },
+  { post = "/api/pathways/challenges/rsa-rookie/submit", json = { submittedFlag = "65" }, expect = 200 },
+  { post = "/api/pathways/challenges/robots-reveals/submit", json = { submittedFlag = "/private/secret_keys_2026" }, expect = 200 },
+  { post = "/api/pathways/challenges/cookie-crumbs/submit", json = { submittedFlag = "flag_decoded_via_cookies" }, expect = 200 },
+  { post = "/api/pathways/challenges/path-traversal/submit", json = { submittedFlag = "/files/..backup/flag.txt" }, expect = 200 },
+  { post = "/api/pathways/challenges/form-field-sleuth/submit", json = { submittedFlag = "hidden_field_treasure" }, expect = 200 },
+  { post = "/api/pathways/challenges/api-investigation/submit", json = { submittedFlag = "api_response_treasure_unlocked" }, expect = 200 },
+  { post = "/api/pathways/challenges/file-type-confusion/submit", json = { submittedFlag = "png" }, expect = 200 },
+  { post = "/api/pathways/challenges/log-file-hunt/submit", json = { submittedFlag = "bob" }, expect = 200 },
+  { post = "/api/pathways/challenges/email-header-detective/submit", json = { submittedFlag = "scammydomain.net" }, expect = 200 },
+  { post = "/api/pathways/challenges/packet-capture-pursuit/submit", json = { submittedFlag = "plaintext_in_the_wire" }, expect = 200 },
+  { post = "/api/pathways/challenges/steganography-surprise/submit", json = { submittedFlag = "flagiss" }, expect = 200 },
+  { post = "/api/pathways/challenges/port-scan-read/submit", json = { submittedFlag = "6666" }, expect = 200 },
+  { post = "/api/pathways/challenges/dns-detective/submit", json = { submittedFlag = "dns_records_tell_stories" }, expect = 200 },
+  { post = "/api/pathways/challenges/firewall-find/submit", json = { submittedFlag = "10.0.5.0/24" }, expect = 200 },
+  { post = "/api/pathways/challenges/subnet-sleuth/submit", json = { submittedFlag = "192.168.11.50" }, expect = 200 },
+  { post = "/api/pathways/challenges/routing-riddle/submit", json = { submittedFlag = "router d" }, expect = 200 },
+  { get = ["/api/pathways/challenges", "/api/pathways/gamification/me", "/api/pathways/gamification/me/events", "/api/pathways/gamification/me/badges"], expect = 200 },
+  # The first solve counts what is there: of five with one missing badge, and of a fifth category.
+  { sql = '''DELETE FROM "PathwayCtfSolve" WHERE "userId" = 'px-home' AND "challengeSlug" IN ('hex-hunt', 'robots-reveals'); DELETE FROM "PathwayBadge" WHERE "userId" = 'px-home' AND slug IN ('flag_hunter', 'web_master'); UPDATE "PathwayCtfSolve" SET category = 'misc' WHERE "userId" = 'px-home' AND "challengeSlug" LIKE '%-%-%'''' },
+  { post = "/api/pathways/challenges/hex-hunt/submit", json = { submittedFlag = "the flag is cipherspace." }, expect = 200 },
+  { post = "/api/pathways/challenges/robots-reveals/submit", json = { submittedFlag = "/private/secret_keys_2026" }, expect = 200 },
+  # The first solve of all, with its badge from before.
+  { sql = '''DELETE FROM "PathwayCtfSolve" WHERE "userId" = 'px-home'''' },
+  { post = "/api/pathways/challenges/hex-hunt/submit", json = { submittedFlag = "the flag is cipherspace." }, expect = 200 },
+]
+
+[[scenario]]
+name = "teams"
+step = [
+  { post = ["/api/pathways/teams", "/api/pathways/teams/join"], as = { learner = 501, facilitator = 501, admin = 501, class_code = 501 }, json = { name = "T" } },
+  { post = ["/api/pathways/teams", "/api/pathways/teams/join"], as = "learner", bodies = ["", "{}", "[]"], expect = 501 },
+  { post = "/api/pathways/teams", as = "learner", bodies = ["{", "7"], expect = 400 },
+]
+
+# --- glossary -------------------------------------------------------------------------------------
+
+[[scenario]]
+name = "glossary: terms seen, and the badges at 25, 50 and 100"
+step = [
+  { post = "/api/pathways/glossary/view", as = "learner", expect = 400, json = { termSlug = "" }, but = [{}, { termSlug = "<absent>" }, { termSlug = "{{times:65:x}}" }, { termSlug = "{{times:33:🦊}}" }, { termSlug = 1 }, { termSlug = "<null>" }] },
+  { post = "/api/pathways/glossary/view", as = "learner", expect = 400, bodies = ["", "null", "[]", "{"] },
+  { post = "/api/pathways/glossary/view", as = "learner", repeat = 2, expect = 200, json = { termSlug = "mfa" } },
+  { post = "/api/pathways/glossary/view", as = "learner", expect = 200, json = { termSlug = "phishing" }, but = [{}, { termSlug = "Phishing" }, { termSlug = "{{times:64:x}}" }, { termSlug = " " }, { termSlug = "<raw:\"\\u0000\">" }] },
+  { post = "/api/pathways/glossary/view", as = { facilitator = 200, admin = 200, class_code = 200, new_learner = 200 }, json = { termSlug = "mfa" } },
+  { sql = '''DELETE FROM "PathwayGlossaryView" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGlossaryView" (id, "userId", "termSlug") SELECT format('px-g-%s', n), 'px-home', format('t%s', n) FROM generate_series(1, 24) n''' },
+  { post = "/api/pathways/glossary/view", as = "home", expect = 200, json = { termSlug = "a" }, but = [{}, { termSlug = "b" }] },
+  { sql = '''DELETE FROM "PathwayGlossaryView" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGlossaryView" (id, "userId", "termSlug") SELECT format('px-g-%s', n), 'px-home', format('t%s', n) FROM generate_series(1, 49) n''' },
+  { post = "/api/pathways/glossary/view", as = "home", expect = 200, json = { termSlug = "a" }, but = [{}, { termSlug = "b" }] },
+  { sql = '''DELETE FROM "PathwayGlossaryView" WHERE "userId" = 'px-home'; INSERT INTO "PathwayGlossaryView" (id, "userId", "termSlug") SELECT format('px-g-%s', n), 'px-home', format('t%s', n) FROM generate_series(1, 99) n''' },
+  { post = "/api/pathways/glossary/view", as = "home", expect = 200, json = { termSlug = "a" }, but = [{}, { termSlug = "b" }] },
+  # At 25 again, with the badge.
+  { sql = '''DELETE FROM "PathwayGlossaryView" WHERE "userId" = 'px-home' AND id NOT IN (SELECT id FROM "PathwayGlossaryView" WHERE "userId" = 'px-home' ORDER BY id LIMIT 24)''' },
+  { post = "/api/pathways/glossary/view", as = "home", expect = 200, json = { termSlug = "c" } },
+  { get = "/api/pathways/gamification/me/events", as = "home", expect = 200 },
+  { get = "/api/pathways/glossary/me/stats", as = "learner", expect = 200 },
+]
+
+# --- onboarding -----------------------------------------------------------------------------------
+
+[[scenario]]
+name = "onboarding: first sight, choices, the end"
+step = [
+  { get = "/api/pathways/onboarding/me", repeat = 2, as = { learner = 200, new_learner = 200, facilitator = 200, admin = 200, class_code = 200 } },
+  { patch = "/api/pathways/onboarding/me", as = "learner", expect = 400, json = {}, but = [
+    { avatarChosen = "true" }, { avatarChosen = "<null>" }, { skillsTourViewed = 1 }, { skillsTourSkipped = [] }, { missionStatement = "{{times:281:x}}" }, { missionStatement = "{{times:141:🦊}}" }, { missionStatement = "<null>" }, { dailyGoalLevel = "Light" }, { dailyGoalLevel = "" }, { dailyGoalLevel = "<null>" },
+    { avatarSlug = "" }, { avatarSlug = "{{times:33:x}}" }, { avatarSlug = "<null>" }, { toolboxIntroSeen = 0 }, { completed = "yes" }, { completed = "<null>" },
+  ] },
+  { patch = "/api/pathways/onboarding/me", as = "learner", expect = 400, bodies = ["null", "[]", "7", "{"] },
+  { patch = "/api/pathways/onboarding/me", as = "learner", body = "", expect = 200 },
+  { patch = "/api/pathways/onboarding/me", as = "learner", expect = 200, json = {}, but = [
+    {}, { avatarChosen = true }, { skillsTourViewed = true, skillsTourSkipped = true }, { missionStatement = "Ünï 🦊" }, { missionStatement = "" }, { dailyGoalLevel = "heavy" }, { avatarSlug = "guardian" }, { toolboxIntroSeen = true }, { avatarChosen = false, completed = false }, { userId = "px-l01", completedAt = "2020-01-01", unknown = 1 },
+  ] },
+  { patch = "/api/pathways/onboarding/me", as = "learner", expect = 500, json = { missionStatement = "<raw:\"\\u0000\">" } },
+  # Finished: the badge comes with it, once, and the date stays.
+  { patch = "/api/pathways/onboarding/me", as = "learner", expect = 200, repeat = 2, json = { completed = true, dailyGoalLevel = "light" } },
+  { patch = "/api/pathways/onboarding/me", as = "learner", expect = 200, json = { completed = false, avatarSlug = "x" } },
+  # Without having looked before: nothing, something, everything at once.
+  { patch = "/api/pathways/onboarding/me", as = "home", expect = 200, json = {} },
+  { patch = "/api/pathways/onboarding/me", as = "class_pin", expect = 200, json = { dailyGoalLevel = "medium" } },
+  { patch = "/api/pathways/onboarding/me", as = "lonely", expect = 200, json = { completed = true, avatarChosen = true, missionStatement = "M", toolboxIntroSeen = true } },
+  { sql = '''UPDATE "PathwayOnboarding" SET "completedAt" = NULL WHERE "userId" = 'px-lonely'''' },
+  { patch = "/api/pathways/onboarding/me", as = "lonely", expect = 200, json = { completed = true } },
+  { get = ["/api/pathways/onboarding/me", "/api/pathways/gamification/me", "/api/pathways/gamification/me/daily-goals"], as = { learner = 200, lonely = 200 } },
+]
+
+# --- what a facilitator sees of it ------------------------------------------------------------------
+
+[[scenario]]
+name = "play of one learner, for the facilitator"
+step = [
+  # Some of the events are of one moment, which leaves their order to the database.
+  { sql = '''UPDATE "PathwayXpEvent" SET "createdAt" = "createdAt" + right(id, 2)::int * interval '7 minutes' WHERE "userId" = 'px-l02'''' },
+  { get = ["/api/pathways/facilitator/learners/px-l01/gamification", "/api/pathways/facilitator/learners/px-l02/gamification", "/api/pathways/facilitator/learners/px-l03/gamification", "/api/pathways/facilitator/learners/px-l04/gamification", "/api/pathways/facilitator/learners/px-l05/gamification", "/api/pathways/facilitator/learners/px-l12/gamification", "/api/pathways/facilitator/learners/px-v1/gamification", "/api/pathways/facilitator/learners/px-v6/gamification", "/api/pathways/facilitator/learners/px-learner/gamification"], repeat = 2, as = "facilitator", expect = 200 },
+  { get = "/api/pathways/facilitator/learners/px-l12/gamification", as = "other_teacher", expect = 200 },
+  { get = ["/api/pathways/facilitator/learners/px-l06/gamification", "/api/pathways/facilitator/learners/px-l07/gamification", "/api/pathways/facilitator/learners/px-l08/gamification", "/api/pathways/facilitator/learners/px-pin/gamification", "/api/pathways/facilitator/learners/nope/gamification", "/api/pathways/facilitator/learners/%00/gamification"], as = { facilitator = 404, admin = 404 } },
+  { get = "/api/pathways/facilitator/learners/px-l01/gamification", as = { other_teacher = 404, idle_teacher = 404 } },
+  # At one moment the one with the last id comes first.
+  { sql = '''UPDATE "PathwayXpEvent" SET "createdAt" = (SELECT "createdAt" FROM "PathwayXpEvent" WHERE id = 'px-evl-3'), id = 'px-tie-' || (1000 - substr(id, 8)::int) WHERE id LIKE 'px-evl-%'; UPDATE "PathwayBadge" SET "earnedAt" = (SELECT "earnedAt" FROM "PathwayBadge" WHERE id = 'px-bd-5'), id = 'px-tie-' || (1000 - substr(id, 7)::int) WHERE "userId" = 'px-learner'''' },
+  { get = "/api/pathways/facilitator/learners/px-learner/gamification", as = "facilitator", expect = 200 },
+  { get = "/api/pathways/gamification/me", as = "learner", expect = 200 },
+]
+
+# --- at once --------------------------------------------------------------------------------------
+
+[[scenario]]
+name = "at once: one challenge solved twice"
+step = [
+  # Both find no solve and both store one; the second is told of an error. How many attempts the
+  # first one counts is chance.
+  { post = "/api/pathways/challenges/caesars-secret/submit", as = "new_learner", json = { submittedFlag = "theflagisautumnleaves" }, expect = 200 },
+  { together = [
+    { post = "/api/pathways/challenges/hex-hunt/submit", as = "new_learner", json = { submittedFlag = "the flag is cipherspace." }, repeat = 2 },
+  ], hold = '''INSERT INTO "PathwayCtfSolve" (id, "userId", "challengeSlug", category, difficulty) VALUES ('px-held', 'px-learner-new', 'hex-hunt', 'x', 'x')''', chance = true, statuses = { 200 = 1, 500 = 1 } },
+  { holds = '''SELECT count(*) = 1 FROM "PathwayXpEvent" WHERE "userId" = 'px-learner-new' AND source = 'ctf_solve' AND "sourceRefId" = 'hex-hunt'''' },
+  { get = "/api/pathways/gamification/me", as = "new_learner", expect = 200 },
+]
+
+[[scenario]]
+name = "at once: one term seen twice"
+step = [
+  { together = [
+    { post = "/api/pathways/glossary/view", as = "learner", json = { termSlug = "twice" }, repeat = 2 },
+  ], hold = '''INSERT INTO "PathwayGlossaryView" (id, "userId", "termSlug") VALUES ('px-held', 'px-learner', 'twice')''', statuses = { 200 = 2 } },
+]
+
+[[scenario]]
+name = "at once: one milestone made twice"
+step = [
+  { together = [
+    { post = "/api/pathways/student/milestones", as = "learner", json = { trackSlug = "t", moduleSlug = "twice", status = "completed", score = 4 }, repeat = 2 },
+  ], hold = '''INSERT INTO "PathwayMilestone" (id, "userId", "trackSlug", "moduleSlug") VALUES ('px-held', 'px-learner', 't', 'twice')''', statuses = { 200 = 2 } },
+]
+
+# Nothing in Node keeps two awards apart, so how often one act is paid is chance. That a learner
+# has one row of each kind, and an event for each payment, is not.
+[[scenario]]
+name = "at once: a section finished twice, and a lab"
+as = "learner"
+step = [
+  { get = ["/api/pathways/gamification/me/daily-goals", "/api/pathways/gamification/me"], expect = 200 },
+  { post = "/api/pathways/gamification/me/activity", expect = 200 },
+  { together = [
+    { patch = "/api/pathways/student/milestones/section", json = { trackSlug = "t", moduleSlug = "twice", section = "hook", completed = true }, repeat = 2 },
+    { post = "/api/pathways/student/labs/attempt", json = { labSlug = "twice", score = 0 }, repeat = 2 },
+  ], chance = true, statuses = { 200 = 4 } },
+  { holds = '''SELECT count(*) FILTER (WHERE source = 'section') BETWEEN 1 AND 2 AND count(*) FILTER (WHERE source = 'lab_complete') BETWEEN 1 AND 2 FROM "PathwayXpEvent" WHERE "userId" = 'px-learner' AND "sourceRefId" = 'twice'''' },
+  { holds = '''SELECT count(*) = 1 AND bool_and("hookCompleted") FROM "PathwayMilestone" WHERE "moduleSlug" = 'twice'''' },
+  { holds = '''SELECT "totalXp" BETWEEN 335 AND 325 + 85 FROM "PathwayGamification" WHERE "userId" = 'px-learner'''' },
+]
+
+# --- when the database fails ----------------------------------------------------------------------
+
+[[scenario]]
+name = "play without the tables"
+step = [
+  { sql = 'ALTER TABLE "PathwayGamification" RENAME TO "PathwayGamification_off"' },
+  # These answer 200 with what a new learner has.
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "learner", expect = 200 },
+  { post = "/api/pathways/gamification/me/activity", as = "learner", expect = 200 },
+  { get = "/api/pathways/facilitator/learners/px-l01/gamification", as = "facilitator", expect = 500 },
+  { sql = 'ALTER TABLE "PathwayDailyGoal" RENAME TO "PathwayDailyGoal_off"; ALTER TABLE "PathwayGlossaryView" RENAME TO "PathwayGlossaryView_off"; ALTER TABLE "PathwayOnboarding" RENAME TO "PathwayOnboarding_off"' },
+  { get = ["/api/pathways/gamification/me/daily-goals", "/api/pathways/onboarding/me"], as = "learner", expect = 200 },
+  { post = "/api/pathways/glossary/view", as = "learner", json = { termSlug = "mfa" }, expect = 200 },
+  { patch = "/api/pathways/onboarding/me", as = "learner", json = { avatarChosen = true }, expect = 500 },
+  { sql = 'ALTER TABLE "PathwayMilestone" RENAME TO "PathwayMilestone_off"; ALTER TABLE "PathwayLabAttempt" RENAME TO "PathwayLabAttempt_off"; ALTER TABLE "PathwayCtfAttempt" RENAME TO "PathwayCtfAttempt_off"' },
+  { post = "/api/pathways/student/milestones", as = "learner", json = { trackSlug = "t", moduleSlug = "m", status = "completed" }, expect = 500 },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", json = { trackSlug = "t", moduleSlug = "m", section = "hook", completed = true }, expect = 500 },
+  { post = "/api/pathways/student/milestones/homework", as = "learner", json = { trackSlug = "t", moduleSlug = "m", response = "r" }, expect = 500 },
+  { post = "/api/pathways/student/labs/attempt", as = "learner", json = { labSlug = "l", score = 1 }, expect = 500 },
+  { post = "/api/pathways/challenges/hex-hunt/submit", as = "learner", json = { submittedFlag = "x" }, expect = 500 },
+  { post = "/api/pathways/challenges/hex-hunt/hint", as = "learner", expect = 500 },
+]
+
+[[scenario]]
+name = "play with a slow database"
+own = true
+step = [
+  # What still runs after its answer has nothing left to store.
+  { get = ["/api/pathways/gamification/me/daily-goals", "/api/pathways/onboarding/me"], as = "learner", expect = 200 },
+  { post = "/api/pathways/gamification/me/activity", as = "learner", expect = 200 },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/level"], as = "learner", lock = "PathwayGamification", expect = 200 },
+  { get = "/api/pathways/gamification/me/daily-goals", as = "learner", lock = "PathwayDailyGoal", expect = 200 },
+  { get = "/api/pathways/onboarding/me", as = "learner", lock = "PathwayOnboarding", expect = 200 },
+  { post = "/api/pathways/gamification/me/activity", as = "learner", lock = "PathwayGamification", expect = 200 },
+]
+
+[[scenario]]
+name = "play without a database"
+step = [
+  { db = "refuse" },
+  { get = ["/api/pathways/gamification/me", "/api/pathways/gamification/me/daily-goals", "/api/pathways/gamification/me/level", "/api/pathways/onboarding/me"], as = "learner", expect = 503 },
+  { post = ["/api/pathways/gamification/me/activity", "/api/pathways/teams", "/api/pathways/challenges/hex-hunt/hint"], as = "learner", expect = 503 },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", json = { trackSlug = "t", moduleSlug = "m", section = "hook", completed = true }, expect = 503 },
+  { post = "/api/pathways/glossary/view", as = "learner", json = { termSlug = "mfa" }, expect = 503 },
+  { db = "ok" },
+]

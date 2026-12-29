@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH me AS MATERIALIZED (\n             SELECT id FROM \"User\" WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3))\n           ), before AS MATERIALIZED (\n             SELECT COALESCE(max(\"hintsUsed\"), 0) AS hints FROM \"PathwayCtfAttempt\"\n             WHERE \"userId\" = $1 AND \"challengeSlug\" = $5\n           ), taken AS (\n             INSERT INTO \"PathwayCtfAttempt\"\n               (id, \"userId\", \"challengeSlug\", \"submittedFlag\", \"hintsUsed\", \"submittedAt\")\n             SELECT $6, me.id, $5, '', before.hints + 1, $7 FROM me, before WHERE before.hints < $8\n           )\n           SELECT before.hints AS \"hints!\" FROM me, before",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "hints!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "131440abbe37ea12eda1ef3664603de223c4a6356d8f2d554dbdd9dd54623cbf"
+}

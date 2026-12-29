@@ -1,0 +1,86 @@
+[[scenario]]
+name = "a gift arrives"
+as = "raw:Bearer parity-donation-sync-token-0123456789"
+step = [
+  { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "new-1", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00.123Z", paidCents = 5000, refundedCents = 0 }, expect = 204, but = [
+    {}, { refundedCents = 1200 }, { refundedCents = 700 }, { refundedCents = 5000 }, { refundedCents = 0 }, { paidAt = "2026-03-01T05:00:00.123-05:00" }, { campaignId = " spring\n", paymentId = "\tnew-1 " },
+    { paymentId = "new-2", paidCents = 1, paidAt = "2026-01-01T00:00:00Z" }, { paymentId = "new-3", paidCents = 2147483647, refundedCents = 2147483647, paidAt = "2026-02-28T23:59:59.9999Z" },
+    { paymentId = "{{times:128:p}}" }, { paymentId = " {{times:128:q}} " }, { paymentId = "🦊 a/b?c" }, { paymentId = "new-4", paidAt = "{{at:0}}" }, { paymentId = "new-5", paidAt = "2026-03-01T10:00:00.1+05:30" }, { paymentId = "new-6", paidCents = "<raw:1e3>", refundedCents = "<raw:10.0>" }, { paymentId = "new-8", paidAt = "2026-03-01T10:00Z" }, { paymentId = "new-7", refundedCents = "<raw:-0>" },
+  ] },
+  # The same payment with another amount or time is somebody's mistake.
+  { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "new-1", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00.123Z", paidCents = 5000, refundedCents = 0 }, expect = 409, but = [
+    { paidCents = 5001 }, { paidCents = 4999, refundedCents = 4000 }, { paidAt = "2026-03-01T10:00:00.124Z" }, { paidAt = "2026-03-01T10:00:00.123+01:00" }, { paymentId = "p1", paidCents = 2500, paidAt = "2026-02-02T00:00:00Z" },
+  ] },
+  # A gift from before the campaign is accepted and not kept.
+  { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "old-1", currency = "USD", live = true, status = "paid", paidAt = "2025-12-31T23:59:59.999Z", paidCents = 5000, refundedCents = 0 }, expect = 204, but = [{}, { paidAt = "2026-01-01T00:30:00+01:00" }, { paidAt = "0001-01-01T00:00:00Z" }] },
+  { post = "/api/donations/receipts", json = { campaignId = "autumn", paymentId = "new-1", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00Z", paidCents = 5000, refundedCents = 0 }, expect = 403, but = [{}, { campaignId = "Spring" }, { campaignId = "{{times:128:c}}" }, { paidAt = "2025-03-01T10:00:00Z" }] },
+  { get = "/api/donations/progress", expect = 200 },
+]
+
+[[scenario]]
+name = "a gift that is not one"
+as = "raw:Bearer parity-donation-sync-token-0123456789"
+step = [
+  { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "bad", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00Z", paidCents = 5000, refundedCents = 0 }, expect = 400, but = [
+    { campaignId = "" }, { campaignId = " " }, { campaignId = "<null>" }, { campaignId = "<absent>" }, { campaignId = "{{times:129:c}}" }, { campaignId = ["spring"] }, { paymentId = "" }, { paymentId = "\u00a0" }, { paymentId = 7 }, { paymentId = "<absent>" }, { paymentId = "{{times:129:p}}" },
+    { currency = "usd" }, { currency = "EUR" }, { currency = "<absent>" }, { live = false }, { live = "true" }, { live = 1 }, { live = "<absent>" }, { status = "refunded" }, { status = "Paid" }, { status = "<null>" }, { status = "<absent>" },
+    { paidAt = "2026-03-01" }, { paidAt = "2026-03-01T10:00:00" }, { paidAt = "2026-03-01 10:00:00Z" }, { paidAt = "2026-02-30T10:00:00Z" }, { paidAt = "2026-03-01T24:00:00Z" }, { paidAt = "2026-03-01T10:00:60Z" }, { paidAt = "2026-03-01t10:00:00z" }, { paidAt = 1772359200 }, { paidAt = "<absent>" }, { paidAt = "2026-03-01T10:00:00.00000000000000000000Z" }, { paidAt = "{{at:1}}" }, { paidAt = "9999-12-31T23:59:59Z" },
+    { paidCents = 0 }, { paidCents = -1 }, { paidCents = 1.5 }, { paidCents = "5000" }, { paidCents = 2147483648 }, { paidCents = "<raw:1e400>" }, { paidCents = "<null>" }, { paidCents = "<absent>" }, { refundedCents = -1 }, { refundedCents = 0.5 }, { refundedCents = 5001 }, { refundedCents = "0" }, { refundedCents = 2147483648 }, { refundedCents = "<absent>" },
+    { note = "x" }, { donor = "<null>" },
+  ] },
+  { post = "/api/donations/receipts", bodies = ["", "{}", "[]", "null", "{\"campaignId\":"], expect = 400 },
+  { post = "/api/donations/receipts", body = "campaignId=spring", content_type = "application/x-www-form-urlencoded", expect = 400 },
+  # A zero in a text is something Postgres refuses.
+  { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "<raw:\"a\\u0000b\">", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00Z", paidCents = 5000, refundedCents = 0 }, expect = 500 },
+  { sql = 'ALTER TABLE "DonationReceipt" RENAME TO "DonationReceipt_off"' },
+  { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "new-1", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00Z", paidCents = 5000, refundedCents = 0 }, expect = 500, but = [{}] },
+  { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "new-1", currency = "USD", live = true, status = "paid", paidAt = "2025-03-01T10:00:00Z", paidCents = 5000, refundedCents = 0 }, expect = 204 },
+]
+
+[[scenario]]
+name = "a gift from somebody else"
+step = [
+  { post = "/api/donations/receipts", json = { campaignId = "spring" }, as = { guest = 401, admin = 401, "raw:Bearer" = 401, "raw:parity-donation-sync-token-0123456789" = 401, "raw:bearer parity-donation-sync-token-0123456789" = 401, "raw:Bearer  parity-donation-sync-token-0123456789" = 401, "raw:Bearer parity-donation-sync-token-0123456788" = 401, "raw:Bearer parity-donation-sync-token-0123456789 " = 400, "raw:Bearer parity-donation-sync-token-0123456789" = 400 } },
+]
+
+[[scenario]]
+name = "gifts sent at once"
+as = "raw:Bearer parity-donation-sync-token-0123456789"
+step = [
+  { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "twice", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00Z", paidCents = 5000, refundedCents = 0 }, parallel = 4, statuses = { 204 = 4 } },
+  { holds = '''SELECT count(*) = 1 FROM "DonationReceipt" WHERE "paymentId" = 'twice' ''' },
+  # Whichever refund arrives last, the greatest stays.
+  { together = [
+    { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "twice", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00Z", paidCents = 5000, refundedCents = 900 } },
+    { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "twice", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00Z", paidCents = 5000, refundedCents = 300 } },
+  ], hold = '''SELECT 1 FROM "DonationReceipt" WHERE "paymentId" = 'twice' FOR UPDATE''', statuses = { 204 = 2 } },
+  { holds = '''SELECT "refundedCents" = 900 FROM "DonationReceipt" WHERE "paymentId" = 'twice' ''' },
+  # Two amounts for one new payment: one is kept, the other refused.
+  { together = [
+    { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "either", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00Z", paidCents = 100, refundedCents = 0 } },
+    { post = "/api/donations/receipts", json = { campaignId = "spring", paymentId = "either", currency = "USD", live = true, status = "paid", paidAt = "2026-03-01T10:00:00Z", paidCents = 200, refundedCents = 0 } },
+  ], chance = true, statuses = { 204 = 1, 409 = 1 } },
+  { holds = '''SELECT count(*) = 1 AND min("paidCents") IN (100, 200) FROM "DonationReceipt" WHERE "paymentId" = 'either' ''' },
+]
+
+[[scenario]]
+name = "gifts without a campaign"
+unset = ["DONATION_CAMPAIGN_ID"]
+as = "raw:Bearer parity-donation-sync-token-0123456789"
+step = [{ post = "/api/donations/receipts", bodies = ["{}", "[]"], expect = 503 }, { post = "/api/donations/receipts", body = "[", expect = 400 }]
+
+[[scenario]]
+name = "gifts with a start that is not a time"
+env = { DONATION_SYNC_START = "2026-01-01" }
+as = "raw:Bearer parity-donation-sync-token-0123456789"
+step = [{ post = "/api/donations/receipts", json = { campaignId = "spring" }, expect = 503 }]
+
+[[scenario]]
+name = "gifts with a token that is too short"
+env = { DONATION_SYNC_TOKEN = "ttttttttttttttttttttttttttttttt" }
+step = [{ post = "/api/donations/receipts", json = {}, as = { "raw:Bearer ttttttttttttttttttttttttttttttt" = 401, "raw:Bearer " = 401 }, expect = 401 }]
+
+[[scenario]]
+name = "gifts without a token of ours"
+unset = ["DONATION_SYNC_TOKEN"]
+step = [{ post = "/api/donations/receipts", json = {}, as = { "raw:Bearer undefined" = 401, "raw:Bearer parity-donation-sync-token-0123456789" = 401 } }]

@@ -1,0 +1,97 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH me AS MATERIALIZED (\n                 SELECT id FROM \"User\" WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3))\n               ), made AS (\n                 INSERT INTO \"PathwayOnboarding\" (\"userId\", \"startedAt\")\n                 SELECT id, $5 FROM me\n                 WHERE NOT EXISTS (SELECT 1 FROM \"PathwayOnboarding\" WHERE \"userId\" = me.id)\n                 ON CONFLICT DO NOTHING\n                 RETURNING *\n               )\n               SELECT o.\"userId\" AS \"userId!\", o.\"startedAt\" AS \"startedAt!: Date\",\n                      o.\"completedAt\" AS \"completedAt: Date\", o.\"avatarChosen\" AS \"avatarChosen!\",\n                      o.\"skillsTourViewed\" AS \"skillsTourViewed!\",\n                      o.\"skillsTourSkipped\" AS \"skillsTourSkipped!\", o.\"missionStatement\",\n                      o.\"dailyGoalLevel\", o.\"avatarSlug\", o.\"toolboxIntroSeen\",\n                      false AS \"degraded!\"\n               FROM me JOIN (\n                 SELECT * FROM \"PathwayOnboarding\" WHERE \"userId\" = $1\n                 UNION ALL SELECT * FROM made) o ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "userId!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "startedAt!: Date",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "completedAt: Date",
+        "type_info": "Timestamp",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "avatarChosen!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "skillsTourViewed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "skillsTourSkipped!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "missionStatement",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "dailyGoalLevel",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "avatarSlug",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "toolboxIntroSeen",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "degraded!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "5f99c317f2081bc1779cbc6d963133832c7bf590e6e8cf361b8af3db97245a8a"
+}

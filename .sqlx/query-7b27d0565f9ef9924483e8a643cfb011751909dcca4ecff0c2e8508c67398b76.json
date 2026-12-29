@@ -1,0 +1,422 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH me AS MATERIALIZED (\n                 SELECT id FROM \"User\"\n                 WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3))), before AS MATERIALIZED (\n                     SELECT CASE $11 WHEN 'hook' THEN m.\"hookCompleted\"\n                                     WHEN 'reading' THEN m.\"readingCompleted\"\n                                     WHEN 'lesson' THEN m.\"lessonCompleted\"\n                                     WHEN 'practice' THEN m.\"practiceCompleted\"\n                                     WHEN 'homework' THEN m.\"homeworkSubmitted\"\n                                     ELSE m.\"quizCompleted\" END AS done\n                     FROM \"PathwayMilestone\" m, me\n                     WHERE m.\"userId\" = me.id AND m.\"trackSlug\" = $9 AND m.\"moduleSlug\" = $10\n                     FOR UPDATE OF m\n                   ), work AS (\n                     INSERT INTO \"PathwayMilestone\" AS m\n                       (id, \"userId\", \"trackSlug\", \"moduleSlug\", status, \"hookCompleted\",\n                        \"readingCompleted\", \"lessonCompleted\", \"practiceCompleted\",\n                        \"homeworkSubmitted\", \"quizCompleted\", \"homeworkResponse\",\n                        \"timeSpentMinutes\", \"createdAt\", \"updatedAt\")\n                     SELECT $8, me.id, $9, $10,\n                            CASE WHEN $12::bool THEN 'in_progress' ELSE 'not_started' END,\n                            $12 AND $11 = 'hook', $12 AND $11 = 'reading', $12 AND $11 = 'lesson',\n                            $12 AND $11 = 'practice', $12 AND $11 = 'homework', $12 AND $11 = 'quiz',\n                            $13, $14::int, $15, $15\n                     FROM me LEFT JOIN before ON true\n                     ON CONFLICT (\"userId\", \"trackSlug\", \"moduleSlug\") DO UPDATE\n                     SET status = CASE WHEN $12 THEN 'in_progress' ELSE m.status END,\n                         \"hookCompleted\" =\n                           CASE $11 WHEN 'hook' THEN $12 ELSE m.\"hookCompleted\" END,\n                         \"readingCompleted\" =\n                           CASE $11 WHEN 'reading' THEN $12 ELSE m.\"readingCompleted\" END,\n                         \"lessonCompleted\" =\n                           CASE $11 WHEN 'lesson' THEN $12 ELSE m.\"lessonCompleted\" END,\n                         \"practiceCompleted\" =\n                           CASE $11 WHEN 'practice' THEN $12 ELSE m.\"practiceCompleted\" END,\n                         \"homeworkSubmitted\" =\n                           CASE $11 WHEN 'homework' THEN $12 ELSE m.\"homeworkSubmitted\" END,\n                         \"quizCompleted\" =\n                           CASE $11 WHEN 'quiz' THEN $12 ELSE m.\"quizCompleted\" END,\n                         \"homeworkResponse\" = COALESCE($13, m.\"homeworkResponse\"),\n                         \"timeSpentMinutes\" = m.\"timeSpentMinutes\" + $14, \"updatedAt\" = $15\n                     WHERE EXISTS (SELECT 1 FROM before)\n                     RETURNING *\n                   ) SELECT COALESCE((SELECT done FROM before), false) AS \"already!\",\n                   work.id, work.\"userId\", work.\"trackSlug\", work.\"moduleSlug\", work.status, work.score,\n                   work.\"completedAt\" AS \"completedAt: Date\", work.artifacts::text AS \"artifacts: Json\",\n                   work.\"createdAt\" AS \"createdAt: Date\", work.\"updatedAt\" AS \"updatedAt: Date\",\n                   work.\"hookCompleted\", work.\"readingCompleted\", work.\"lessonCompleted\",\n                   work.\"practiceCompleted\", work.\"homeworkSubmitted\", work.\"homeworkResponse\",\n                   work.\"quizCompleted\", work.\"quizScore\", work.\"timeSpentMinutes\", g.\"totalXp\" AS \"totalXp?\", g.\"currentLevel\" AS \"currentLevel?\",\n                      g.\"currentStreak\" AS \"currentStreak?\", g.\"longestStreak\" AS \"longestStreak?\",\n                      g.\"lastActiveDate\" AS \"lastActiveDate?: Date\",\n                      g.\"streakFreezesAvailable\" AS \"freezes?\",\n                      g.\"streakFreezesUsedThisWeek\" AS \"freezesUsed?\",\n                      g.\"lastFreezeRefresh\" AS \"lastFreezeRefresh?: Date\",\n                      d.goals::text AS \"goals?: Json\", d.\"allComplete\" AS \"allComplete?\",\n                      d.\"bonusAwarded\" AS \"bonusAwarded?\",\n                      (SELECT \"dailyGoalLevel\" FROM \"PathwayOnboarding\"\n                       WHERE \"userId\" = me.id) AS \"goalLevel?\",\n                      EXISTS (SELECT 1 FROM \"PathwayXpEvent\"\n                              WHERE \"userId\" = me.id AND source = $6 AND \"sourceRefId\" = $7) AS \"paid!\",\n                      ARRAY(SELECT \"sourceRefId\" FROM \"PathwayXpEvent\"\n                            WHERE \"userId\" = me.id AND source = 'streak_bonus'\n                              AND \"sourceRefId\" IS NOT NULL) AS \"streaks!\",\n                      ARRAY(SELECT slug FROM \"PathwayBadge\" WHERE \"userId\" = me.id) AS \"badges!\",\n                      ARRAY(SELECT category FROM \"PathwayCtfSolve\"\n                            WHERE \"userId\" = me.id AND $6 = 'ctf_solve') AS \"solves!\"\n               FROM me\n               LEFT JOIN \"PathwayGamification\" g ON g.\"userId\" = me.id\n               LEFT JOIN \"PathwayDailyGoal\" d ON d.\"userId\" = me.id AND d.date = $5 JOIN work ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "already!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "userId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "userId"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "trackSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "trackSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "moduleSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "score",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "score"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "completedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "completedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "artifacts: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "hookCompleted",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "hookCompleted"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "readingCompleted",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "readingCompleted"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "lessonCompleted",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "lessonCompleted"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "practiceCompleted",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "practiceCompleted"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "homeworkSubmitted",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "homeworkSubmitted"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "homeworkResponse",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "homeworkResponse"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "quizCompleted",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "quizCompleted"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "quizScore",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "quizScore"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "timeSpentMinutes",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayMilestone\"",
+            "name": "timeSpentMinutes"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "totalXp?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "totalXp"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "currentLevel?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "currentLevel"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
+        "name": "currentStreak?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "currentStreak"
+          }
+        }
+      },
+      {
+        "ordinal": 23,
+        "name": "longestStreak?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "longestStreak"
+          }
+        }
+      },
+      {
+        "ordinal": 24,
+        "name": "lastActiveDate?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "lastActiveDate"
+          }
+        }
+      },
+      {
+        "ordinal": 25,
+        "name": "freezes?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "streakFreezesAvailable"
+          }
+        }
+      },
+      {
+        "ordinal": 26,
+        "name": "freezesUsed?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "streakFreezesUsedThisWeek"
+          }
+        }
+      },
+      {
+        "ordinal": 27,
+        "name": "lastFreezeRefresh?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGamification\"",
+            "name": "lastFreezeRefresh"
+          }
+        }
+      },
+      {
+        "ordinal": 28,
+        "name": "goals?: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 29,
+        "name": "allComplete?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayDailyGoal\"",
+            "name": "allComplete"
+          }
+        }
+      },
+      {
+        "ordinal": 30,
+        "name": "bonusAwarded?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayDailyGoal\"",
+            "name": "bonusAwarded"
+          }
+        }
+      },
+      {
+        "ordinal": 31,
+        "name": "goalLevel?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 32,
+        "name": "paid!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 33,
+        "name": "streaks!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 34,
+        "name": "badges!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 35,
+        "name": "solves!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Date",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Text",
+        "Int4",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      null,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "7b27d0565f9ef9924483e8a643cfb011751909dcca4ecff0c2e8508c67398b76"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"ClassModuleAssignment\" a SET \"orderIndex\" = moved.place\n                   FROM unnest($1::text[], $2::int[]) AS moved (id, place) WHERE a.id = moved.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f5aaee561d46c06b03c21cef0193cb3bd88ab0b8c2fcd47d2250323db8bc8479"
+}

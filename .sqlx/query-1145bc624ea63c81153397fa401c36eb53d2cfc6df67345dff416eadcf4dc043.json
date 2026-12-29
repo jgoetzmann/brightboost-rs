@@ -1,0 +1,171 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH before AS (\n             SELECT id, status FROM \"Experiment\" WHERE id = $5 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3)))\n           UPDATE \"Experiment\" x\n           SET status = COALESCE($6, x.status), conclusion = COALESCE($7, x.conclusion),\n               \"trafficSplit\" = COALESCE($8, x.\"trafficSplit\"), name = COALESCE($9, x.name),\n               hypothesis = COALESCE($10, x.hypothesis), metric = COALESCE($11, x.metric),\n               \"completedAt\" = CASE WHEN $6 = 'completed' THEN COALESCE(x.\"completedAt\", $12)\n                                    ELSE x.\"completedAt\" END\n           FROM before WHERE x.id = before.id\n           RETURNING before.status AS before, x.id, x.slug, x.name, x.hypothesis, x.metric,\n                     x.status, x.\"trafficSplit\", x.\"createdBy\", x.\"createdAt\" AS \"createdAt: Date\",\n                     x.\"completedAt\" AS \"completedAt: Date\", x.conclusion",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "before",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "hypothesis",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "hypothesis"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "metric",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "metric"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "trafficSplit",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "trafficSplit"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "createdBy",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "createdBy"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "completedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "completedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "conclusion",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "conclusion"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "1145bc624ea63c81153397fa401c36eb53d2cfc6df67345dff416eadcf4dc043"
+}

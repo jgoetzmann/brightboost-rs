@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, \"unitId\", title, \"order\"\n               FROM \"Lesson\" WHERE \"unitId\" = ANY($1) ORDER BY \"order\" ASC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Lesson\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "unitId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Lesson\"",
+            "name": "unitId"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Lesson\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "order",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Lesson\"",
+            "name": "order"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "194568c8c09b123687cdf4599b5a70d6ff96357689a537fd17af274b6d2e9372"
+}

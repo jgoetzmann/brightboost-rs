@@ -1,0 +1,57 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, a.status = 'OPEN' AS \"open!\", t.questions::text AS \"questions!: Json\",\n                  EXISTS (SELECT 1 FROM \"Enrollment\" e\n                          WHERE e.\"studentId\" = $2 AND e.\"courseId\" = a.\"courseId\") AS \"enrolled!\",\n                  a.kind = 'PRE' OR EXISTS (\n                    SELECT 1 FROM \"BenchmarkAttempt\" done\n                    JOIN \"BenchmarkAssignment\" pre ON pre.id = done.\"assignmentId\"\n                    WHERE done.\"studentId\" = $2 AND pre.\"courseId\" = a.\"courseId\"\n                      AND pre.kind = 'PRE' AND pre.\"templateId\" = a.\"templateId\") AS \"ready!\"\n           FROM \"BenchmarkAssignment\" a JOIN \"BenchmarkTemplate\" t ON t.id = a.\"templateId\"\n           WHERE a.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAssignment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "open!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "questions!: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "enrolled!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "ready!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ed1da311b9132db928d8bbfd0bde25615822b4cc558bef9551d2fe9949583100"
+}

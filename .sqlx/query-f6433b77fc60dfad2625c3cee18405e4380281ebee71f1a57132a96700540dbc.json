@@ -1,0 +1,200 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.id, v.stage::text AS \"stage!\", v.archetype::text, v.level, v.xp, v.hp,\n                  v.energy, v.speed, v.control, v.focus, u.id AS \"unlocked?\",\n                  u.\"abilityId\" AS \"ability?\", u.equipped AS \"equipped?\", b.name AS \"name?\",\n                  b.archetype::text AS ability_archetype, b.\"reqLevel\" AS \"level_needed?\",\n                  b.config::text AS \"config: Json\"\n           FROM \"Avatar\" v\n           LEFT JOIN LATERAL (SELECT * FROM \"UnlockedAbility\" WHERE \"avatarId\" = v.id OFFSET 0) u\n                  ON true\n           LEFT JOIN \"Ability\" b ON b.id = u.\"abilityId\"\n           WHERE v.\"studentId\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "stage!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "archetype",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "level",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "xp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "xp"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "hp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "hp"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "energy",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "energy"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "speed",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "speed"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "control",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "control"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "focus",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "focus"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "unlocked?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"UnlockedAbility\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "ability?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"UnlockedAbility\"",
+            "name": "abilityId"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "equipped?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"UnlockedAbility\"",
+            "name": "equipped"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "name?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Ability\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "ability_archetype",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "level_needed?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Ability\"",
+            "name": "reqLevel"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "config: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "f6433b77fc60dfad2625c3cee18405e4380281ebee71f1a57132a96700540dbc"
+}

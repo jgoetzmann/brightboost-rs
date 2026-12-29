@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH me AS (\n             SELECT id, name FROM \"User\"\n             WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3))\n           ), made AS (\n             INSERT INTO \"FacultyPost\"\n               (id, \"authorId\", title, content, \"moduleSlug\", \"createdAt\", \"updatedAt\")\n             SELECT $5, id, $6, $7, $8, $9, $9 FROM me RETURNING id, \"isPinned\")\n           SELECT made.id, made.\"isPinned\", me.name FROM made, me",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"FacultyPost\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "isPinned",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"FacultyPost\"",
+            "name": "isPinned"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3c082a7cbc568a3a732b5c45033afa27bc1ded1e4fac9a747a58477beea3012d"
+}

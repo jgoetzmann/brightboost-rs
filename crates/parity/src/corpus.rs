@@ -84,8 +84,16 @@ struct RawStep {
     body_of: Option<(String, usize)>,
     body_base64: Option<String>,
     content_type: Option<String>,
+    /// The same request once with each change to `json`: tables merge, `"<absent>"` removes a key.
+    #[serde(default)]
+    but: Vec<toml::Table>,
+    /// The same request once with each of these texts as its body.
+    #[serde(default)]
+    bodies: Vec<String>,
     #[serde(default)]
     headers: Vec<(String, String)>,
+    /// Another client address, `10.200.0.<from>`, for limiters that count by address.
+    from: Option<u8>,
     #[serde(default)]
     without: Vec<String>,
     #[serde(default)]
@@ -105,6 +113,19 @@ struct RawStep {
     db: Option<String>,
     /// Holds an exclusive lock on this table while the request runs.
     lock: Option<String>,
+    /// For requests sent at once: a statement whose locks are held until all of them wait. They are
+    /// sent one by one, each when the one before waits, so the order in which they win is known.
+    hold: Option<String>,
+    /// What `hold` did is committed instead of undone: another client got there first.
+    #[serde(default)]
+    keep: bool,
+    /// For requests sent at once: who wins changes the answers and rows, so neither is compared.
+    #[serde(default)]
+    chance: bool,
+    /// A query that must return true on both databases.
+    holds: Option<String>,
+    /// What the mail server, Slack and the analytics host do from now on.
+    outside: Option<BTreeMap<String, String>>,
 }
 
 #[derive(Debug, Clone)]
@@ -122,10 +143,22 @@ pub struct Scenario {
 #[derive(Debug, Clone)]
 pub enum Action {
     Request(Spec),
-    Together(Vec<Spec>, BTreeMap<u16, usize>),
+    Together(Together),
     Locked(String, Spec),
     Sql(String),
+    Holds(String),
     Database(String),
+    Outside(BTreeMap<String, String>),
+}
+
+/// Requests that overlap.
+#[derive(Debug, Clone)]
+pub struct Together {
+    pub specs: Vec<Spec>,
+    pub statuses: BTreeMap<u16, usize>,
+    pub hold: Option<String>,
+    pub keep: bool,
+    pub chance: bool,
 }
 
 impl Action {
@@ -133,8 +166,8 @@ impl Action {
     pub fn labels(&self) -> impl Iterator<Item = &str> {
         let specs: &[Spec] = match self {
             Self::Request(one) | Self::Locked(_, one) => std::slice::from_ref(one),
-            Self::Together(all, _) => all,
-            Self::Sql(_) | Self::Database(_) => &[],
+            Self::Together(all) => &all.specs,
+            Self::Sql(_) | Self::Holds(_) | Self::Database(_) | Self::Outside(_) => &[],
         };
         specs.iter().map(|s| s.label.as_str())
     }
@@ -156,6 +189,8 @@ pub struct Spec {
 }
 
 pub const GUEST: &str = "guest";
+/// How much of a body the name of a request shows.
+const LABEL_CHARS: usize = 60;
 
 impl RawStep {
     fn requests(&self) -> Vec<(&'static str, String)> {
@@ -178,6 +213,38 @@ impl RawStep {
             paths.into_iter().map(move |p| (method, p))
         })
         .collect()
+    }
+
+    /// Each body the step sends, with what tells it from the others.
+    fn bodies(&self) -> Result<Vec<(String, Option<Vec<u8>>)>> {
+        let short = |text: &str| {
+            let start: String = text.chars().take(LABEL_CHARS).collect();
+            start.replace(char::is_control, " ")
+        };
+        if !self.bodies.is_empty() {
+            let each = self.bodies.iter();
+            return Ok(each
+                .map(|b| (format!(" with {}", short(b)), Some(b.clone().into_bytes())))
+                .collect());
+        }
+        if self.but.is_empty() {
+            return Ok(vec![(String::new(), self.body()?)]);
+        }
+        let Some(toml::Value::Table(base)) = &self.json else {
+            return Err("`but` changes the table in `json`".into());
+        };
+        let each = self.but.iter().map(|change| {
+            let mut whole = base.clone();
+            merge(&mut whole, change);
+            let (mut text, mut difference) = (String::new(), String::new());
+            write_json(&toml::Value::Table(whole), &mut text)?;
+            write_json(&toml::Value::Table(change.clone()), &mut difference)?;
+            Ok((
+                format!(" but {}", short(&difference)),
+                Some(text.into_bytes()),
+            ))
+        });
+        each.collect()
     }
 
     fn body(&self) -> Result<Option<Vec<u8>>> {
@@ -212,9 +279,12 @@ impl RawStep {
                 .collect::<Result<_>>()?,
             Some(other) => return Err(format!("`as` cannot be {other}").into()),
         };
-        let body = self.body()?;
+        let bodies = self.bodies()?;
         let mut headers = self.headers.clone();
-        if body.is_some()
+        if let Some(n) = self.from {
+            headers.push(("X-Forwarded-For".into(), format!("10.200.0.{n}")));
+        }
+        if bodies.iter().any(|(_, b)| b.is_some())
             && !headers
                 .iter()
                 .any(|(n, _)| n.eq_ignore_ascii_case("content-type"))
@@ -226,20 +296,22 @@ impl RawStep {
         }
         let mut out = Vec::new();
         for (method, path) in self.requests() {
-            for (user, expect) in &users {
-                out.push(Spec {
-                    label: format!("{method} {path} as {user}"),
-                    method: method.into(),
-                    path: path.clone(),
-                    user: user.clone(),
-                    expect: *expect,
-                    headers: headers.clone(),
-                    without: self.without.clone(),
-                    body: body.clone(),
-                    save: self.save.clone(),
-                    save_mail: self.save_mail.clone(),
-                    save_header: self.save_header.clone(),
-                });
+            for (difference, body) in &bodies {
+                for (user, expect) in &users {
+                    out.push(Spec {
+                        label: format!("{method} {path} as {user}{difference}"),
+                        method: method.into(),
+                        path: path.clone(),
+                        user: user.clone(),
+                        expect: *expect,
+                        headers: headers.clone(),
+                        without: self.without.clone(),
+                        body: body.clone(),
+                        save: self.save.clone(),
+                        save_mail: self.save_mail.clone(),
+                        save_header: self.save_header.clone(),
+                    });
+                }
             }
         }
         Ok(out)
@@ -249,28 +321,41 @@ impl RawStep {
         if let Some(sql) = &self.sql {
             return Ok(vec![Action::Sql(sql.clone())]);
         }
+        if let Some(sql) = &self.holds {
+            return Ok(vec![Action::Holds(sql.clone())]);
+        }
         if let Some(mode) = &self.db {
             return Ok(vec![Action::Database(mode.clone())]);
+        }
+        if let Some(modes) = &self.outside {
+            return Ok(vec![Action::Outside(modes.clone())]);
         }
         let statuses: BTreeMap<u16, usize> = self
             .statuses
             .iter()
             .map(|(k, n)| Ok((k.parse()?, *n)))
             .collect::<Result<_>>()?;
+        let together = |specs| Together {
+            specs,
+            statuses: statuses.clone(),
+            hold: self.hold.clone(),
+            keep: self.keep,
+            chance: self.chance,
+        };
         if !self.together.is_empty() {
             let mut all = Vec::new();
             for step in &self.together {
                 let specs = step.specs(default_user)?;
                 all.extend(repeated(specs, step.repeat.unwrap_or(1)));
             }
-            return Ok(vec![Action::Together(all, statuses)]);
+            return Ok(vec![Action::Together(together(all))]);
         }
         let specs = self.specs(default_user)?;
         if specs.is_empty() {
             return Err(format!("a step does nothing: {self:?}").into());
         }
         if let Some(n) = self.parallel {
-            return Ok(vec![Action::Together(repeated(specs, n), statuses)]);
+            return Ok(vec![Action::Together(together(repeated(specs, n)))]);
         }
         let all = repeated(specs, self.repeat.unwrap_or(1));
         Ok(match &self.lock {
@@ -285,6 +370,22 @@ impl RawStep {
 
 fn repeated(specs: Vec<Spec>, times: usize) -> Vec<Spec> {
     (0..times).flat_map(|_| specs.clone()).collect()
+}
+
+/// Puts the keys of `change` into `into`. A key it already has keeps its place.
+fn merge(into: &mut toml::Table, change: &toml::Table) {
+    for (key, value) in change {
+        match (into.get_mut(key), value) {
+            (_, toml::Value::String(s)) if s == "<absent>" => {
+                into.remove(key);
+            }
+            (Some(toml::Value::Table(old)), toml::Value::Table(new)) => merge(old, new),
+            (Some(old), new) => *old = new.clone(),
+            (None, new) => {
+                into.insert(key.clone(), new.clone());
+            }
+        }
+    }
 }
 
 /// TOML to JSON text, in the order written.
@@ -314,6 +415,10 @@ fn write_json(value: &toml::Value, out: &mut String) -> Result<()> {
         }
         // TOML has no null.
         toml::Value::String(s) if s == "<null>" => out.push_str("null"),
+        // Numbers TOML cannot write, such as 1e400.
+        toml::Value::String(s) if s.starts_with("<raw:") && s.ends_with('>') => {
+            out.push_str(&s["<raw:".len()..s.len() - 1]);
+        }
         toml::Value::String(s) => out.push_str(&serde_json::to_string(s)?),
         toml::Value::Integer(n) => out.push_str(&n.to_string()),
         toml::Value::Float(n) => out.push_str(&serde_json::to_string(n)?),
@@ -401,6 +506,21 @@ mod tests {
         let specs = step.specs(GUEST).unwrap();
         assert_eq!(specs.len(), 4);
         assert_eq!((specs[1].user.as_str(), specs[1].expect), ("y", Some(403)));
+    }
+
+    #[test]
+    fn a_step_can_change_its_body() {
+        let step: RawStep = toml::from_str(
+            r#"post = "/a"
+            json = { x = 1, y = { z = 2, w = 3 }, v = 4 }
+            but = [{ y = { z = "<raw:1e400>" } }, { x = "<absent>", u = "<null>" }]"#,
+        )
+        .unwrap();
+        let specs = step.specs(GUEST).unwrap();
+        let body = |i: usize| String::from_utf8(specs[i].body.clone().unwrap()).unwrap();
+        assert_eq!(body(0), r#"{"x":1,"y":{"z":1e400,"w":3},"v":4}"#);
+        assert_eq!(body(1), r#"{"y":{"z":2,"w":3},"v":4,"u":null}"#);
+        assert_eq!(specs[0].label, r#"POST /a as guest but {"y":{"z":1e400}}"#);
     }
 
     #[test]

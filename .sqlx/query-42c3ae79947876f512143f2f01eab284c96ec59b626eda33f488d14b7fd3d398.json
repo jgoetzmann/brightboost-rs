@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"PathwayInvite\" i SET status = 'accepted', \"acceptedById\" = $1, \"acceptedAt\" = $3\n           FROM \"User\" u\n           WHERE u.id = $1 AND i.\"cohortId\" = $2 AND i.status = 'pending' AND i.email = lower(u.email)\n             AND (u.\"homeAccessEnabled\" AND u.\"managedByParent\"\n                  AND lower(u.\"parentEmail\") = lower(u.email)) IS NOT TRUE",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "42c3ae79947876f512143f2f01eab284c96ec59b626eda33f488d14b7fd3d398"
+}

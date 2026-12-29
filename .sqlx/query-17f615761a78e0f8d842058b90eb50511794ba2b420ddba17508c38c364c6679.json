@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"authorId\", type AS kind, content::text AS \"content!: Json\"\n           FROM \"Creation\" WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "authorId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "authorId"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "content!: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "17f615761a78e0f8d842058b90eb50511794ba2b420ddba17508c38c364c6679"
+}

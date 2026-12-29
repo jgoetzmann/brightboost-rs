@@ -1,6 +1,9 @@
 //! The outside world of one server: a mail server and an HTTP endpoint for Slack and PostHog that
 //! keep what they receive instead of passing it on.
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{
+    Arc, LazyLock, Mutex, PoisonError,
+    atomic::{AtomicU8, Ordering},
+};
 
 use base64::{Engine as _, prelude::BASE64_STANDARD};
 use regex::{Captures, Regex};
@@ -45,9 +48,41 @@ pub enum Lose {
     Events,
 }
 
+/// How a service outside the server behaves. The text is what a scenario calls it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Trouble {
+    No,
+    /// Closes every connection at once.
+    Refuse,
+    /// Answers that it will not: 550 to a mail, 500 to a request.
+    Reject,
+    /// Takes the connection and says nothing.
+    Stall,
+}
+
+const TROUBLES: [(&str, Trouble); 4] = [
+    ("ok", Trouble::No),
+    ("refuse", Trouble::Refuse),
+    ("reject", Trouble::Reject),
+    ("stall", Trouble::Stall),
+];
+/// What a recorder stands for, in the order of its `troubles`.
+const SERVICES: [&str; 3] = ["mail", "slack", "analytics"];
+const MAIL: usize = 0;
+const SLACK: usize = 1;
+const ANALYTICS: usize = 2;
+
+/// The trouble of each service, by its place in `TROUBLES`.
+type Troubles = Arc<[AtomicU8; SERVICES.len()]>;
+
+fn trouble(all: &Troubles, service: usize) -> Trouble {
+    TROUBLES[usize::from(all[service].load(Ordering::SeqCst))].1
+}
+
 pub struct Recorder {
     pub smtp_port: u16,
     pub http_port: u16,
+    troubles: Troubles,
     log: Arc<Mutex<Vec<Sent>>>,
     tasks: [JoinHandle<()>; 2],
 }
@@ -56,6 +91,7 @@ impl Recorder {
     pub fn start(smtp: TcpListener, http: TcpListener, lose: Lose) -> Result<Self> {
         let log = Arc::new(Mutex::new(Vec::new()));
         let ports = (smtp.local_addr()?.port(), http.local_addr()?.port());
+        let troubles = Troubles::default();
         let push = {
             let log = log.clone();
             move |sent: Sent| {
@@ -73,20 +109,21 @@ impl Recorder {
             }
         };
         let mail = push.clone();
+        let (for_mail, for_http) = (troubles.clone(), troubles.clone());
         let tasks = [
             tokio::spawn(async move {
                 while let Ok((stream, _)) = smtp.accept().await {
-                    let push = mail.clone();
+                    let (push, troubles) = (mail.clone(), for_mail.clone());
                     tokio::spawn(async move {
-                        let _ = smtp_session(stream, &push).await;
+                        let _ = smtp_session(stream, &troubles, &push).await;
                     });
                 }
             }),
             tokio::spawn(async move {
                 while let Ok((stream, _)) = http.accept().await {
-                    let push = push.clone();
+                    let (push, troubles) = (push.clone(), for_http.clone());
                     tokio::spawn(async move {
-                        let _ = http_session(stream, &push).await;
+                        let _ = http_session(stream, &troubles, &push).await;
                     });
                 }
             }),
@@ -94,9 +131,20 @@ impl Recorder {
         Ok(Self {
             smtp_port: ports.0,
             http_port: ports.1,
+            troubles,
             log,
             tasks,
         })
+    }
+
+    /// Makes `mail`, `slack` or `analytics` behave as `ok`, `refuse`, `reject` or `stall`.
+    pub fn set(&self, service: &str, how: &str) -> Result<()> {
+        let place = |all: &[&str], what: &str| all.iter().position(|n| *n == what);
+        let service = place(&SERVICES, service).ok_or_else(|| format!("no service {service}"))?;
+        let how =
+            place(&TROUBLES.map(|(n, _)| n), how).ok_or_else(|| format!("no trouble {how}"))?;
+        self.troubles[service].store(u8::try_from(how)?, Ordering::SeqCst);
+        Ok(())
     }
 
     pub fn len(&self) -> usize {
@@ -123,8 +171,19 @@ impl Drop for Recorder {
     }
 }
 
-async fn smtp_session(stream: TcpStream, push: &(impl Fn(Sent) + Sync)) -> Result<()> {
+async fn smtp_session(
+    stream: TcpStream,
+    troubles: &Troubles,
+    push: &(impl Fn(Sent) + Sync),
+) -> Result<()> {
     let mut stream = BufReader::new(stream);
+    let reject = match trouble(troubles, MAIL) {
+        Trouble::Refuse => return Ok(()),
+        // Until the server hangs up.
+        Trouble::Stall => return Ok(stream.read_line(&mut String::new()).await.map(|_| ())?),
+        Trouble::Reject => true,
+        Trouble::No => false,
+    };
     let mut envelope = Vec::new();
     stream.write_all(b"220 recorder\r\n").await?;
     loop {
@@ -146,6 +205,7 @@ async fn smtp_session(stream: TcpStream, push: &(impl Fn(Sent) + Sync)) -> Resul
                 b"235 ok\r\n"
             }
             "AUTH" => b"235 ok\r\n",
+            "RCPT" if reject => b"550 no such mailbox\r\n",
             "MAIL" | "RCPT" => {
                 envelope.push(line.to_owned());
                 b"250 ok\r\n"
@@ -176,7 +236,11 @@ async fn smtp_session(stream: TcpStream, push: &(impl Fn(Sent) + Sync)) -> Resul
     }
 }
 
-async fn http_session(stream: TcpStream, push: &(impl Fn(Sent) + Sync)) -> Result<()> {
+async fn http_session(
+    stream: TcpStream,
+    troubles: &Troubles,
+    push: &(impl Fn(Sent) + Sync),
+) -> Result<()> {
     use std::io::Read as _;
     let mut stream = BufReader::new(stream);
     loop {
@@ -194,6 +258,25 @@ async fn http_session(stream: TcpStream, push: &(impl Fn(Sent) + Sync)) -> Resul
         }
         let body = String::from_utf8_lossy(&body).into_owned();
         let target = start.split(' ').nth(1).unwrap_or("").to_owned();
+        let service = if target == SLACK_PATH {
+            SLACK
+        } else {
+            ANALYTICS
+        };
+        match trouble(troubles, service) {
+            Trouble::No => {}
+            Trouble::Refuse => return Ok(()),
+            Trouble::Reject => {
+                stream
+                    .write_all(b"HTTP/1.1 500 No\r\nContent-Length: 0\r\n\r\n")
+                    .await?;
+                continue;
+            }
+            Trouble::Stall => {
+                stream.fill_buf().await?;
+                return Ok(());
+            }
+        }
         if target == SLACK_PATH {
             push(Sent::Slack {
                 content_type: header(&headers, "content-type").unwrap_or("").to_owned(),

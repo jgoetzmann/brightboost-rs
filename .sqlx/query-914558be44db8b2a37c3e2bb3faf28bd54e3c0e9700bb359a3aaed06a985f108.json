@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"AuditLog\" (id, action, \"actorId\", meta)\n           VALUES ($1, $2, $3, $4::text::jsonb)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "914558be44db8b2a37c3e2bb3faf28bd54e3c0e9700bb359a3aaed06a985f108"
+}

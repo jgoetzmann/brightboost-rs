@@ -1,0 +1,267 @@
+[[scenario]]
+name = "signing up"
+step = [
+  # Children are added by an adult, whatever is sent.
+  { post = "/api/signup/student", bodies = ["", "{}", "[]", "{\"name\":\"A\",\"email\":\"a@parity.example\",\"password\":\"Password1\"}"], expect = 403 },
+  { post = "/api/signup/student", body = "{", expect = 400 },
+  { post = "/api/signup/teacher", from = 1, json = { name = "Nora Nueva", email = "nora@parity.example", password = "Password1", school = "École «Une»", subject = "STEM 🦊" }, expect = 201, save = { nora = "/token" } },
+  { get = ["/api/profile", "/api/teacher/courses"], as = "raw:Bearer {{nora}}", expect = 200 },
+  { post = "/api/signup/teacher", from = 1, json = { name = "Nora Nueva", email = "nora@parity.example", password = "Password1" }, expect = 409, but = [{}, { email = "NORA@Parity.Example" }, { email = "owner@parity.example" }, { name = "x", email = "home@parity.example", password = "Another1" }] },
+  { post = "/api/signup/teacher", from = 1, json = { name = "Nora Nueva", email = "nora2@parity.example", password = "Password1" }, expect = 201, but = [
+    { school = "", subject = "" }, { name = " ", email = "NORA3@PARITY.EXAMPLE" }, { name = "🦊", email = "n.o'r+a_4-x@sub.parity.example", role = "admin", id = "px-mine", xp = 9, sessionVersion = 5 },
+    { name = "{{times:100:n}}", email = "nora5@parity.example", school = "{{times:100:s}}", subject = "{{times:100:t}}" }, { email = "nora6@parity.example", password = "Aa1{{times:97:é}}" }, { email = "nora7@parity.example", password = "Aa1 \t\n🦊" },
+  ] },
+  { post = "/api/login", from = 1, json = { email = "nora6@parity.example", password = "Aa1{{times:97:é}}" }, expect = 200 },
+  { post = "/api/login", from = 1, json = { email = "nora7@parity.example", password = "Aa1 \t\n🦊" }, expect = 200 },
+]
+
+[[scenario]]
+name = "a signup that is refused"
+step = [
+  { post = "/api/signup/teacher", json = { name = "Nora", email = "nora@parity.example", password = "Password1" }, expect = 400, but = [
+    { name = "" }, { name = "<absent>" }, { name = "<null>" }, { name = "{{times:101:n}}" }, { name = "a<b" }, { name = "{{times:101:>}}" }, { name = ["Nora"] },
+    { email = "" }, { email = "nora" }, { email = " nora@parity.example" }, { email = "nora@parity" }, { email = "nora@@parity.example" }, { email = "ñ@parity.example" }, { email = "{{times:242:e}}@parity.example" }, { email = "{{times:256:e}}" }, { email = "<absent>" }, { email = 5 },
+  ] },
+  { post = "/api/signup/teacher", from = 1, json = { name = "Nora", email = "nora@parity.example", password = "Password1" }, expect = 400, but = [
+    { password = "" }, { password = "Passw1" }, { password = "password1" }, { password = "PASSWORD1" }, { password = "Password" }, { password = "Pässwörd１" }, { password = "{{times:101:x}}" }, { password = "<null>" }, { password = 12345678 }, { password = "🦊🦊🦊" },
+    { school = "{{times:101:s}}" }, { school = "<b>" }, { school = "<null>" }, { subject = "{{times:101:s}}" }, { subject = 1 }, { subject = "<null>" }, { name = 1, email = "x", password = "", school = "<", subject = [] },
+  ] },
+  { post = "/api/signup/teacher", from = 2, bodies = ["", "{}", "[]", "null", "\"x\"", "{"], expect = 400 },
+  { post = "/api/signup/teacher", from = 2, json = { name = "<raw:\"a\\u0000b\">", email = "nora@parity.example", password = "Password1" }, expect = 500 },
+  { sql = """INSERT INTO "PasswordResetToken" (id, "userId", token, "expiresAt", "createdAt") VALUES ('px-r-lost', 'px-owner', 'px-r-lost', '2099-01-01', '2026-01-01')""" },
+  { sql = 'ALTER TABLE "User" RENAME TO "User_off"' },
+  { post = "/api/signup/teacher", from = 2, json = { name = "Nora", email = "nora@parity.example", password = "Password1" }, expect = 500 },
+  { post = "/api/login", from = 2, json = { email = "owner@parity.example", password = "Password1" }, expect = 500 },
+  { post = "/api/forgot-password", from = 2, json = { email = "owner@parity.example" }, expect = 500 },
+  { post = "/api/reset-password", from = 2, json = { token = "px-r-lost", password = "Password1" }, expect = 500 },
+]
+
+[[scenario]]
+name = "one address signs up twice at once"
+step = [
+  { post = "/api/signup/teacher", json = { name = "Nora", email = "nora@parity.example", password = "Password1" }, parallel = 3, chance = true, statuses = { 201 = 1, 500 = 2 } },
+  { holds = """SELECT count(*) = 1 FROM "User" WHERE email = 'nora@parity.example'""" },
+  # Somebody else was first, after the check for the address.
+  { together = [{ post = "/api/signup/teacher", json = { name = "Nora", email = "nora8@parity.example", password = "Password1" } }], hold = """INSERT INTO "User" (id, name, email, role, "updatedAt") VALUES ('px-held', 'Held', 'nora8@parity.example', 'teacher', '2026-01-01')""", keep = true, statuses = { 500 = 1 } },
+]
+
+[[scenario]]
+name = "signing in with a password"
+step = [
+  { post = "/api/login", json = { email = "owner@parity.example", password = "Password1" }, expect = 200, save = { owner = "/token" }, but = [{}, { email = "OWNER@Parity.Example" }, { role = "admin", extra = [] }] },
+  { get = ["/api/profile", "/api/teacher/courses"], as = "raw:Bearer {{owner}}", expect = 200 },
+  { post = "/api/login", json = { email = "home@parity.example", password = "Password1" }, expect = 200, but = [
+    { email = "admin@parity.example" }, { email = "idle@parity.example" }, { email = "learner@parity.example" }, { email = "coach@parity.example" }, { email = "lonely@parity.example" }, { email = "student@test.com", password = "password" },
+  ] },
+  { post = "/api/login", json = { email = "lonely@parity.example", password = "Password1" }, as = { student = 200, "bad:expired" = 200 } },
+]
+
+[[scenario]]
+name = "a sign-in with a password that is refused"
+step = [
+  # Nobody, somebody without a password, and a wrong one: one answer, three notes in the log.
+  { post = "/api/login", json = { email = "nobody@parity.example", password = "Password1" }, expect = 401, but = [
+    {}, { email = "s5@parity.example" }, { email = "parent@parity.example" }, { email = "owner@parity.example", password = "password1" }, { email = "owner@parity.example", password = "Password1 " }, { email = "home@parity.example", password = "{{times:100:x}}" }, { email = "l01@parity.example", password = "🦊" },
+  ] },
+  { post = "/api/login", from = 1, json = { email = "owner@parity.example", password = "Password1" }, expect = 400, but = [
+    { email = "" }, { email = "owner" }, { email = "owner@parity.example " }, { email = "<absent>" }, { email = "<null>" }, { email = "{{times:242:e}}@parity.example" }, { password = "" }, { password = "<absent>" }, { password = "<null>" }, { password = 1 }, { password = "{{times:101:x}}" }, { email = "x", password = "" },
+  ] },
+  { post = "/api/login", from = 2, bodies = ["", "{}", "[]", "null", "{"], expect = 400 },
+  { post = "/api/login", from = 2, body = "email=owner%40parity.example&password=Password1", content_type = "application/x-www-form-urlencoded", expect = 400 },
+  # The log is lost, the sign-in is not.
+  { sql = 'ALTER TABLE "AuditLog" RENAME TO "AuditLog_off"' },
+  { post = "/api/login", from = 2, json = { email = "owner@parity.example", password = "Password1" }, expect = 200 },
+  { post = "/api/login", from = 2, json = { email = "owner@parity.example", password = "Password2" }, expect = 401 },
+  { post = "/api/signup/teacher", from = 2, json = { name = "Nora", email = "nora@parity.example", password = "Password1" }, expect = 201 },
+  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Nora", email = "nora1@parity.example", password = "Password1", birthYear = 2009 }, expect = 201 },
+  { post = "/api/forgot-password", from = 2, json = { email = "owner@parity.example" }, expect = 200 },
+]
+
+[[scenario]]
+name = "authLimiter counts four endpoints together"
+step = [
+  { post = "/api/login", json = { email = "owner@parity.example", password = "Password1" }, expect = 200, repeat = 5 },
+  { post = "/api/signup/student", json = {}, expect = 403, repeat = 5 },
+  { post = "/api/signup/teacher", json = {}, expect = 400, repeat = 4 },
+  { post = "/api/forgot-password", json = {}, expect = 400, repeat = 3 },
+  { post = "/api/reset-password", json = {}, expect = 400, repeat = 3 },
+  { post = ["/api/login", "/api/signup/student", "/api/signup/teacher", "/api/forgot-password", "/api/reset-password"], json = { email = "owner@parity.example", password = "Password1" }, expect = 429 },
+  { post = "/api/login", from = 1, json = { email = "owner@parity.example", password = "Password1" }, expect = 200 },
+  { post = "/api/auth/lookup-code", json = { code = "PXFULL" }, expect = 200 },
+]
+
+[[scenario]]
+name = "a forgotten password"
+step = [
+  { post = "/api/login", from = 1, json = { email = "owner@parity.example", password = "Password1" }, expect = 200, save = { before = "/token" } },
+  { post = "/api/forgot-password", json = { email = "Owner@parity.example" }, expect = 200, save_mail = { reset = "token=([0-9a-f]+)" } },
+  { get = "/api/profile", as = "raw:Bearer {{before}}", expect = 200 },
+  { post = "/api/reset-password", json = { token = "{{reset}}", password = "Changed1" }, expect = 400, but = [
+    { password = "Chang1" }, { password = "changed1" }, { password = "CHANGED1" }, { password = "Changedx" }, { password = "{{times:101:x}}" }, { password = "" }, { password = "<absent>" }, { password = "<null>" }, { token = "" }, { token = "<absent>" }, { token = 7 }, { token = "", password = 1 }, { token = "nope" }, { token = "{{reset}} " }, { token = "🦊" },
+  ] },
+  { post = "/api/reset-password", from = 1, json = { token = "{{reset}}", password = "Changed1" }, expect = 200 },
+  # It works once, ends every session, and the old password is over.
+  { post = "/api/reset-password", from = 1, json = { token = "{{reset}}", password = "Changed2" }, expect = 400 },
+  { get = "/api/profile", as = "raw:Bearer {{before}}", expect = 403 },
+  { get = "/api/profile", as = "teacher", expect = 403 },
+  { post = "/api/login", from = 1, json = { email = "owner@parity.example", password = "Password1" }, expect = 401 },
+  { post = "/api/login", from = 1, json = { email = "owner@parity.example", password = "Changed1" }, expect = 200, save = { after = "/token" } },
+  { get = "/api/profile", as = "raw:Bearer {{after}}", expect = 200 },
+  # Somebody without a password gets a link too, and one with home access keeps it.
+  { post = "/api/forgot-password", from = 2, json = { email = "s5@parity.example" }, expect = 200, save_mail = { reset = "token=([0-9a-f]+)" } },
+  { post = "/api/reset-password", from = 2, json = { token = "{{reset}}", password = "Changed3" }, expect = 200 },
+  { post = "/api/login", from = 2, json = { email = "s5@parity.example", password = "Changed3" }, expect = 200 },
+  { post = "/api/forgot-password", from = 2, json = { email = "home@parity.example" }, expect = 200, save_mail = { reset = "token=([0-9a-f]+)" } },
+  { post = "/api/reset-password", from = 2, json = { token = "{{reset}}", password = "{{times:97:é}}Aa1", userId = "px-owner" }, expect = 200 },
+  { post = "/api/login", from = 2, json = { email = "home@parity.example", password = "{{times:97:é}}Aa1" }, expect = 200 },
+  # A link that is over, or used.
+  { sql = """INSERT INTO "PasswordResetToken" (id, "userId", token, "expiresAt", "usedAt", "createdAt") VALUES
+     ('px-r-old', 'px-owner', 'px-r-old', '2026-01-02', NULL, '2026-01-01'), ('px-r-used', 'px-owner', 'px-r-used', '2099-01-01', '2026-01-02', '2026-01-01'), ('px-r-open', 'px-owner', 'px-r-open', '2099-01-01', NULL, '2026-01-01')""" },
+  { post = "/api/reset-password", from = 3, json = { token = "px-r-old", password = "Changed4" }, expect = 400, but = [{}, { token = "px-r-used" }] },
+  { post = "/api/reset-password", from = 3, json = { token = "<raw:\"\\u0000\">", password = "Changed4" }, expect = 500 },
+  { post = "/api/forgot-password", from = 3, json = { email = "nobody@parity.example" }, expect = 200 },
+  { post = "/api/forgot-password", from = 3, json = { email = "x" }, expect = 400, but = [{}, { email = "" }, { email = "<absent>" }, { email = "<null>" }, { email = "owner@parity.example " }, { email = "{{times:242:e}}@parity.example" }, { email = {} }] },
+  { post = "/api/forgot-password", from = 3, bodies = ["", "[]", "null"], expect = 400 },
+  { sql = 'ALTER TABLE "AuditLog" RENAME TO "AuditLog_off"' },
+  { post = "/api/reset-password", from = 3, json = { token = "px-r-open", password = "Changed4" }, expect = 200 },
+  { sql = 'ALTER TABLE "PasswordResetToken" RENAME TO "PasswordResetToken_off"' },
+  { post = "/api/forgot-password", from = 3, json = { email = "owner@parity.example" }, expect = 500 },
+  { post = "/api/forgot-password", from = 3, json = { email = "nobody@parity.example" }, expect = 200 },
+  { post = "/api/reset-password", from = 3, json = { token = "px-r-open", password = "Changed4" }, expect = 500 },
+]
+
+[[scenario]]
+name = "a forgotten password when mail fails"
+step = [
+  # The answer never tells, and the link stays.
+  { outside = { mail = "refuse" } },
+  { post = "/api/forgot-password", json = { email = "owner@parity.example" }, expect = 200 },
+  { outside = { mail = "reject" } },
+  { post = "/api/forgot-password", json = { email = "owner@parity.example" }, expect = 200 },
+  { outside = { mail = "ok" } },
+  { post = "/api/forgot-password", json = { email = "owner@parity.example" }, expect = 200 },
+]
+
+[[scenario]]
+name = "mail from a named sender, to a site without a name"
+env = { MAIL_FROM = "School <school@parity.example>" }
+unset = ["FRONTEND_URL"]
+step = [
+  { post = "/api/forgot-password", json = { email = "owner@parity.example" }, expect = 200 },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", as = "teacher", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202 },
+]
+
+[[scenario]]
+name = "without a mail server"
+unset = ["SMTP_HOST"]
+step = [
+  { post = "/api/forgot-password", json = { email = "owner@parity.example" }, expect = 200 },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", as = "teacher", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 503 },
+]
+
+[[scenario]]
+name = "without a mail server while developing"
+env = { NODE_ENV = "development" }
+unset = ["SMTP_HOST"]
+step = [
+  { post = "/api/forgot-password", json = { email = "owner@parity.example" }, expect = 200 },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", as = "teacher", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202 },
+]
+
+[[scenario]]
+name = "a code of a class or a cohort"
+step = [
+  { post = "/api/auth/lookup-code", json = { code = "PXFULL" }, expect = 200, but = [{}, { code = "pxfull" }, { code = "\t pxSmal\u00a0" }, { code = "STARS1" }, { code = "PXMAIN" }, { code = "pxende" }, { code = "PXNONE" }, { code = "ETO2026" }] },
+  { post = "/api/auth/lookup-code", json = { code = "NOPE" }, expect = 404, but = [{}, { code = " " }, { code = "PXFUL" }, { code = "PXFULLL" }, { code = "ß" }, { code = "🦊" }, { code = "{{times:20000:x}}" }] },
+  { post = "/api/auth/lookup-code", json = { code = "" }, expect = 400, but = [{}, { code = "<absent>" }, { code = "<null>" }, { code = 5 }, { code = 0 }, { code = true }, { code = ["PXFULL"] }] },
+  { post = "/api/auth/lookup-code", bodies = ["", "[]", "\"PXFULL\"", "null", "{"], expect = 400 },
+  { post = "/api/auth/lookup-code", json = { code = "PXFULL" }, as = { teacher = 200, "bad:expired" = 200 } },
+  { post = "/api/auth/lookup-code", json = { code = "<raw:\"\\u0000\">" }, expect = 500 },
+  { sql = 'ALTER TABLE "PathwayCohort" RENAME TO "PathwayCohort_off"' },
+  { post = "/api/auth/lookup-code", json = { code = "PXFULL" }, expect = 200 },
+  { post = "/api/auth/lookup-code", json = { code = "PXMAIN" }, expect = 500 },
+]
+
+[[scenario]]
+name = "registering with the code of a cohort"
+step = [
+  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Ánh 🦊", email = "anh@parity.example", password = "secret", birthYear = 2009 }, expect = 201, save = { anh = "/token", anh_id = "/user/id" } },
+  { get = ["/api/profile", "/api/pathways/student/home"], as = "raw:Bearer {{anh}}", expect = 200 },
+  { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "{{anh_id}}", password = "secret" }, expect = 200 },
+  { post = "/api/login", json = { email = "anh@parity.example", password = "secret" }, expect = 200 },
+  { post = "/api/auth/register-pathways", json = { cohortCode = " pxmain ", displayName = " B ", password = "secret", birthYear = 2015 }, expect = 201, but = [
+    {}, { email = "<null>" }, { email = "b@parity.example", birthYear = 1990, role = "admin", userType = "k8" }, { cohortCode = "PXENDE" }, { cohortCode = "PXNONE" }, { cohortCode = "pxothr", displayName = "{{times:100:n}}", password = "{{times:100:é}}" }, { displayName = "<b>x</b>", password = "      " },
+    { birthYear = "<raw:2010.0>" }, { cohortCode = "{{times:58: }}PXMAIN" },
+  ] },
+  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Ánh", email = "anh@parity.example", password = "secret", birthYear = 2009 }, expect = 409, but = [{}, { cohortCode = "PXOTHR" }, { email = "learner@parity.example" }] },
+  { post = "/api/auth/register-pathways", json = { cohortCode = "NOPE", displayName = "Ánh", password = "secret", birthYear = 2009 }, expect = 404, but = [{}, { cohortCode = "PXFULL" }, { cohortCode = "ß" }, { email = "learner@parity.example" }] },
+]
+
+[[scenario]]
+name = "a registration that is refused"
+step = [
+  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Nora", email = "nora@parity.example", password = "secret", birthYear = 2009 }, expect = 400, but = [
+    { cohortCode = "" }, { cohortCode = "  " }, { cohortCode = "{{times:65:x}}" }, { cohortCode = "{{times:59: }}PXMAIN" }, { cohortCode = "<absent>" }, { cohortCode = 1 }, { displayName = "" }, { displayName = " " }, { displayName = "{{times:101:n}}" }, { displayName = "<null>" }, { displayName = "<absent>" },
+    { email = "" }, { email = "nora" }, { email = "{{times:242:e}}@parity.example" }, { email = 1 }, { password = "secre" }, { password = "{{times:101:x}}" }, { password = "<absent>" }, { password = 123456 },
+    { birthYear = 1989 }, { birthYear = 2016 }, { birthYear = 2009.5 }, { birthYear = "2009" }, { birthYear = "<null>" }, { birthYear = "<absent>" }, { birthYear = "<raw:1e400>" },
+  ] },
+  { post = "/api/auth/register-pathways", bodies = ["", "{}", "[]", "null", "{"], expect = 400 },
+  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "<raw:\"\\u0000\">", password = "secret", birthYear = 2009 }, expect = 500 },
+  { sql = 'ALTER TABLE "PathwayEnrollment" RENAME TO "PathwayEnrollment_off"' },
+  # The account is made before the place in the cohort, and stays.
+  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Nora", email = "nora@parity.example", password = "secret", birthYear = 2009 }, expect = 500 },
+  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Nora", email = "nora@parity.example", password = "secret", birthYear = 2009 }, expect = 409 },
+  { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "px-learner", password = "Password1" }, expect = 500 },
+  { sql = 'ALTER TABLE "PathwayCohort" RENAME TO "PathwayCohort_off"' },
+  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Nora", password = "secret", birthYear = 2009 }, expect = 500 },
+]
+
+[[scenario]]
+name = "registrations at once"
+step = [
+  { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Nora", email = "nora@parity.example", password = "secret", birthYear = 2009 }, parallel = 3, chance = true, statuses = { 201 = 1, 500 = 2 } },
+  { holds = """SELECT count(*) = 1 FROM "PathwayEnrollment" e JOIN "User" u ON u.id = e."userId" WHERE u.email = 'nora@parity.example'""" },
+  { together = [
+    { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "One", email = "one@parity.example", password = "secret", birthYear = 2009 } },
+    { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Two", email = "two@parity.example", password = "secret", birthYear = 2012 } },
+  ], statuses = { 201 = 2 } },
+]
+
+[[scenario]]
+name = "a learner signs in with the code of a cohort"
+step = [
+  { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "px-learner", password = "Password1" }, expect = 200, save = { learner = "/token" }, but = [{}, { cohortCode = " pxmain ", userId = " px-learner\n" }, { cohortCode = "PXENDE", role = "admin" }] },
+  { get = "/api/pathways/student/home", as = "raw:Bearer {{learner}}", expect = 200 },
+  { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "px-learner", password = "Password1" }, as = { teacher = 200, "bad:expired" = 200 } },
+  { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "px-learner", password = "password1" }, expect = 401, but = [
+    {}, { cohortCode = "PXOTHR", password = "Password1" }, { cohortCode = "PXNONE", password = "Password1" }, { cohortCode = "NOPE", password = "Password1" }, { userId = "px-l01", password = "Password1" }, { userId = "px-l08", password = "Password1" }, { userId = "nobody" }, { userId = "px-owner", password = "Password1" }, { userId = "🦊" }, { userId = "{{times:128:u}}" },
+  ] },
+  { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "px-learner", password = "Password1" }, expect = 400, but = [
+    { cohortCode = "" }, { cohortCode = "{{times:65:x}}" }, { cohortCode = "<absent>" }, { userId = "" }, { userId = " " }, { userId = "{{times:129:u}}" }, { userId = "<null>" }, { userId = ["px-learner"] }, { password = "" }, { password = "{{times:101:x}}" }, { password = "<absent>" }, { password = 1 },
+  ] },
+  { post = "/api/auth/pathways-code-login", bodies = ["", "{}", "[]", "null", "{"], expect = 400 },
+  { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "<raw:\"\\u0000\">", password = "Password1" }, expect = 500 },
+]
+
+[[scenario]]
+name = "the limiters of cohort codes"
+step = [
+  # Eight wrong answers for one learner, from anywhere and through any cohort. Right ones are free.
+  { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "px-learner", password = "x" }, expect = 401, repeat = 4 },
+  { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "px-learner", password = "Password1" }, expect = 200, repeat = 2 },
+  { post = "/api/auth/pathways-code-login", from = 1, json = { cohortCode = "PXENDE", userId = " px-learner ", password = "x" }, expect = 401, repeat = 4 },
+  { post = "/api/auth/pathways-code-login", from = 2, json = { cohortCode = "PXMAIN", userId = "px-learner", password = "Password1" }, expect = 429 },
+  { post = "/api/auth/pathways-code-login", from = 2, json = { cohortCode = "PXMAIN", userId = "px-learner-new", password = "Password1" }, expect = 401 },
+  # Sixty refusals from one address, whatever they say.
+  { post = "/api/auth/pathways-code-login", from = 3, json = {}, expect = 400, repeat = 60 },
+  { post = "/api/auth/pathways-code-login", from = 3, json = { cohortCode = "PXMAIN", userId = "px-learner-new", password = "Password1" }, expect = 429 },
+  # Registering has its own count: sixty from an address, right or wrong.
+  { post = "/api/auth/register-pathways", from = 3, json = { cohortCode = "NOPE", displayName = "N", password = "secret", birthYear = 2009 }, expect = 404, repeat = 30 },
+  { post = "/api/auth/register-pathways", from = 3, json = {}, expect = 400, repeat = 30 },
+  { post = "/api/auth/register-pathways", from = 3, json = { cohortCode = "PXMAIN", displayName = "N", password = "secret", birthYear = 2009 }, expect = 429 },
+  # Ninety for one code, from anywhere. A body that names none does not count.
+  { post = "/api/auth/register-pathways", from = 4, json = { cohortCode = "nope", displayName = "N", password = "secret", birthYear = 2009 }, expect = 404, repeat = 59 },
+  { post = "/api/auth/register-pathways", from = 5, json = { cohortCode = " Nope", displayName = "N", password = "secret", birthYear = 2009 }, expect = 404 },
+  { post = "/api/auth/register-pathways", from = 5, json = { cohortCode = "NOPE", displayName = "N", password = "secret", birthYear = 2009 }, expect = 429 },
+  { post = "/api/auth/register-pathways", from = 5, json = { cohortCode = "PXMAIN", displayName = "N", email = "n@parity.example", password = "secret", birthYear = 2009 }, expect = 201 },
+]

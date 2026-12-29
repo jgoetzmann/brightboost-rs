@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"PasswordResetToken\" (id, \"userId\", token, \"expiresAt\", \"createdAt\")\n           VALUES ($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7ffb6d1ea826eede2d5cd3d6d017370e623cb4afff304ec683b2b3b145cdfd58"
+}

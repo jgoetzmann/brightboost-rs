@@ -1,0 +1,183 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.name, c.band, c.\"sitePartner\", COALESCE(c.\"trackIds\", '{}') AS \"trackIds!\",\n                  f.name AS facilitator, e.id AS \"enrollment?\", e.\"enrolledAt\" AS \"enrolledAt?: Date\",\n                  e.status AS \"status?\", e.source AS \"source?\", e.\"acceptedAt\" AS \"acceptedAt?: Date\",\n                  e.\"revokedAt\" AS \"revokedAt?: Date\", e.\"invitedById\" AS \"invitedById?\",\n                  e.\"trackBoundaries\"::text AS \"trackBoundaries?: Json\",\n                  EXISTS (\n                    SELECT 1 FROM \"PathwayInvite\" i JOIN \"User\" u ON i.email = lower(u.email)\n                    WHERE u.id = $1 AND i.\"cohortId\" = c.id AND i.status = 'pending'\n                      AND (u.\"homeAccessEnabled\" AND u.\"managedByParent\"\n                           AND lower(u.\"parentEmail\") = lower(u.email)) IS NOT TRUE\n                  ) AS \"invited!\"\n           FROM \"PathwayCohort\" c\n           JOIN \"User\" f ON f.id = c.\"facilitatorId\"\n           LEFT JOIN \"PathwayEnrollment\" e ON e.\"cohortId\" = c.id AND e.\"userId\" = $1\n           WHERE c.id = COALESCE(\n             (SELECT id FROM \"PathwayCohort\" WHERE \"joinCode\" ILIKE $2 LIMIT 1),\n             (SELECT \"cohortId\" FROM \"PathwayEnrollment\" WHERE \"userId\" = $1 AND \"cohortId\" = $3))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "band",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "band"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sitePartner",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "sitePartner"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "trackIds!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "facilitator",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "enrollment?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "enrolledAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "enrolledAt"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "source?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "acceptedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "acceptedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "revokedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "revokedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "invitedById?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayEnrollment\"",
+            "name": "invitedById"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "trackBoundaries?: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "invited!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "e44410dbd8676455b0dc9a021be6e64057b825b9fff6e842d6c66ba2096ba244"
+}

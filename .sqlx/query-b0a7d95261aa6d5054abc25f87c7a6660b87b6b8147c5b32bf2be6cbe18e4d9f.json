@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ARRAY(SELECT \"studentId\" FROM \"Enrollment\" e WHERE e.\"courseId\" = c.id)\n                    AS \"students!\"\n           FROM \"Course\" c WHERE id = $1 AND \"teacherId\" = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "students!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b0a7d95261aa6d5054abc25f87c7a6660b87b6b8147c5b32bf2be6cbe18e4d9f"
+}

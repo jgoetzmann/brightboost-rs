@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"PathwayInvite\" i SET status = 'declined', \"declinedAt\" = $6\n           FROM \"User\" me\n           WHERE me.id = $1 AND ($4 OR (me.role = $2 AND me.\"sessionVersion\" = $3))\n             AND i.id = $5 AND i.email = lower(me.email) AND i.status = 'pending'\n             AND (me.\"homeAccessEnabled\" AND me.\"managedByParent\"\n                  AND lower(me.\"parentEmail\") = lower(me.email)) IS NOT TRUE\n           RETURNING 1 AS \"one!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "one!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "798c9c86ed180b798eb6920cc2cc426c065f37742bab50ddd451b2f838d935ce"
+}

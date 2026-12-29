@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE \"PathwayCohort\" c\n           SET notes = CASE COALESCE(jsonb_typeof(c.notes), 'null')\n                 WHEN 'null' THEN '[]'\n                 WHEN 'array' THEN c.notes\n                 WHEN 'string' THEN to_jsonb(string_to_array(c.notes #>> '{}', NULL))\n                 ELSE (SELECT jsonb_agg(note) FROM jsonb_array_elements(c.notes) note)\n               END || jsonb_build_array(\n                 jsonb_build_object('text', $6::text, 'author', me.name, 'ts', $7::text)),\n               \"updatedAt\" = $8\n           FROM \"User\" me\n           WHERE me.id = $1 AND ($4 OR (me.role = $2 AND me.\"sessionVersion\" = $3))\n             AND c.id = $5 AND c.\"facilitatorId\" = me.id\n           RETURNING c.notes::text AS \"notes!: Json\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "notes!: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a478e7aca9fab0ad718e0aa8228bac914338b4e0ae6fdc71bdbd283620688f46"
+}

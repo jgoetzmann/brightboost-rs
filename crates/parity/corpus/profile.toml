@@ -31,3 +31,35 @@ step = [
   { sql = 'ALTER TABLE "User" RENAME COLUMN school TO school_off' },
   { get = "/api/profile", as = "student", expect = 500 },
 ]
+
+[[scenario]]
+name = "changing one's profile"
+step = [
+  { post = "/api/edit-profile", as = "teacher", expect = 400, json = { name = "New", school = "S", subject = "T" }, but = [
+    { name = "" }, { name = "<b>" }, { name = "a > b" }, { name = "{{times:101:x}}" }, { name = "{{times:51:🦊}}" }, { name = 1 }, { name = "<null>" }, { name = ["a"] }, { school = "<" }, { school = "{{times:101:x}}" }, { school = 5 }, { school = "<null>" }, { subject = ">" }, { subject = "{{times:101:x}}" }, { subject = false },
+    # The first problem is the one that is told.
+    { name = "", school = "<", subject = 1 }, { name = "<{{times:100:x}}", school = 1 },
+  ] },
+  { post = "/api/edit-profile", as = "teacher", expect = 400, bodies = ["null", "[]", "\"x\"", "1", "{"] },
+  { post = "/api/edit-profile", as = "teacher", expect = 200, bodies = ["", "{}", "{\"role\":\"admin\",\"email\":\"x@y.z\",\"id\":\"px-other\"}", "{\"name\":\"a\",\"name\":\"b\"}"] },
+  { post = "/api/edit-profile", as = "teacher", expect = 200, json = { name = "  Señora 🦊 \"N\"  ", school = "", subject = "" }, but = [{}, { name = "{{times:100:x}}", school = "{{times:50:🦊}}", subject = "{{times:100:é}}" }, { name = "<absent>", subject = "Art" }, { name = " ", school = "\t\n" }] },
+  { post = "/api/edit-profile", as = { student = 200, home = 200, class_code = 200, class_pin = 200, learner = 200, admin = 200, s03 = 200 }, json = { name = "Someone", school = "Élan" } },
+  { post = "/api/edit-profile", as = "teacher", expect = 500, bodies = ["{\"name\":\"a\\u0000b\"}", "{\"name\":\"\\ud83e\"}"] },
+  { get = "/api/profile", as = { teacher = 200, class_pin = 200 } },
+]
+
+[[scenario]]
+name = "changing one's profile when the log or the table is lost"
+as = "student"
+step = [
+  # The change is made even if it cannot be logged.
+  { sql = 'ALTER TABLE "AuditLog" RENAME TO "AuditLog_off"' },
+  { post = "/api/edit-profile", json = { name = "Kept" }, expect = 200 },
+  { patch = "/api/user/avatar", json = { avatarUrl = "/robots/a.png" }, expect = 200 },
+  { delete = "/api/user/avatar", expect = 200 },
+  { sql = 'ALTER TABLE "User" RENAME COLUMN school TO school_off; ALTER TABLE "User" RENAME COLUMN "avatarUrl" TO avatar_off' },
+  { post = "/api/edit-profile", json = { name = "Lost" }, expect = 500 },
+  { patch = "/api/user/avatar", json = { avatarUrl = "/robots/a.png" }, expect = 500 },
+  { delete = "/api/user/avatar", expect = 500 },
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data; boundary=x", body = "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nPNG\r\n--x--\r\n", expect = 500 },
+]

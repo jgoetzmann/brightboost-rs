@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT \"termSlug\", \"viewedAt\" AS \"viewedAt: Date\"\n           FROM \"PathwayGlossaryView\" WHERE \"userId\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "termSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGlossaryView\"",
+            "name": "termSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "viewedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayGlossaryView\"",
+            "name": "viewedAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "cbed9ec4afb98f38d4017f3b423b45b43b1ee298914fb268194756ec5db50fa3"
+}

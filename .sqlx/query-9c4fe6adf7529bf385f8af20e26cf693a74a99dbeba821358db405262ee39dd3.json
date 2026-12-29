@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (SELECT count(*) FROM \"Enrollment\" e WHERE e.\"courseId\" = c.id) AS \"enrolled!\",\n                  a.id AS \"id?\", a.kind::text, a.status::text,\n                  a.\"createdAt\" AS \"createdAt?: Date\", t.id AS \"template?\", t.title AS \"title?\",\n                  t.\"gradeRange\" AS \"gradeRange?\", t.subject AS \"subject?\",\n                  done.scores AS \"scores!\", done.totals AS \"totals!\"\n           FROM \"Course\" c\n           LEFT JOIN \"BenchmarkAssignment\" a ON a.\"courseId\" = c.id\n           LEFT JOIN \"BenchmarkTemplate\" t ON t.id = a.\"templateId\"\n           LEFT JOIN LATERAL (\n             SELECT COALESCE(array_agg(score), '{}') AS scores,\n                    COALESCE(array_agg(\"totalQuestions\"), '{}') AS totals\n             FROM \"BenchmarkAttempt\" WHERE \"assignmentId\" = a.id) done ON true\n           WHERE c.id = $1 AND c.\"teacherId\" = $2\n           ORDER BY a.\"createdAt\" ASC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enrolled!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAssignment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "createdAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAssignment\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "template?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "title?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "gradeRange?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "gradeRange"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "subject?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "scores!",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "totals!",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "9c4fe6adf7529bf385f8af20e26cf693a74a99dbeba821358db405262ee39dd3"
+}

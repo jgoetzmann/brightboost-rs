@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM \"HomeAccessInvite\" WHERE id = $1 AND \"usedAt\" IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c01847ad5aebbe711849621bc3ce9728c1a047532f6d073e62e0748a5e4b3c14"
+}

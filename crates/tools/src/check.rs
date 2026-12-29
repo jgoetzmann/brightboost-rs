@@ -1,5 +1,5 @@
 //! `cargo bright check`: the checks that the changed files can fail, and no others.
-use std::{collections::BTreeSet, process::Command};
+use std::{collections::BTreeSet, path::Path, process::Command};
 
 use brightboost_parity::Result;
 
@@ -24,8 +24,28 @@ const WHOLE_CORPUS: [&str; 3] = [
     "crates/parity/corpus/_names.toml",
 ];
 
+const SERVER: &str = "crates/server/src/";
+const SERVER_BINARY: &str = "target/debug/brightboost-server";
+
+/// The corpus file of a route file, such as `teacherPrep` of `routes/teacher_prep.rs`; all of Pathways'
+/// begin alike. `None` for what several routes use.
+fn cases_of(root: &Path, source: &str) -> Option<String> {
+    let route = source.strip_prefix("routes/")?;
+    if route.starts_with("pathways/") {
+        return Some("pathways".to_owned());
+    }
+    let mut words = route.strip_suffix(".rs")?.split('_');
+    let mut name = words.next()?.to_owned();
+    for word in words {
+        name.push_str(&word[..1].to_uppercase());
+        name.push_str(&word[1..]);
+    }
+    let file = root.join(format!("{CORPUS}{name}.toml"));
+    file.is_file().then(|| name + "/")
+}
+
 /// The commands to run, in order, cheapest first.
-fn plan(changed: &[String]) -> Vec<Vec<String>> {
+fn plan(root: &Path, changed: &[String]) -> Vec<Vec<String>> {
     let under = |folder: &str| changed.iter().any(|f| f.starts_with(folder));
     let mut steps: Vec<Vec<String>> = Vec::new();
     let mut step = |words: &[&str]| steps.push(words.iter().map(|w| (*w).to_owned()).collect());
@@ -81,6 +101,19 @@ fn plan(changed: &[String]) -> Vec<Vec<String>> {
             step(&["cargo", "bright", "parity", &format!("{file}/")]);
         }
     }
+    let sources = changed.iter().filter_map(|f| f.strip_prefix(SERVER));
+    let cases: BTreeSet<Option<String>> = sources.map(|f| cases_of(root, f)).collect();
+    if !cases.is_empty() {
+        step(&["cargo", "build", "-p", "brightboost-server"]);
+        let rust = ["--right", "rust", "--rust-bin", SERVER_BINARY];
+        if cases.contains(&None) {
+            step(&[&["cargo", "bright", "parity"], &rust[..]].concat());
+        } else {
+            for name in cases.iter().flatten() {
+                step(&[&["cargo", "bright", "parity", name], &rust[..]].concat());
+            }
+        }
+    }
     steps
 }
 
@@ -107,7 +140,7 @@ pub fn check(args: &Args) -> Result<bool> {
     .iter()
     .flat_map(|t| t.lines().map(str::to_owned).collect::<Vec<_>>())
     .collect();
-    let steps = plan(&changed);
+    let steps = plan(&root()?, &changed);
     println!("{} files changed since {since}", changed.len());
     let mut failed = Vec::new();
     for step in &steps {
@@ -137,7 +170,8 @@ mod tests {
 
     fn lines(changed: &[&str]) -> Vec<String> {
         let changed: Vec<String> = changed.iter().map(|s| (*s).to_owned()).collect();
-        plan(&changed).iter().map(|s| s.join(" ")).collect()
+        let root = root().expect("the repository");
+        plan(&root, &changed).iter().map(|s| s.join(" ")).collect()
     }
 
     #[test]
@@ -167,6 +201,25 @@ mod tests {
         assert_eq!(
             harness[3..],
             ["cargo bright parity", "cargo bright planted"]
+        );
+        let rust = "--right rust --rust-bin target/debug/brightboost-server";
+        assert_eq!(
+            lines(&[
+                "crates/server/src/routes/teacher_prep.rs",
+                "crates/server/src/routes/pathways/work.rs",
+            ])[3..],
+            [
+                "cargo build -p brightboost-server".to_owned(),
+                format!("cargo bright parity pathways {rust}"),
+                format!("cargo bright parity teacherPrep/ {rust}"),
+            ]
+        );
+        assert_eq!(
+            lines(&[
+                "crates/server/src/routes/pd.rs",
+                "crates/server/src/services/slack.rs",
+            ])[4..],
+            [format!("cargo bright parity {rust}")]
         );
         assert!(lines(&["Cargo.lock"]).contains(&"cargo test".to_owned()));
         assert!(lines(&["src/App.tsx"]).contains(&"npm run lint".to_owned()));

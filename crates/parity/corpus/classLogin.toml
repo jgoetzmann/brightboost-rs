@@ -1,0 +1,67 @@
+[[scenario]]
+name = "signing in by icon"
+step = [
+  { post = "/api/auth/class-login", expect = 200, json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, save = { pin = "/token" } },
+  { get = ["/api/profile", "/api/get-progress"], as = "raw:Bearer {{pin}}", expect = 200 },
+  { post = "/api/auth/class-login", expect = 200, json = { courseId = "{{star_class}}", studentId = "star-nova", role = "teacher" }, save = { open = "/token" } },
+  { get = ["/api/profile", "/api/avatar/me"], as = "raw:Bearer {{open}}", expect = 200 },
+  # Without a PIN of theirs, any will do. One with home access signs in here too.
+  { post = "/api/auth/class-login", expect = 200, json = { courseId = "{{star_class}}", studentId = "star-nova", pin = "none" } },
+  { post = "/api/auth/class-login", expect = 200, json = { courseId = "px-full", studentId = "px-home", pin = "1234" } },
+  { post = "/api/auth/class-login", expect = 200, json = { courseId = "px-small", studentId = "px-home", pin = "1234" } },
+  { post = "/api/auth/class-login", expect = 200, json = { courseId = "px-theirs", studentId = "px-s01" } },
+  # Whoever is signed in already does not matter.
+  { post = "/api/auth/class-login", json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, as = { teacher = 200, "bad:expired" = 200 } },
+]
+
+[[scenario]]
+name = "a sign-in that is refused"
+step = [
+  { post = "/api/auth/class-login", expect = 401, json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, but = [
+    { pin = "4321" }, { pin = "<absent>" }, { pin = "    " }, { pin = "🦊🦊" },
+  ] },
+  { post = "/api/auth/class-login", expect = 401, json = { courseId = "px-full", studentId = "px-pin", pin = "1234" }, but = [
+    {}, { courseId = "PXSMAL" }, { studentId = "nobody" }, { courseId = "px-gone" }, { studentId = "student-123" }, { studentId = "px-lonely" }, { studentId = "px-s03" }, { studentId = "🦊", courseId = "é" },
+  ] },
+  { post = "/api/auth/class-login", expect = 400, json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, but = [
+    { courseId = "<absent>" }, { courseId = "" }, { courseId = 1 }, { studentId = "<null>" }, { studentId = "" }, { studentId = ["px-pin"] },
+  ] },
+  { post = "/api/auth/class-login", from = 1, expect = 400, json = { courseId = "px-small", studentId = "px-s03", pin = "1234" }, but = [
+    { pin = "" }, { pin = "123" }, { pin = "12345" }, { pin = 1234 }, { pin = "<null>" },
+  ] },
+  { post = "/api/auth/class-login", from = 2, bodies = ["", "[]", "{}", "null", "{"], expect = 400 },
+  { post = "/api/auth/class-login", from = 2, bodies = ["{\"courseId\":\"\\u0000\",\"studentId\":\"x\"}"], expect = 500 },
+]
+
+[[scenario]]
+name = "both limiters count refusals only"
+step = [
+  # Eight wrong answers for one child, from anywhere, then not even the right one.
+  { post = "/api/auth/class-login", json = { courseId = "px-small", studentId = "px-pin", pin = "0000" }, expect = 401, repeat = 4 },
+  { post = "/api/auth/class-login", json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, expect = 200, repeat = 3 },
+  { post = "/api/auth/class-login", from = 1, json = { courseId = "px-small", studentId = "px-pin", pin = "0000" }, expect = 401, repeat = 4 },
+  { post = "/api/auth/class-login", from = 2, json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, expect = 429 },
+  { post = "/api/auth/class-login", json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, expect = 429 },
+  # The next child is not affected, nor the same one in another class.
+  { post = "/api/auth/class-login", json = { courseId = "px-small", studentId = "px-home", pin = "1234" }, expect = 200 },
+  { post = "/api/auth/class-login", json = { courseId = "px-full", studentId = "px-pin", pin = "1234" }, expect = 401 },
+  # A body that names no child counts for the address.
+  { post = "/api/auth/class-login", from = 3, bodies = ["{}"], repeat = 8, expect = 400 },
+  { post = "/api/auth/class-login", from = 3, bodies = ["{}", "{\"courseId\":\"px-small\",\"studentId\":1}", "[]"], expect = 429 },
+  { post = "/api/auth/class-login", from = 3, json = { courseId = "px-small", studentId = "px-home", pin = "1234" }, expect = 200 },
+  # Sixty from one address: seven children with eight each, and four.
+  { post = "/api/auth/class-login", from = 4, repeat = 8, expect = 401, json = { courseId = "px-full", studentId = "a" }, but = [{}, { studentId = "b" }, { studentId = "c" }, { studentId = "d" }, { studentId = "e" }, { studentId = "f" }, { studentId = "g" }] },
+  { post = "/api/auth/class-login", from = 4, repeat = 4, expect = 401, json = { courseId = "px-full", studentId = "h" } },
+  { post = "/api/auth/class-login", from = 4, json = { courseId = "px-small", studentId = "px-home", pin = "1234" }, expect = 429 },
+  { post = "/api/auth/class-login", from = 5, json = { courseId = "px-small", studentId = "px-home", pin = "1234" }, expect = 200 },
+]
+
+[[scenario]]
+name = "signing in when the log or the tables are lost"
+step = [
+  { sql = 'ALTER TABLE "AuditLog" RENAME TO "AuditLog_off"' },
+  { post = "/api/auth/class-login", json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, expect = 200, but = [{}] },
+  { post = "/api/auth/class-login", json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, expect = 401, but = [{ pin = "1111" }, { pin = "4321" }, { studentId = "px-s01" }] },
+  { sql = 'ALTER TABLE "Enrollment" RENAME TO "Enrollment_off"' },
+  { post = "/api/auth/class-login", json = { courseId = "px-small", studentId = "px-pin", pin = "1234" }, expect = 500 },
+]

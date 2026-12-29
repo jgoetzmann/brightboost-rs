@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH mine AS MATERIALIZED (\n             SELECT c.id FROM \"PathwayCohort\" c JOIN \"User\" me ON me.id = c.\"facilitatorId\"\n             WHERE me.id = $1 AND ($4 OR (me.role = $2 AND me.\"sessionVersion\" = $3)) AND c.id = $5\n           ), withdrawn AS (\n             UPDATE \"PathwayInvite\" i SET status = 'revoked', \"revokedAt\" = $7 FROM mine\n             WHERE i.id = $6 AND i.\"cohortId\" = mine.id AND i.status IN ('pending', 'declined')\n             RETURNING 1\n           )\n           SELECT EXISTS (SELECT 1 FROM withdrawn) AS \"withdrawn!\" FROM mine",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "withdrawn!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3b97362beb37adf63e9106deb9c07d30283c2b1cc2b17bbb6c33f604e7d4a1a4"
+}

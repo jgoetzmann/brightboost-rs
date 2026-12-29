@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS(SELECT 1 FROM \"User\" WHERE id = $1 AND role = 'admin') AS \"staff!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "staff!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f0be4aabc0d3c910ba202e9f40712f3d82c4cea9b45d81127efc06a0228bafaa"
+}

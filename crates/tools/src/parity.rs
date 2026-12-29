@@ -10,17 +10,13 @@ use brightboost_parity::{
     corpus::{self, Scenario},
     ledger::{LEDGER_FILE, Ledger, live_router, node_binary},
     plant::PLANTS,
+    postgres::Cluster,
     run::{self, DEFAULT_JOBS, Options, Report},
     server::Target,
     world::{CRATE_DIR, Settings, World},
 };
 
-use crate::{
-    args::Args,
-    node_root,
-    postgres::{self, Cluster},
-    root,
-};
+use crate::{args::Args, node_root, postgres, root};
 
 pub const OPTIONS: &[&str] = &[
     "left",
@@ -36,6 +32,7 @@ pub const OPTIONS: &[&str] = &[
     "ports",
     "shuffle",
     "all",
+    "show",
 ];
 
 /// Shown per run; the rest is counted.
@@ -121,6 +118,7 @@ pub fn setup(args: &Args, coverage: Option<PathBuf>) -> Result<Setup> {
             right: target(args, "right")?,
             jobs,
             coverage,
+            show: args.has("show"),
         },
         settings,
         cluster,
@@ -147,6 +145,9 @@ pub async fn replay(setup: Setup) -> Result<Report> {
 
 pub fn print(report: &Report, all: bool) -> bool {
     let shown = if all { usize::MAX } else { SHOWN_DIFFERENCES };
+    for answer in &report.answers {
+        println!("{answer}");
+    }
     for d in report.differences.iter().take(shown) {
         println!("{d}\n");
     }
@@ -259,7 +260,9 @@ pub fn coverage(args: &Args) -> Result<bool> {
     let routes: Vec<_> = ledger
         .routes
         .iter()
-        .map(|r| serde_json::json!({ "path": r.path, "step": r.step, "source": r.source }))
+        .map(|r| {
+            serde_json::json!({ "method": r.method, "path": r.path, "step": r.step, "source": r.source })
+        })
         .collect();
     let mut report = Command::new(node_binary()?)
         .arg(root.join(CRATE_DIR).join("branches/report.mjs"))

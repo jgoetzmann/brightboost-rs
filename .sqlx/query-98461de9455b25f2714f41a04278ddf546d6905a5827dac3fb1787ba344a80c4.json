@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"DonationReceipt\" AS r\n             (\"campaignId\", \"paymentId\", \"paidAt\", \"paidCents\", \"refundedCents\")\n           VALUES ($1, $2, $3, $4, $5)\n           ON CONFLICT (\"campaignId\", \"paymentId\") DO UPDATE\n             SET \"refundedCents\" = GREATEST(r.\"refundedCents\", EXCLUDED.\"refundedCents\")\n             WHERE r.\"paidCents\" = EXCLUDED.\"paidCents\" AND r.\"paidAt\" = EXCLUDED.\"paidAt\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Timestamptz",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "98461de9455b25f2714f41a04278ddf546d6905a5827dac3fb1787ba344a80c4"
+}

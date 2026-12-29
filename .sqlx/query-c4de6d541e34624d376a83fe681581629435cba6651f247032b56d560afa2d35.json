@@ -1,0 +1,114 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"BenchmarkAttempt\"\n             (id, \"assignmentId\", \"studentId\", answers, score, \"totalQuestions\", \"timeSpentS\",\n              \"createdAt\")\n           VALUES ($1, $2, $3, $4::text::jsonb, $5, $6, $7, $8)\n           RETURNING id, \"assignmentId\", \"studentId\", answers::text AS \"answers!: Json\", score,\n                     \"totalQuestions\", \"timeSpentS\", \"createdAt\" AS \"createdAt: Date\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "assignmentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "assignmentId"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "studentId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "studentId"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "answers!: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "score",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "score"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "totalQuestions",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "totalQuestions"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "timeSpentS",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "timeSpentS"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkAttempt\"",
+            "name": "createdAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c4de6d541e34624d376a83fe681581629435cba6651f247032b56d560afa2d35"
+}

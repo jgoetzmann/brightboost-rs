@@ -1,0 +1,246 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2\n                          AND \"sessionVersion\" = $3) AS \"live!\",\n                  EXISTS (SELECT 1 FROM \"Enrollment\" e JOIN \"Course\" c ON c.id = e.\"courseId\"\n                          WHERE e.\"studentId\" = $1 AND c.\"gradeBand\" = 'g3_5') AS \"upper_band!\",\n                  a.\"lessonId\" AS \"lesson?\", a.content AS \"content?\", m.slug AS \"slug?\",\n                  p.id AS \"progress?\", p.\"moduleSlug\" AS \"progress_slug?\",\n                  p.\"lessonId\" AS progress_lesson, p.status::text AS \"status?\",\n                  p.\"timeSpentS\" AS \"seconds?\", p.\"updatedAt\" AS \"updated?: Date\",\n                  v.id AS \"avatar?\", v.stage::text AS \"stage?\", v.archetype::text,\n                  v.level AS \"level?\", v.xp AS \"xp?\", v.hp AS \"hp?\", v.energy AS \"energy?\",\n                  v.speed AS \"speed?\", v.control AS \"control?\", v.focus AS \"focus?\"\n           FROM (VALUES (1)) one(row)\n           LEFT JOIN (\"Activity\" a JOIN \"Lesson\" l ON l.id = a.\"lessonId\"\n                      JOIN \"Unit\" u ON u.id = l.\"unitId\"\n                      JOIN \"Module\" m ON m.id = u.\"moduleId\") ON a.id = $4\n           LEFT JOIN \"Progress\" p ON p.\"studentId\" = $1 AND p.\"activityId\" = $4\n           LEFT JOIN \"Avatar\" v ON v.\"studentId\" = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "live!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "upper_band!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "lesson?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Activity\"",
+            "name": "lessonId"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "content?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Activity\"",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "slug?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Module\"",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "progress?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "progress_slug?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "moduleSlug"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "progress_lesson",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "lessonId"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "seconds?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "timeSpentS"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "updated?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Progress\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "avatar?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "stage?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "archetype",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "level?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "xp?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "xp"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "hp?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "hp"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "energy?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "energy"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "speed?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "speed"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "control?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "control"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "focus?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Avatar\"",
+            "name": "focus"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      true,
+      true,
+      true,
+      null,
+      null,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "a731887356930bf44092fb43b9c195b6ce89e8eea326827ef7652151aac58798"
+}
