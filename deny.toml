@@ -1,0 +1,38 @@
+# What a dependency may be. `cargo deny check` reads this; the nightly job in .github/workflows/rust.yml runs it.
+
+[graph]
+# The server's image and a contributor's Mac.
+targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]
+
+[advisories]
+# A known vulnerability, an unsound crate or a yanked release fails. An exception needs its advisory id and a reason.
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Permissive licenses only: this repository may be deployed by a school without publishing anything.
+version = 2
+allow = [
+  "Apache-2.0",
+  "BSD-3-Clause",
+  "CDLA-Permissive-2.0", # webpki-roots: the certificate list itself
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Zlib",
+]
+# The list covers every dependency in the workspace table, also those no crate uses yet.
+unused-allowed-license = "allow"
+# Our own crates are not published and carry no license field.
+private = { ignore = true }
+
+[bans]
+# Two versions of one crate cost build time and size, but upstream decides that, not a pull request.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
