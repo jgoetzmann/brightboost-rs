@@ -43,6 +43,7 @@ pub async fn list(req: Req) -> Answer {
         cohort: CohortRow,
         _count: Count,
     }
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT c.id, name, band, "sitePartner", "facilitatorId",
                   "startDate" AS "startDate: Date", "endDate" AS "endDate: Date",
@@ -52,11 +53,16 @@ pub async fn list(req: Req) -> Answer {
                   (SELECT count(*) FROM "PathwayEnrollment" e
                    WHERE e."cohortId" = c.id AND e.status IN ('active', 'completed')
                      AND e."acceptedAt" IS NOT NULL) AS "enrollments!"
-           FROM "PathwayCohort" c WHERE "facilitatorId" = $1 ORDER BY c."createdAt" DESC"#,
-        req.user()?.id
+           FROM "PathwayCohort" c WHERE "facilitatorId" = $1 AND ($4 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))
+           ORDER BY c."createdAt" DESC"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let cohorts = req.read(rows).await?.into_iter().map(|row| Listed {
+    let cohorts = req.proven(rows).await?.into_iter().map(|row| Listed {
         cohort: CohortRow {
             id: row.id,
             name: row.name,

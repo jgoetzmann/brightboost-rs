@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use crate::auth::Role;
+use crate::auth::{self, Role};
 use crate::db::{Date, now_ms};
 use crate::http::reply::{Answer, OrFail, Reply};
 use crate::http::route::{Req, Route, get};
@@ -42,6 +42,7 @@ async fn metrics(req: Req) -> Answer {
     }
     let now = now_ms();
     let days_ago = |days: i64| Date::from_ms(now - days * DAY_MS).0;
+    let user = req.user()?;
     let row = sqlx::query!(
         r#"SELECT accounts.*, work.*,
                   (SELECT count(*) FROM "Course") AS "classes!",
@@ -55,15 +56,21 @@ async fn metrics(req: Req) -> Answer {
                 (SELECT count(*) AS "started!",
                         count(*) FILTER (WHERE status = 'COMPLETED') AS "completed!",
                         count(DISTINCT "studentId") FILTER (WHERE "updatedAt" >= $1) AS "active!"
-                 FROM "Progress") work"#,
+                 FROM "Progress") work
+           WHERE ($6 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $3 AND role = $4 AND "sessionVersion" = $5))"#,
         days_ago(7),
-        days_ago(30)
+        days_ago(30),
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
-    .fetch_one(&req.app.db);
-    let row = req
-        .beside_session(row)
-        .await?
-        .or_fail("Failed to compute metrics")?;
+    .fetch_optional(&req.app.db);
+    let row = req.proven(row).await;
+    let Some(row) = row.or_fail("Failed to compute metrics")? else {
+        return Err(auth::invalid_token());
+    };
     let share = |part: i64, whole: i64, print: fn(f64) -> f64| match whole {
         0 => 0.0,
         whole => print(part as f64 / whole as f64),

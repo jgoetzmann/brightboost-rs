@@ -1,0 +1,134 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, name, email, school, subject, role, \"avatarUrl\",\n                  \"createdAt\" AS \"createdAt: Date\", \"homeAccessEnabled\",\n                  \"accountMode\"::text AS \"accountMode!\"\n           FROM \"User\" WHERE id = $1 AND ($4 OR role = $2 AND \"sessionVersion\" = $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "school",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "school"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "role",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "avatarUrl",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "avatarUrl"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "homeAccessEnabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "homeAccessEnabled"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "accountMode!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "e8ec22388aaa22cd93c3f58e6d6d05b21f6349e6567e5df9e917e5a78ed35fa0"
+}

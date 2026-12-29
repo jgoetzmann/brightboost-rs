@@ -145,6 +145,7 @@ async fn families(req: Req) -> Answer {
         iconEmoji: String,
         variants: Vec<Listed>,
     }
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT f.id, f.key, f.title, f."iconEmoji",
                   v.id AS "variant?", v.band AS "band?", v.version AS "version?",
@@ -152,11 +153,17 @@ async fn families(req: Req) -> Answer {
            FROM "ModuleFamily" f
            LEFT JOIN (SELECT *, row_number() OVER () AS n FROM "ModuleVariant"
                       WHERE status = 'active') v ON v."familyId" = f.id
-           ORDER BY f.key ASC, v.n"#
+           WHERE ($4 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))
+           ORDER BY f.key ASC, v.n"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
     let mut families: Vec<Family> = Vec::new();
-    for row in req.read(rows).await? {
+    for row in req.proven(rows).await? {
         if families.last().is_none_or(|family| family.id != row.id) {
             families.push(Family {
                 id: row.id,
@@ -188,6 +195,7 @@ async fn families(req: Req) -> Answer {
 }
 
 async fn variants(req: Req) -> Answer {
+    let user = req.user()?;
     let band = req.query_str("band").filter(|band| !band.is_empty());
     if req.query_str("playable") == Some("true") {
         #[derive(Serialize)]
@@ -204,23 +212,34 @@ async fn variants(req: Req) -> Answer {
                  AND v."moduleSlug" <> ''
                  AND EXISTS (SELECT 1 FROM "Module" m
                              WHERE m.slug = v."moduleSlug" AND m.published)
+                 AND ($5 OR EXISTS (
+                   SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))
                ORDER BY f.key ASC, v.band ASC"#,
-            band
+            band,
+            user.id,
+            user.role.as_str(),
+            user.version,
+            req.session.is_settled()
         )
         .fetch_all(&req.app.db);
-        return Ok(Reply::ok(&req.read(playable).await?));
+        return Ok(Reply::ok(&req.proven(playable).await?));
     }
     let rows = sqlx::query!(
         r#"SELECT v.id, v."familyId", v.band, v.version, v.title, v.subtitle, v.status,
                   v."moduleSlug", v."contentConfig"::text AS "contentConfig: Json",
                   f.key, f.title AS family, f."iconEmoji"
            FROM "ModuleVariant" v JOIN "ModuleFamily" f ON f.id = v."familyId"
-           WHERE v.status = 'active' AND ($1::text IS NULL OR v.band = $1)
+           WHERE v.status = 'active' AND ($1::text IS NULL OR v.band = $1) AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))
            ORDER BY f.key ASC, v.band ASC"#,
-        band
+        band,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req.read(rows).await?.into_iter();
+    let rows = req.proven(rows).await?.into_iter();
     let variants = rows.map(|row| Variant {
         id: row.id,
         familyId: row.familyId,
@@ -259,6 +278,7 @@ async fn of_course(req: Req) -> Answer {
         gradeBand: String,
         assignments: Vec<Assignment>,
     }
+    let user = req.user()?;
     let row = sqlx::query!(
         r#"SELECT c."gradeBand", a.id AS "id?", a."orderIndex" AS "orderIndex?",
                   a."isLocked" AS "isLocked?", a."dueAt" AS "dueAt?: Date",
@@ -272,13 +292,17 @@ async fn of_course(req: Req) -> Answer {
            LEFT JOIN ("ClassModuleAssignment" a
                       JOIN "ModuleVariant" v ON v.id = a."moduleVariantId" AND v.status <> 'archived'
                       JOIN "ModuleFamily" f ON f.id = v."familyId") ON a."courseId" = c.id
-           WHERE c.id = $1 AND c."teacherId" = $2
+           WHERE c.id = $1 AND c."teacherId" = $2 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))
            ORDER BY a."orderIndex" ASC, a.id ASC"#,
         req.params.get("courseId"),
-        req.user()?.id
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req.read(row).await?;
+    let rows = req.proven(row).await?;
     let Some(gradeBand) = rows.first().map(|row| row.gradeBand.clone()) else {
         return refuse(404, "Course not found");
     };
@@ -340,6 +364,7 @@ async fn of_student(req: Req) -> Answer {
         gradeBand: String,
         modules: Vec<Assigned>,
     }
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT c.id AS class, c.name, c."gradeBand", a.id AS "id?", v.id AS "variant?",
                   f.key AS "key?", f.title AS "family?", f."iconEmoji" AS "iconEmoji?",
@@ -353,12 +378,17 @@ async fn of_student(req: Req) -> Answer {
                       JOIN "ModuleVariant" v ON v.id = a."moduleVariantId" AND v.status = 'active'
                       JOIN "ModuleFamily" f ON f.id = v."familyId")
              ON a."courseId" = c.id AND NOT a."isLocked" AND v.band = c."gradeBand"
+           WHERE ($4 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))
            ORDER BY e.n, a."orderIndex" ASC, a.id ASC"#,
-        req.user()?.id
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
     let mut classes: Vec<Class> = Vec::new();
-    for row in req.read(rows).await? {
+    for row in req.proven(rows).await? {
         if classes
             .last()
             .is_none_or(|class| class.classId != row.class)

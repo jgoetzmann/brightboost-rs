@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ARRAY(SELECT \"studentId\" FROM \"Enrollment\" e WHERE e.\"courseId\" = c.id)\n                    AS \"students!\"\n           FROM \"Course\" c WHERE id = $1 AND \"teacherId\" = $2 AND ($5 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $2 AND role = $3 AND \"sessionVersion\" = $4))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "students!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "712bba17eaf7748324b280a58e601e0e73b9e1f7b54fa482086e361e44bdb0e6"
+}

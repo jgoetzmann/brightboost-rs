@@ -65,6 +65,23 @@ impl SessionState {
     }
 }
 
+/// What a statement brings back: a row that may be missing, or a list that may be empty.
+pub trait Found {
+    fn any(&self) -> bool;
+}
+
+impl<T> Found for Option<T> {
+    fn any(&self) -> bool {
+        self.is_some()
+    }
+}
+
+impl<T> Found for Vec<T> {
+    fn any(&self) -> bool {
+        !self.is_empty()
+    }
+}
+
 /// `req`.
 #[derive(Debug)]
 pub struct Req {
@@ -135,15 +152,15 @@ impl Req {
         read.map_err(Stop::from)
     }
 
-    /// For a statement that joins the caller's account and so finds and changes
-    /// nothing for an ended session: a row that comes back is also the word that
-    /// it is live. Without one the pipeline still asks.
-    pub async fn proven<T>(
+    /// For a statement that asks for the caller's account too and so finds and
+    /// changes nothing for an ended session: a row that comes back is also the word
+    /// that it is live. Without one the pipeline still asks.
+    pub async fn proven<T: Found>(
         &self,
-        statement: impl Future<Output = Result<Option<T>, sqlx::Error>>,
-    ) -> Result<Option<T>, sqlx::Error> {
+        statement: impl Future<Output = Result<T, sqlx::Error>>,
+    ) -> Result<T, sqlx::Error> {
         let found = statement.await;
-        if matches!(found, Ok(Some(_))) {
+        if found.as_ref().is_ok_and(Found::any) {
             self.session.settle();
         }
         found

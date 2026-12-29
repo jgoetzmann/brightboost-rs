@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id AS \"courseId!\", c.name AS \"courseName!\", c.\"gradeBand\" AS \"gradeBand!\",\n                  c.kind AS \"kind!\", e.\"enrolledAt\" AS \"enrolledAt: Date\"\n           FROM \"Enrollment\" e\n           LEFT JOIN LATERAL (\n             SELECT id, name, \"gradeBand\", kind FROM \"Course\"\n             WHERE id = e.\"courseId\" OFFSET 0) c ON true\n           WHERE e.\"studentId\" = $1 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "courseId!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "courseName!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "gradeBand!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "gradeBand"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "enrolledAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Enrollment\"",
+            "name": "enrolledAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1046b85532211cd46e62931fdc7ed1d443969c1c3be0a8d7007ae73961f8697d"
+}

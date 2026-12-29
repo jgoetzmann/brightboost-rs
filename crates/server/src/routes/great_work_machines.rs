@@ -71,20 +71,25 @@ async fn shelf(req: Req) -> Answer {
     let Some(course) = course(&req) else {
         return refuse(400, "invalid_course");
     };
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT c.id AS "id?", c.content::text AS "content: Json",
                   c."updatedAt" AS "updatedAt?: Date"
            FROM "Enrollment" e
            LEFT JOIN "Creation" c ON c."courseId" = e."courseId" AND c."authorId" = e."studentId"
              AND c.type = $3
-           WHERE e."studentId" = $1 AND e."courseId" = $2
+           WHERE e."studentId" = $1 AND e."courseId" = $2 AND ($6 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $4 AND "sessionVersion" = $5))
            ORDER BY c."updatedAt" DESC, c.id ASC"#,
-        req.user()?.id,
+        user.id,
         course,
-        MACHINE_TYPE
+        MACHINE_TYPE,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req.read(rows).await?;
+    let rows = req.proven(rows).await?;
     if rows.is_empty() {
         return refuse(403, "not_enrolled");
     }
@@ -102,19 +107,25 @@ async fn one(req: Req) -> Answer {
     let Some(course) = course(&req).filter(|_| is_uuid(id)) else {
         return refuse(400, "invalid_machine_request");
     };
+    let user = req.user()?;
     let row = sqlx::query!(
         r#"SELECT content::text AS "content!: Json", "updatedAt" AS "updatedAt: Date"
            FROM "Creation" c
            WHERE id = $1 AND "courseId" = $2 AND "authorId" = $3 AND type = $4
              AND EXISTS (SELECT 1 FROM "Enrollment" e
-                         WHERE e."studentId" = $3 AND e."courseId" = c."courseId")"#,
+                         WHERE e."studentId" = $3 AND e."courseId" = c."courseId")
+             AND ($7 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $3 AND role = $5 AND "sessionVersion" = $6))"#,
         id,
         course,
-        req.user()?.id,
-        MACHINE_TYPE
+        user.id,
+        MACHINE_TYPE,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_optional(&req.app.db);
-    match req.read(row).await? {
+    match req.proven(row).await? {
         Some(row) => Ok(Reply::ok(&Machine::read(
             id.to_owned(),
             course.to_owned(),

@@ -46,18 +46,19 @@ async fn own(req: Req) -> Answer {
         homeAccessEnabled: bool,
         accountMode: String,
     }
+    let user = req.user()?;
     let user = sqlx::query!(
         r#"SELECT id, name, email, school, subject, role, "avatarUrl",
                   "createdAt" AS "createdAt: Date", "homeAccessEnabled",
                   "accountMode"::text AS "accountMode!"
-           FROM "User" WHERE id = $1"#,
-        req.user()?.id
+           FROM "User" WHERE id = $1 AND ($4 OR role = $2 AND "sessionVersion" = $3)"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_optional(&req.app.db);
-    let user = req
-        .beside_session(user)
-        .await?
-        .or_fail("Internal server error")?;
+    let user = req.proven(user).await.or_fail("Internal server error")?;
     let Some(user) = user else {
         return refuse(404, "User not found");
     };
@@ -98,18 +99,21 @@ async fn of_user(req: Req) -> Answer {
     if !may_read.or_fail("Internal server error")? {
         return refuse(403, "Forbidden");
     }
+    let user = req.user()?;
     let user = sqlx::query_as!(
         Profile,
         r#"SELECT id, name, email, role, school, subject, "avatarUrl" AS avatar,
                   "createdAt" AS "created_at: Date"
-           FROM "User" WHERE id = $1"#,
-        id
+           FROM "User" WHERE id = $1 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))"#,
+        id,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_optional(db);
-    let user = req
-        .beside_session(user)
-        .await?
-        .or_fail("Internal server error")?;
+    let user = req.proven(user).await.or_fail("Internal server error")?;
     match user {
         Some(user) => Ok(Reply::ok(&user)),
         None => refuse(404, "User not found"),

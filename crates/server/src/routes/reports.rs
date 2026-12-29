@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use axum::http::header;
 use serde::Serialize;
 
-use crate::auth::Role;
+use crate::auth::{self, Role};
 use crate::db::{Date, now_ms};
 use crate::http::reply::{Answer, OrFail, Reply, refuse};
 use crate::http::route::{Req, Route, get};
@@ -45,11 +45,13 @@ async fn weekly_evidence(req: Req) -> Answer {
     let end = now_ms();
     let (start, end) = (Date::from_ms(end - WEEK_MS), Date::from_ms(end));
     // One statement, so one snapshot: Node needs a repeatable-read transaction.
+    let user = req.user()?;
     let row = sqlx::query!(
         r#"WITH class AS (
              SELECT c.id, (SELECT count(*) FROM "Enrollment" e
                            WHERE e."courseId" = c.id AND e."enrolledAt" <= $4) AS roster
-             FROM "Course" c WHERE c.id = $1 AND c."teacherId" = $2),
+             FROM "Course" c WHERE c.id = $1 AND c."teacherId" = $2 AND ($7 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $5 AND "sessionVersion" = $6))),
            work AS MATERIALIZED (
              SELECT p."studentId", p."activityId", receipt.finished IS TRUE AS finished
              FROM class JOIN "Enrollment" e ON e."courseId" = class.id
@@ -72,12 +74,15 @@ async fn weekly_evidence(req: Req) -> Answer {
            LEFT JOIN (finishes JOIN "Activity" a
                       ON a.id = finishes."activityId" AND a.kind = 'INTERACT') ON true"#,
         req.params.get("courseId"),
-        req.user()?.id,
+        user.id,
         start.0,
-        end.0
+        end.0,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req.read(row).await?;
+    let rows = req.proven(row).await?;
     let Some(first) = rows.first() else {
         return refuse(404, "Course not found");
     };
@@ -131,16 +136,23 @@ pub fn mean(sum: i64, count: i64) -> Option<f64> {
 
 async fn impact(req: Req) -> Answer {
     const FAILED: &str = "Internal server error";
-    let db = &req.app.db;
+    let (db, user) = (&req.app.db, req.user()?);
     let roster = sqlx::query!(
         r#"SELECT ARRAY(SELECT id FROM "Course" WHERE "teacherId" = $1) AS "courses!",
                   ARRAY(SELECT DISTINCT e."studentId" FROM "Enrollment" e
                         JOIN "Course" c ON c.id = e."courseId"
-                        WHERE c."teacherId" = $1) AS "students!""#,
-        req.user()?.id
+                        WHERE c."teacherId" = $1) AS "students!"
+           WHERE ($4 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
-    .fetch_one(db);
-    let roster = req.beside_session(roster).await?.or_fail(FAILED)?;
+    .fetch_optional(db);
+    let Some(roster) = req.proven(roster).await.or_fail(FAILED)? else {
+        return Err(auth::invalid_token());
+    };
     if roster.courses.is_empty() {
         return Ok(Reply::ok(&Impact::default()));
     }

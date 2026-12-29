@@ -97,18 +97,24 @@ async fn summary(req: Req) -> Answer {
         avgPost: Option<f64>,
         delta: Option<f64>,
     }
+    let user = req.user()?;
     let row = sqlx::query!(
         r#"SELECT count(*) FILTER (WHERE r.kind = 'PRE') AS "pres!",
                   count(*) FILTER (WHERE r.kind = 'POST') AS "posts!",
                   COALESCE(sum(r.score) FILTER (WHERE r.kind = 'PRE'), 0) AS "pre!",
                   COALESCE(sum(r.score) FILTER (WHERE r.kind = 'POST'), 0) AS "post!"
            FROM "Course" c LEFT JOIN "PulseResponse" r ON r."courseId" = c.id
-           WHERE c.id = $1 AND c."teacherId" = $2 GROUP BY c.id"#,
+           WHERE c.id = $1 AND c."teacherId" = $2 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))
+           GROUP BY c.id"#,
         req.params.get("courseId"),
-        req.user()?.id
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_optional(&req.app.db);
-    let Some(row) = req.read(row).await? else {
+    let Some(row) = req.proven(row).await? else {
         return refuse(404, "Course not found");
     };
     let (pre, post) = (mean(row.pre, row.pres), mean(row.post, row.posts));

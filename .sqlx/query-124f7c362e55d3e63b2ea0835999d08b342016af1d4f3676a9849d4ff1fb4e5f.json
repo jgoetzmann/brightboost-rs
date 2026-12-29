@@ -1,0 +1,139 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id, f.key, f.title, f.\"iconEmoji\",\n                  v.id AS \"variant?\", v.band AS \"band?\", v.version AS \"version?\",\n                  v.title AS \"variantTitle?\", v.subtitle AS \"subtitle?\", v.status AS \"status?\"\n           FROM \"ModuleFamily\" f\n           LEFT JOIN (SELECT *, row_number() OVER () AS n FROM \"ModuleVariant\"\n                      WHERE status = 'active') v ON v.\"familyId\" = f.id\n           WHERE ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ORDER BY f.key ASC, v.n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleFamily\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleFamily\"",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleFamily\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "iconEmoji",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleFamily\"",
+            "name": "iconEmoji"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "variant?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "band?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "band"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "version?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "variantTitle?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "subtitle?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "subtitle"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "124f7c362e55d3e63b2ea0835999d08b342016af1d4f3676a9849d4ff1fb4e5f"
+}

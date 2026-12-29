@@ -4,7 +4,7 @@
 use serde::Serialize;
 
 use crate::auth::Role;
-use crate::db::{Date, Db};
+use crate::db::Date;
 use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
 use crate::http::route::{Req, Route, get};
 use crate::js::{self, Js};
@@ -78,6 +78,7 @@ async fn list(req: Req) -> Answer {
     const FAILED: &str = "Failed to fetch resources";
     let general = req.query.get("moduleSlug").and_then(Js::as_str) == Some("general");
     let module = filter(&req, "moduleSlug", FAILED)?.filter(|_| !general);
+    let user = req.user()?;
     let resources = sqlx::query_as!(
         Resource,
         r#"SELECT id, title, description, type AS "type!", "moduleSlug", category, "contentHtml",
@@ -86,35 +87,42 @@ async fn list(req: Req) -> Answer {
            FROM "Resource"
            WHERE ($1::text IS NULL OR "moduleSlug" = $1) AND (NOT $2 OR "moduleSlug" IS NULL)
              AND ($3::text IS NULL OR type = $3) AND ($4::text IS NULL OR category = $4)
+             AND ($8 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $5 AND role = $6 AND "sessionVersion" = $7))
            ORDER BY "moduleSlug" ASC, category ASC, title ASC"#,
         module,
         general,
         filter(&req, "type", FAILED)?,
-        filter(&req, "category", FAILED)?
+        filter(&req, "category", FAILED)?,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let resources = req.beside_session(resources).await?.or_fail(FAILED)?;
+    let resources = req.proven(resources).await.or_fail(FAILED)?;
     let spanish = wants_spanish(&req);
     let resources = resources.into_iter().map(|r| r.localized(spanish));
     Ok(Reply::ok(&resources.collect::<Vec<_>>()))
 }
 
-async fn find(db: &Db, id: &str) -> Result<Option<Resource>, sqlx::Error> {
-    sqlx::query_as!(
+async fn found(req: &Req, error: &str) -> Result<Resource, Stop> {
+    let user = req.user()?;
+    let resource = sqlx::query_as!(
         Resource,
         r#"SELECT id, title, description, type AS "type!", "moduleSlug", category, "contentHtml",
                   "contentUrl", printable, "titleEs", "descriptionEs", "contentHtmlEs",
                   "createdAt" AS "createdAt: Date", "updatedAt" AS "updatedAt: Date"
-           FROM "Resource" WHERE id = $1"#,
-        id
+           FROM "Resource" WHERE id = $1 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))"#,
+        req.params.get("id"),
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
-    .fetch_optional(db)
-    .await
-}
-
-async fn found(req: &Req, error: &str) -> Result<Resource, Stop> {
-    let resource = find(&req.app.db, req.params.get("id"));
-    match req.beside_session(resource).await?.or_fail(error)? {
+    .fetch_optional(&req.app.db);
+    match req.proven(resource).await.or_fail(error)? {
         Some(resource) => Ok(resource.localized(wants_spanish(req))),
         None => refuse(404, "Resource not found"),
     }

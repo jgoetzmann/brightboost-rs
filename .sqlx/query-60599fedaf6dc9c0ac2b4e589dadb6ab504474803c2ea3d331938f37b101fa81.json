@@ -1,0 +1,87 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.name, c.\"joinCode\", c.\"defaultLanguage\",\n                  s.name AS \"student?\", s.\"loginIcon\" AS \"icon?\",\n                  (s.\"loginPin\" <> '') IS TRUE AS \"hasPin!\"\n           FROM \"Course\" c\n           LEFT JOIN \"Enrollment\" e ON e.\"courseId\" = c.id\n           LEFT JOIN LATERAL (\n             SELECT name, \"loginIcon\", \"loginPin\" FROM \"User\"\n             WHERE id = e.\"studentId\" OFFSET 0) s ON true\n           WHERE c.id = $1 AND c.\"teacherId\" = $2 AND ($5 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $2 AND role = $3 AND \"sessionVersion\" = $4))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "joinCode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "joinCode"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "defaultLanguage",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Course\"",
+            "name": "defaultLanguage"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "student?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "icon?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"User\"",
+            "name": "loginIcon"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "hasPin!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "60599fedaf6dc9c0ac2b4e589dadb6ab504474803c2ea3d331938f37b101fa81"
+}

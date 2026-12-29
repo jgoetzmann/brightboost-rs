@@ -1,0 +1,196 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, name, band, \"sitePartner\", \"facilitatorId\",\n                  \"startDate\" AS \"startDate: Date\", \"endDate\" AS \"endDate: Date\",\n                  COALESCE(\"trackIds\", '{}') AS \"trackIds!\", \"joinCode\", description,\n                  \"maxEnrollment\", status, notes::text AS \"notes: Json\",\n                  c.\"createdAt\" AS \"createdAt: Date\", \"updatedAt\" AS \"updatedAt: Date\",\n                  (SELECT count(*) FROM \"PathwayEnrollment\" e\n                   WHERE e.\"cohortId\" = c.id AND e.status IN ('active', 'completed')\n                     AND e.\"acceptedAt\" IS NOT NULL) AS \"enrollments!\"\n           FROM \"PathwayCohort\" c WHERE \"facilitatorId\" = $1 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ORDER BY c.\"createdAt\" DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "band",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "band"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sitePartner",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "sitePartner"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "facilitatorId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "facilitatorId"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "startDate: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "startDate"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "endDate: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "endDate"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "trackIds!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "joinCode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "joinCode"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "maxEnrollment",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "maxEnrollment"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "notes: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "createdAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "createdAt"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "updatedAt"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "enrollments!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      null,
+      false,
+      true,
+      true,
+      false,
+      null,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "bebf588a71ab272ef49a6eec250917167637ce0533baece89a5c416d85457c04"
+}

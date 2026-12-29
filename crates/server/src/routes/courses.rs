@@ -116,17 +116,23 @@ async fn list(req: Req) -> Answer {
         enrollmentCount: i64,
         createdAt: Date,
     }
+    let user = req.user()?;
     let courses = sqlx::query_as!(
         Course,
         r#"SELECT id, name, "joinCode", kind,
                   (SELECT count(*) FROM "Enrollment" e WHERE e."courseId" = c.id)
                     AS "enrollmentCount!",
                   "createdAt" AS "createdAt: Date"
-           FROM "Course" c WHERE "teacherId" = $1 ORDER BY c."createdAt" DESC"#,
-        req.user()?.id
+           FROM "Course" c WHERE "teacherId" = $1 AND ($4 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))
+           ORDER BY c."createdAt" DESC"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    Ok(Reply::ok(&req.read(courses).await?))
+    Ok(Reply::ok(&req.proven(courses).await?))
 }
 
 async fn detail(req: Req) -> Answer {
@@ -152,6 +158,7 @@ async fn detail(req: Req) -> Answer {
     }
     // The lateral join keeps the roster in the order its rows are stored, which
     // is the order Node lists it in.
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT c.id, c.name, c."joinCode", c."gradeBand", c.kind,
                   c."createdAt" AS "createdAt: Date",
@@ -165,12 +172,16 @@ async fn detail(req: Req) -> Answer {
            LEFT JOIN LATERAL (
              SELECT id, name, email, role, password, "homeAccessEnabled"
              FROM "User" WHERE id = e."studentId" OFFSET 0) s ON true
-           WHERE c.id = $1 AND c."teacherId" = $2"#,
+           WHERE c.id = $1 AND c."teacherId" = $2 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))"#,
         req.params.get("courseId"),
-        req.user()?.id
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req.read(rows).await?;
+    let rows = req.proven(rows).await?;
     let mut course: Option<Course> = None;
     for row in rows {
         let course = course.get_or_insert_with(|| Course {
@@ -220,16 +231,20 @@ async fn attention(req: Req) -> Answer {
         staleDays: i64,
         students: Vec<Learner>,
     }
-    let db = &req.app.db;
+    let (db, user) = (&req.app.db, req.user()?);
     let roster = sqlx::query_scalar!(
         r#"SELECT ARRAY(SELECT "studentId" FROM "Enrollment" e WHERE e."courseId" = c.id)
                     AS "students!"
-           FROM "Course" c WHERE id = $1 AND "teacherId" = $2"#,
+           FROM "Course" c WHERE id = $1 AND "teacherId" = $2 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))"#,
         req.params.get("courseId"),
-        req.user()?.id
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_optional(db);
-    let Some(roster) = req.read(roster).await? else {
+    let Some(roster) = req.proven(roster).await? else {
         return refuse(404, NO_COURSE);
     };
     let asked = js::to_number(req.query.get("staleDays"))
@@ -286,6 +301,7 @@ async fn of_student(req: Req) -> Answer {
         kind: String,
         enrolledAt: Date,
     }
+    let user = req.user()?;
     let courses = sqlx::query_as!(
         Enrolled,
         r#"SELECT c.id AS "courseId!", c.name AS "courseName!", c."gradeBand" AS "gradeBand!",
@@ -294,11 +310,15 @@ async fn of_student(req: Req) -> Answer {
            LEFT JOIN LATERAL (
              SELECT id, name, "gradeBand", kind FROM "Course"
              WHERE id = e."courseId" OFFSET 0) c ON true
-           WHERE e."studentId" = $1"#,
-        req.user()?.id
+           WHERE e."studentId" = $1 AND ($4 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    Ok(Reply::ok(&req.read(courses).await?))
+    Ok(Reply::ok(&req.proven(courses).await?))
 }
 
 async fn login_cards(req: Req) -> Answer {
@@ -316,6 +336,7 @@ async fn login_cards(req: Req) -> Answer {
         defaultLanguage: String,
         cards: Vec<Card>,
     }
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT c.name, c."joinCode", c."defaultLanguage",
                   s.name AS "student?", s."loginIcon" AS "icon?",
@@ -325,12 +346,16 @@ async fn login_cards(req: Req) -> Answer {
            LEFT JOIN LATERAL (
              SELECT name, "loginIcon", "loginPin" FROM "User"
              WHERE id = e."studentId" OFFSET 0) s ON true
-           WHERE c.id = $1 AND c."teacherId" = $2"#,
+           WHERE c.id = $1 AND c."teacherId" = $2 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))"#,
         req.params.get("courseId"),
-        req.user()?.id
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req.beside_session(rows).await?.or_fail(FAILED)?;
+    let rows = req.proven(rows).await.or_fail(FAILED)?;
     let mut out: Option<Cards> = None;
     for row in rows {
         let class = out.get_or_insert_with(|| Cards {

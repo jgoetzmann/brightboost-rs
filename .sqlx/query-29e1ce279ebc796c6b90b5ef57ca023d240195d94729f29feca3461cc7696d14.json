@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT content::text AS \"content!: Json\", \"updatedAt\" AS \"updatedAt: Date\"\n           FROM \"Creation\" c\n           WHERE id = $1 AND \"courseId\" = $2 AND \"authorId\" = $3 AND type = $4\n             AND EXISTS (SELECT 1 FROM \"Enrollment\" e\n                         WHERE e.\"studentId\" = $3 AND e.\"courseId\" = c.\"courseId\")\n             AND ($7 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $3 AND role = $5 AND \"sessionVersion\" = $6))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "content!: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "updatedAt: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"Creation\"",
+            "name": "updatedAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      false
+    ]
+  },
+  "hash": "29e1ce279ebc796c6b90b5ef57ca023d240195d94729f29feca3461cc7696d14"
+}

@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use crate::auth::Role;
+use crate::auth::{self, Role};
 use crate::db::{Date, Json, cuid};
 use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
 use crate::http::route::{Req, Route, delete, get, post, put};
@@ -226,16 +226,22 @@ async fn hours(req: Req) -> Answer {
         totalHours: f64,
         sessionCount: i64,
     }
+    let user = req.user()?;
     let row = sqlx::query!(
         r#"SELECT COALESCE(sum("durationMinutes"), 0) AS "minutes!", count(id) AS "sessions!"
-           FROM "PDSession" WHERE "teacherId" = $1 AND NOT "isTemplate""#,
-        req.user()?.id
+           FROM "PDSession" WHERE "teacherId" = $1 AND NOT "isTemplate"
+           HAVING ($4 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
-    .fetch_one(&req.app.db);
-    let row = req
-        .beside_session(row)
-        .await?
-        .or_fail("Failed to calculate PD hours")?;
+    .fetch_optional(&req.app.db);
+    let row = req.proven(row).await;
+    let Some(row) = row.or_fail("Failed to calculate PD hours")? else {
+        return Err(auth::invalid_token());
+    };
     Ok(Reply::ok(&Hours {
         totalMinutes: row.minutes,
         totalHours: js::one_decimal(row.minutes as f64 / 60.0),

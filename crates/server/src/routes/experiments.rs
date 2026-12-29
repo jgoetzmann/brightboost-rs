@@ -229,17 +229,22 @@ async fn variant(req: Req) -> Answer {
         #[serde(skip_serializing_if = "Option::is_none")]
         experimentStatus: Option<&'a str>,
     }
-    let user = &req.user()?.id;
+    let caller = req.user()?;
+    let user = &caller.id;
     let found = sqlx::query!(
         r#"SELECT x.id, x.status, x."trafficSplit", a.variant AS "variant?"
            FROM "Experiment" x
            LEFT JOIN "ExperimentAssignment" a ON a."experimentId" = x.id AND a."userId" = $2
-           WHERE x.slug = $1"#,
+           WHERE x.slug = $1 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))"#,
         req.params.get("slug"),
-        user
+        user,
+        caller.role.as_str(),
+        caller.version,
+        req.session.is_settled()
     )
     .fetch_optional(&req.app.db);
-    let Some(row) = req.read(found).await? else {
+    let Some(row) = req.proven(found).await? else {
         return refuse(404, NOT_FOUND);
     };
     let side = |variant| Side {
@@ -349,6 +354,7 @@ async fn list(req: Req) -> Answer {
         conclusion: Option<String>,
         _count: Count,
     }
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT x.id, slug, name, hypothesis, metric, status, "trafficSplit", "createdBy",
                   "createdAt" AS "createdAt: Date", "completedAt" AS "completedAt: Date",
@@ -357,10 +363,17 @@ async fn list(req: Req) -> Answer {
                     AS "assignments!",
                   (SELECT count(*) FROM "ExperimentEvent" e WHERE e."experimentId" = x.id)
                     AS "events!"
-           FROM "Experiment" x ORDER BY x."createdAt" DESC"#
+           FROM "Experiment" x
+           WHERE ($4 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))
+           ORDER BY x."createdAt" DESC"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let experiments = req.read(rows).await?.into_iter().map(|row| Experiment {
+    let experiments = req.proven(rows).await?.into_iter().map(|row| Experiment {
         id: row.id,
         slug: row.slug,
         name: row.name,
@@ -407,6 +420,7 @@ async fn results(req: Req) -> Answer {
     }
     // Event names are listed as they first come up, and values are added in the
     // order they are stored.
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT x.id, x.slug, x.name, x.hypothesis, x.metric, x.status, x."trafficSplit",
                   x.conclusion, side AS "side!",
@@ -422,12 +436,17 @@ async fn results(req: Req) -> Answer {
              FROM (SELECT *, row_number() OVER () AS n FROM "ExperimentEvent"
                    WHERE "experimentId" = $1) e
              GROUP BY variant, "eventName") e ON e.variant = side
-           WHERE x.id = $1
+           WHERE x.id = $1 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))
            ORDER BY e.first"#,
-        req.params.get("id")
+        req.params.get("id"),
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req.read(rows).await?;
+    let rows = req.proven(rows).await?;
     let mut sides: IndexMap<String, Side> = IndexMap::new();
     let mut experiment = None;
     for row in rows {
