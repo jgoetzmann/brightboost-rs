@@ -111,7 +111,7 @@ pub struct Setup {
 pub fn setup(args: &Args, coverage: Option<PathBuf>) -> Result<Setup> {
     let (settings, cluster) = settings(args)?;
     let ledger = Ledger::load(&settings.root)?;
-    let scenarios = corpus::load(&settings.root.join(CRATE_DIR).join("corpus"), &ledger)?;
+    let scenarios = corpus::load(&settings.root, &ledger)?;
     let jobs = args.get("jobs").map_or(Ok(DEFAULT_JOBS), str::parse)?;
     Ok(Setup {
         ledger: Arc::new(ledger),

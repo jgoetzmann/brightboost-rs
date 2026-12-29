@@ -28,6 +28,104 @@ const SHOWN_CHARS: usize = 160;
 /// One answer as named facts. Two servers agree when all facts are equal.
 pub type Facts = BTreeMap<String, String>;
 
+/// How a declared difference says that an answer lacks a header.
+const ABSENT: &str = "(absent)";
+
+/// A deliberate difference: the entry that explains it, and what each server answers. A fact that
+/// it does not name must be equal, as in any other answer.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Differs {
+    pub entry: String,
+    pub node: Facts,
+    pub rust: Facts,
+}
+
+impl Differs {
+    /// `entries` are the titles in `port/differences.md`.
+    pub fn check(&self, entries: &[String]) -> Result<()> {
+        if !entries.contains(&self.entry) {
+            return Err(format!(
+                "`differs` names \"{}\", which {DIFFERENCES_FILE} does not list as different",
+                self.entry
+            )
+            .into());
+        }
+        if self.node.is_empty() || !self.node.keys().eq(self.rust.keys()) {
+            return Err("`differs` names the same facts for `node` and `rust`".into());
+        }
+        Ok(())
+    }
+
+    /// Takes the declared facts out of both answers, and says which are not as declared.
+    pub fn settle(&self, left: &mut Facts, right: &mut Facts) -> Vec<(String, String, String)> {
+        let mut wrong = Vec::new();
+        for ((name, node), rust) in self.node.iter().zip(self.rust.values()) {
+            let take = |facts: &mut Facts| facts.remove(name).unwrap_or(ABSENT.to_owned());
+            let (l, r) = (take(left), take(right));
+            if l == r {
+                let what = format!("no longer differs: {name}, so \"{}\" is stale", self.entry);
+                wrong.push((what, cut(&l, 0), cut(&r, 0)));
+                continue;
+            }
+            for (side, declared, answered) in [("left", node, l), ("right", rust, r)] {
+                if *declared != answered {
+                    let what = format!("not as declared on the {side}: {name}");
+                    wrong.push((what, format!("declared {declared}"), answered));
+                }
+            }
+        }
+        wrong
+    }
+
+    /// Of answers that are counted by status, the one that differs has another.
+    pub fn replace_status(&self, counts: &mut BTreeMap<u16, usize>) -> Result<()> {
+        let of = |facts: &Facts| -> Result<u16> {
+            let status = facts.get("status").ok_or("`differs` names no status")?;
+            Ok(status.parse()?)
+        };
+        let had = counts.get_mut(&of(&self.node)?);
+        *had.ok_or("`statuses` lacks the one that differs")? -= 1;
+        *counts.entry(of(&self.rust)?).or_default() += 1;
+        counts.retain(|_, n| *n > 0);
+        Ok(())
+    }
+}
+
+/// Whether an answer has all of the declared facts.
+pub fn has(answer: &Facts, declared: &Facts) -> bool {
+    let of = |name| answer.get(name).map_or(ABSENT, String::as_str);
+    declared.iter().all(|(name, value)| of(name) == value)
+}
+
+pub const DIFFERENCES_FILE: &str = "port/differences.md";
+
+/// What `port/differences.md` lists as different: the bold titles under "Changed" and the first
+/// column under "Different on Rust". What is ported as it is does not count.
+pub fn entries(page: &str) -> Vec<String> {
+    let mut section = "";
+    let mut out = Vec::new();
+    for line in page.lines() {
+        if let Some(title) = line.strip_prefix("## ") {
+            section = title;
+        }
+        let title = match section {
+            "Changed" => line
+                .strip_prefix("- **")
+                .and_then(|rest| rest.split_once(".**"))
+                .map(|(title, _)| title),
+            "Different on Rust" => line
+                .strip_prefix("| ")
+                .and_then(|rest| rest.split_once(" |"))
+                .map(|(title, _)| title.trim_end())
+                .filter(|title| *title != "What" && !title.starts_with("---")),
+            _ => None,
+        };
+        out.extend(title.map(str::to_owned));
+    }
+    out
+}
+
 pub fn facts(request: &Request, exchange: &Exchange, canon: &mut Canon) -> Result<Facts> {
     let response = &exchange.response;
     let mut out = Facts::from([("status".to_owned(), response.status.to_string())]);
@@ -168,7 +266,7 @@ pub fn differing(left: &Facts, right: &Facts) -> Vec<(String, String, String)> {
                 (Some(l), Some(r)) => around(l, r),
                 (l, r) => {
                     let show =
-                        |v: Option<&String>| v.map_or_else(|| "(absent)".to_owned(), |v| cut(v, 0));
+                        |v: Option<&String>| v.map_or_else(|| ABSENT.to_owned(), |v| cut(v, 0));
                     (show(l), show(r))
                 }
             };
@@ -277,6 +375,96 @@ mod tests {
         let bad = check(&[("ETag", tag), ("Content-Length", "6")], "hullo");
         assert_eq!(bad["header etag"], tag);
         assert_eq!(bad["header content-length"], "6");
+    }
+
+    #[test]
+    fn a_declared_difference_is_exactly_what_it_says() {
+        let of = |pairs: &[(&str, &str)]| -> Facts {
+            let own = pairs.iter();
+            own.map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect()
+        };
+        let differs = Differs {
+            entry: "x".into(),
+            node: of(&[("status", "500"), ("header etag", ABSENT)]),
+            rust: of(&[("status", "200"), ("header etag", "e")]),
+        };
+        let node = of(&[("status", "500"), ("body", "b")]);
+        let rust = of(&[("status", "200"), ("header etag", "e"), ("body", "b")]);
+        let found = |left: &Facts, right: &Facts| {
+            let (mut left, mut right) = (left.clone(), right.clone());
+            let mut found = differs.settle(&mut left, &mut right);
+            found.extend(differing(&left, &right));
+            let what = found.into_iter().map(|(what, _, _)| what);
+            what.collect::<Vec<_>>().join("; ")
+        };
+        let with = |facts: &Facts, name: &str, value: &str| {
+            let mut facts = facts.clone();
+            facts.insert(name.into(), value.into());
+            facts
+        };
+        assert_eq!(found(&node, &rust), "");
+        // Both sides alike, whichever of the two it is.
+        for both in [&node, &rust] {
+            assert_eq!(
+                found(both, both),
+                "no longer differs: header etag, so \"x\" is stale; \
+                 no longer differs: status, so \"x\" is stale"
+            );
+        }
+        assert_eq!(
+            found(&with(&node, "status", "503"), &rust),
+            "not as declared on the left: status"
+        );
+        assert_eq!(
+            found(&node, &with(&rust, "status", "201")),
+            "not as declared on the right: status"
+        );
+        // Swapped sides are not the declared difference.
+        assert_eq!(found(&rust, &node).matches("not as declared").count(), 4);
+        // What is not declared is compared as ever.
+        assert_eq!(found(&node, &with(&rust, "body", "c")), "body");
+        assert_eq!(found(&node, &with(&rust, "header x", "1")), "header x");
+        assert!(has(&node, &differs.node) && has(&rust, &differs.rust));
+        assert!(!has(&rust, &differs.node) && !has(&node, &differs.rust));
+    }
+
+    #[test]
+    fn one_of_many_answers_may_have_another_status() {
+        let of = |status: &str| Facts::from([("status".to_owned(), status.to_owned())]);
+        let differs = |node: &str| Differs {
+            entry: "x".into(),
+            node: of(node),
+            rust: of("200"),
+        };
+        let mut counts = BTreeMap::from([(200, 1), (500, 1)]);
+        differs("500").replace_status(&mut counts).unwrap();
+        assert_eq!(counts, BTreeMap::from([(200, 2)]));
+        assert!(differs("404").replace_status(&mut counts).is_err());
+    }
+
+    #[test]
+    fn a_declared_difference_needs_its_entry() {
+        let page = "## Changed\n\n- **One.** Text **bold.**\n- **Two of them.**\n\n## Different on Rust\n\n\
+                    | What  | Node |\n| ----- | ---- |\n| Three | x    |\n\n\
+                    ## Ported as is\n\n- **Four.** Text\n";
+        let known = entries(page);
+        assert_eq!(known, ["One", "Two of them", "Three"]);
+        let differs = |entry: &str, rust: &str| Differs {
+            entry: entry.into(),
+            node: Facts::from([("status".to_owned(), "500".to_owned())]),
+            rust: Facts::from([(rust.to_owned(), "200".to_owned())]),
+        };
+        assert!(differs("Two of them", "status").check(&known).is_ok());
+        assert!(
+            differs("Four", "status").check(&known).is_err(),
+            "Node's own behaviour"
+        );
+        assert!(differs("Five", "status").check(&known).is_err());
+        assert!(
+            differs("One", "body").check(&known).is_err(),
+            "half a statement"
+        );
     }
 
     #[test]

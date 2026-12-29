@@ -18,6 +18,8 @@ pub type Rewrite = fn(&mut Response) -> Result<()>;
 #[derive(Clone, Copy)]
 pub enum How {
     Answer(Rewrite),
+    /// Changes the answers of the left server, then those of the right one.
+    Answers(Rewrite, Rewrite),
     /// Runs on the right database after each request, before the rows are compared.
     Rows(&'static str),
     Lose(Lose),
@@ -52,6 +54,8 @@ const QUEUE: &str = "planted/two finishes that wait for one avatar";
 const GONE: &str = "planted/a finish whose tab is closed";
 /// Every read of a teacher, once the session has ended.
 const ENDED: &str = "ended sessions/teacher";
+/// Rust refuses it, and the case says so. Both servers are Node here, so each plant plays Rust.
+const DECLARED: &str = "planted/a body in UTF-16";
 /// Only what is true afterwards is checked.
 const RACE: &str = "planted/two finishes in any order";
 
@@ -251,7 +255,49 @@ pub const PLANTS: &[Plant] = &[
         how: How::Rows(r#"UPDATE "Avatar" SET xp = xp + 50 WHERE "studentId" = 'px-lonely'"#),
         found_as: &["holds"],
     },
+    Plant {
+        name: "a declared difference that is gone",
+        scenario: DECLARED,
+        how: How::Answer(|_| Ok(())),
+        found_as: &["no longer differs: body", "no longer differs: status"],
+    },
+    Plant {
+        name: "a declared difference with another answer of ours",
+        scenario: DECLARED,
+        how: How::Answer(|r| {
+            r.status = 415;
+            body(r, "$", " ")
+        }),
+        found_as: &["not as declared on the right: body"],
+    },
+    Plant {
+        name: "a declared difference with another answer of Node's",
+        scenario: DECLARED,
+        how: How::Answers(|r| body(r, "$", " "), refuse_encoding),
+        found_as: &["not as declared on the left: body"],
+    },
+    Plant {
+        name: "a header beside a declared difference",
+        scenario: DECLARED,
+        how: How::Answer(|r| {
+            refuse_encoding(r)?;
+            r.headers
+                .retain(|(n, _)| !n.eq_ignore_ascii_case("x-frame-options"));
+            Ok(())
+        }),
+        found_as: &["header x-frame-options"],
+    },
 ];
+
+/// Turns Node's answer in [`DECLARED`] into ours.
+fn refuse_encoding(response: &mut Response) -> Result<()> {
+    response.status = 415;
+    body(
+        response,
+        "(?s)^.*$",
+        r#"{"error":"unsupported charset \"UTF-16\""}"#,
+    )
+}
 
 /// Replaces the first match in the body and keeps the headers that describe the body right, so
 /// that only the body differs.

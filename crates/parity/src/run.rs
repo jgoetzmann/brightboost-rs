@@ -11,7 +11,7 @@ use tokio::{sync::Semaphore, task::JoinSet, try_join};
 use crate::{
     Result,
     canon::Canon,
-    compare::{Difference, Facts, differing, facts, lines},
+    compare::{Difference, Differs, Facts, differing, facts, has, lines},
     corpus::{Action, Scenario, Spec, Together},
     ledger::Ledger,
     plant::{How, Plant, Rewriter},
@@ -88,7 +88,7 @@ pub(crate) struct Pair {
     pub right: Side,
     plant: Option<&'static Plant>,
     /// Kept alive while the pair runs.
-    _rewriter: Option<Rewriter>,
+    _rewriters: Vec<Rewriter>,
 }
 
 impl Pair {
@@ -128,20 +128,24 @@ impl Pair {
             shuffled: true,
             name: format!("{name}.right"),
         };
-        let (left, mut right) = try_join!(Side::start(world, left), Side::start(world, right),)
+        let (mut left, mut right) = try_join!(Side::start(world, left), Side::start(world, right),)
             .map_err(|e| format!("{name}: {e}"))?;
-        let mut rewriter = None;
-        if let Some(How::Answer(rewrite)) = plant.map(|p| p.how) {
-            let proxy =
-                Rewriter::start(world.listen().await?, right.address().to_owned(), rewrite)?;
-            right.reroute(proxy.address.clone());
-            rewriter = Some(proxy);
+        let mut rewriters = Vec::new();
+        let rewrites = match plant.map(|p| p.how) {
+            Some(How::Answer(ours)) => vec![(&mut right, ours)],
+            Some(How::Answers(node, ours)) => vec![(&mut left, node), (&mut right, ours)],
+            _ => Vec::new(),
+        };
+        for (side, rewrite) in rewrites {
+            let proxy = Rewriter::start(world.listen().await?, side.address().to_owned(), rewrite)?;
+            side.reroute(proxy.address.clone());
+            rewriters.push(proxy);
         }
         Ok(Self {
             left,
             right,
             plant,
-            _rewriter: rewriter,
+            _rewriters: rewriters,
         })
     }
 
@@ -154,6 +158,8 @@ impl Pair {
 pub(crate) struct Run<'a> {
     ledger: &'a Ledger,
     show: bool,
+    /// The left server is Node and the right one is not, so what is declared to differ must.
+    ours: bool,
     scenario: &'a Scenario,
     pub report: Report,
 }
@@ -163,6 +169,7 @@ impl<'a> Run<'a> {
         Self {
             ledger,
             show: false,
+            ours: false,
             scenario,
             report: Report::default(),
         }
@@ -191,6 +198,11 @@ impl<'a> Run<'a> {
 
     pub fn broken(&mut self, at: &str, what: String) {
         self.differs(at, (what, String::new(), String::new()));
+    }
+
+    /// The difference a step declares, if these two servers are to have it.
+    fn declared<'s>(&self, differs: Option<&'s Differs>) -> Option<&'s Differs> {
+        differs.filter(|_| self.ours)
     }
 
     async fn all(&mut self, pair: &mut Pair) -> Result<()> {
@@ -348,8 +360,13 @@ impl<'a> Run<'a> {
                 );
             }
         }
-        let l_facts = facts(left, &l, &mut pair.left.canon)?;
-        let r_facts = facts(right, &r, &mut pair.right.canon)?;
+        let mut l_facts = facts(left, &l, &mut pair.left.canon)?;
+        let mut r_facts = facts(right, &r, &mut pair.right.canon)?;
+        if let Some(differs) = self.declared(spec.differs.as_ref()) {
+            for wrong in differs.settle(&mut l_facts, &mut r_facts) {
+                self.differs(at, wrong);
+            }
+        }
         for difference in differing(&l_facts, &r_facts) {
             self.differs(at, difference);
         }
@@ -424,15 +441,19 @@ impl<'a> Run<'a> {
         for (spec, answer) in specs.iter().zip(&l) {
             self.show(&format!("{at}: {}", spec.label), answer)?;
         }
+        let declared = self.declared(all.differs.as_ref());
         for (side, answers) in [("left", &l), ("right", &r)] {
+            let mut want = all.statuses.clone();
+            if let Some(differs) = declared.filter(|_| side == "right") {
+                differs.replace_status(&mut want)?;
+            }
             let mut got: BTreeMap<u16, usize> = BTreeMap::new();
             for e in answers {
                 *got.entry(e.response.status).or_default() += 1;
             }
             // Only the left one is held to the corpus; the right one is compared with the left.
             let ours = side == "left" || all.chance;
-            if ours && got != all.statuses {
-                let want = &all.statuses;
+            if ours && got != want {
                 self.broken(
                     at,
                     format!("expected statuses {want:?}, the {side} server answered {got:?}"),
@@ -442,6 +463,22 @@ impl<'a> Run<'a> {
         for side in [&pair.left, &pair.right] {
             // Not a count of any one route.
             side.proxy.as_ref().map(crate::pgproxy::PgProxy::take);
+        }
+        if let Some(differs) = declared {
+            let left = (&left, &l, &pair.left.canon, &differs.node);
+            let right = (&right, &r, &pair.right.canon, &differs.rust);
+            for (side, (requests, answers, canon, stated)) in [("left", left), ("right", right)] {
+                let mut found = false;
+                for (request, answer) in requests.iter().zip(answers) {
+                    found |= has(&facts(request, answer, &mut canon.unnumbered())?, stated);
+                }
+                if !found {
+                    self.broken(
+                        at,
+                        format!("not as declared on the {side}: no answer has {stated:?}"),
+                    );
+                }
+            }
         }
         if all.chance {
             Self::spoil(pair).await?;
@@ -549,7 +586,7 @@ async fn scenario(
     ledger: &Ledger,
     scenario: &Scenario,
     index: usize,
-    show: bool,
+    options: &Options,
 ) -> Report {
     let started = Instant::now();
     pair.left.begin(address(index), !scenario.own);
@@ -558,9 +595,12 @@ async fn scenario(
         // The connections opened while starting.
         side.proxy.as_ref().map(crate::pgproxy::PgProxy::take);
     }
+    // In a planted run, the plant plays our part.
+    let ours = options.right != Target::Node || pair.plant.is_some();
     let mut run = Run {
         ledger,
-        show,
+        show: options.show,
+        ours: ours && options.left == Target::Node,
         scenario,
         report: Report {
             scenarios: 1,
@@ -608,13 +648,14 @@ async fn own_pair(
         Ok(pair) => pair,
         Err(e) => return failed(e.to_string()),
     };
-    let mut report = scenario(&mut pair, &ledger, &one, index, options.show).await;
+    let mut report = scenario(&mut pair, &ledger, &one, index, &options).await;
     match pair.stop().await {
         Err(e) => report.add(failed(e.to_string())),
         Ok((left, right)) => {
             let mut run = Run {
                 ledger: &ledger,
                 show: false,
+                ours: false,
                 scenario: &one,
                 report: Report::default(),
             };
@@ -644,6 +685,7 @@ async fn lane(
     let mut run = Run {
         ledger: &ledger,
         show: false,
+        ours: false,
         scenario: &whole,
         report: Report::default(),
     };
@@ -656,7 +698,7 @@ async fn lane(
         }
     };
     for (index, one) in &all {
-        let report = scenario(&mut pair, &ledger, one, *index, options.show).await;
+        let report = scenario(&mut pair, &ledger, one, *index, &options).await;
         run.report.add(report);
     }
     match pair.stop().await {

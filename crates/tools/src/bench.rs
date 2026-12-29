@@ -17,7 +17,7 @@ use brightboost_parity::{
     corpus::{self, Action, Spec},
     http::{Client, Request},
     ledger::Ledger,
-    world::{CRATE_DIR, SESSION_SECRET, World},
+    world::{SESSION_SECRET, World},
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -328,7 +328,7 @@ async fn load(
 /// the longest answer. Routes that let an account ask only so often are left out, and named.
 async fn every(world: &World, node: &Server) -> Result<Vec<(String, String, String)>> {
     let ledger = Ledger::load(&root()?)?;
-    let scenarios = corpus::load(&root()?.join(CRATE_DIR).join("corpus"), &ledger)?;
+    let scenarios = corpus::load(&root()?, &ledger)?;
     let mut client = Client::new(&node.address);
     let mut found = Vec::new();
     for route in ledger

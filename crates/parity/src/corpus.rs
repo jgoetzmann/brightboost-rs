@@ -3,7 +3,12 @@ use std::{collections::BTreeMap, path::Path};
 
 use serde::Deserialize;
 
-use crate::{Result, auth, ledger::Ledger};
+use crate::{
+    Result, auth,
+    compare::{self, DIFFERENCES_FILE, Differs},
+    ledger::Ledger,
+    world::CRATE_DIR,
+};
 
 /// Users, tokens and ids by name, shared by every file.
 pub const NAMES_FILE: &str = "_names.toml";
@@ -132,6 +137,8 @@ struct RawStep {
     outside: Option<BTreeMap<String, String>>,
     /// How often each of them has been called since the start. Waits until it is so.
     reached: Option<BTreeMap<String, usize>>,
+    /// Rust answers something else on purpose.
+    differs: Option<Differs>,
 }
 
 #[derive(Debug, Clone)]
@@ -167,6 +174,8 @@ pub struct Together {
     pub keep: bool,
     pub chance: bool,
     pub gone: bool,
+    /// One of the answers differs on purpose.
+    pub differs: Option<Differs>,
 }
 
 impl Scenario {
@@ -183,6 +192,18 @@ impl Scenario {
 }
 
 impl Action {
+    fn differs(&self) -> Option<&Differs> {
+        match self {
+            Self::Request(one) | Self::Locked(_, one) => one.differs.as_ref(),
+            Self::Together(all) => all.differs.as_ref(),
+            Self::Sql(_)
+            | Self::Holds(_)
+            | Self::Database(_)
+            | Self::Outside(_)
+            | Self::Reached(_) => None,
+        }
+    }
+
     /// The requests in it, as a report names them.
     pub fn labels(&self) -> impl Iterator<Item = &str> {
         let specs: &[Spec] = match self {
@@ -211,6 +232,7 @@ pub struct Spec {
     pub save: BTreeMap<String, String>,
     pub save_mail: BTreeMap<String, String>,
     pub save_header: BTreeMap<String, String>,
+    pub differs: Option<Differs>,
 }
 
 pub const GUEST: &str = "guest";
@@ -335,6 +357,7 @@ impl RawStep {
                         save: self.save.clone(),
                         save_mail: self.save_mail.clone(),
                         save_header: self.save_header.clone(),
+                        differs: self.differs.clone(),
                     });
                 }
             }
@@ -343,6 +366,18 @@ impl RawStep {
     }
 
     fn actions(&self, default_user: &str) -> Result<Vec<Action>> {
+        // Only the outcomes of a race are looked at one by one. In a step that cannot hold it, a
+        // declared difference would be passed over in silence.
+        let at_once = !self.together.is_empty() || self.parallel.is_some();
+        let nowhere = if at_once {
+            !self.chance
+        } else {
+            self.requests().is_empty()
+        };
+        let inside = self.together.iter().any(|step| step.differs.is_some());
+        if inside || (self.differs.is_some() && nowhere) {
+            return Err("`differs` belongs to a request, or to a whole step with `chance`".into());
+        }
         if let Some(sql) = &self.sql {
             return Ok(vec![Action::Sql(sql.clone())]);
         }
@@ -375,6 +410,7 @@ impl RawStep {
             keep: self.keep,
             chance: self.chance,
             gone: self.gone,
+            differs: self.differs.clone(),
         };
         if !self.together.is_empty() {
             let mut all = Vec::new();
@@ -485,14 +521,16 @@ pub fn load_names(dir: &Path) -> Result<Names> {
 }
 
 /// Every scenario: the written ones, then the generated ones: ended sessions and refusals.
-pub fn load(dir: &Path, ledger: &Ledger) -> Result<Vec<Scenario>> {
-    let mut files: Vec<_> = std::fs::read_dir(dir)?
+pub fn load(root: &Path, ledger: &Ledger) -> Result<Vec<Scenario>> {
+    let mut files: Vec<_> = std::fs::read_dir(root.join(CRATE_DIR).join("corpus"))?
         .collect::<std::io::Result<Vec<_>>>()?
         .into_iter()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|e| e == "toml") && !p.ends_with(NAMES_FILE))
         .collect();
     files.sort();
+    let page = std::fs::read_to_string(root.join(DIFFERENCES_FILE))?;
+    let entries = compare::entries(&page);
     let mut out: Vec<Scenario> = Vec::new();
     for file in files {
         let stem = file.file_stem().unwrap_or_default().to_string_lossy();
@@ -505,6 +543,13 @@ pub fn load(dir: &Path, ledger: &Ledger) -> Result<Vec<Scenario>> {
             for step in &raw.step {
                 actions.extend(step.actions(user).map_err(|e| format!("{name}: {e}"))?);
             }
+            let mut differs = false;
+            for declared in actions.iter().filter_map(Action::differs) {
+                declared
+                    .check(&entries)
+                    .map_err(|e| format!("{name}: {e}"))?;
+                differs = true;
+            }
             let reads = raw.env.is_empty()
                 && raw.unset.is_empty()
                 && actions
@@ -514,7 +559,8 @@ pub fn load(dir: &Path, ledger: &Ledger) -> Result<Vec<Scenario>> {
                 return Err(format!("two scenarios are called {name}").into());
             }
             out.push(Scenario {
-                own: raw.own || !reads,
+                // Of two servers given as URLs, nobody knows which answer is whose.
+                own: raw.own || !reads || differs,
                 name,
                 env: raw.env,
                 unset: raw.unset,
@@ -545,7 +591,7 @@ mod tests {
     fn every_guarded_read_is_tried_with_an_ended_session() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let ledger = Ledger::load(&root).unwrap();
-        let all = load(&root.join(crate::world::CRATE_DIR).join("corpus"), &ledger).unwrap();
+        let all = load(&root, &ledger).unwrap();
         let tried: Vec<String> = all
             .iter()
             .filter(|s| s.name.starts_with("ended sessions/"))
@@ -589,6 +635,26 @@ mod tests {
         assert_eq!(body(0), r#"{"x":1,"y":{"z":1e400,"w":3},"v":4}"#);
         assert_eq!(body(1), r#"{"y":{"z":2,"w":3},"v":4,"u":null}"#);
         assert_eq!(specs[0].label, r#"POST /a as guest but {"y":{"z":1e400}}"#);
+    }
+
+    #[test]
+    fn a_difference_is_declared_only_where_it_is_looked_for() {
+        let good = |step: &str| {
+            let differs =
+                r#"differs = { entry = "x", node = { status = "1" }, rust = { status = "2" } }"#;
+            let step: RawStep = toml::from_str(&step.replace("DIFFERS", differs)).unwrap();
+            step.actions(GUEST).is_ok()
+        };
+        assert!(good("get = \"/a\"\nDIFFERS"));
+        assert!(good(
+            "together = [{ get = \"/a\" }]\nchance = true\nDIFFERS"
+        ));
+        assert!(!good("together = [{ get = \"/a\" }]\nDIFFERS"));
+        assert!(!good("get = \"/a\"\nparallel = 2\nDIFFERS"));
+        assert!(!good(
+            "together = [{ get = \"/a\", DIFFERS }]\nchance = true"
+        ));
+        assert!(!good("sql = \"SELECT 1\"\nDIFFERS"));
     }
 
     #[test]
