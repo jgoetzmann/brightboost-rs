@@ -98,7 +98,9 @@ jobs:
         with:
           cypress: "true"
 
+      # A minute at most. A download that stalls ends here, not after six hours.
       - name: Install Playwright browsers
+        timeout-minutes: 5
         run: npx playwright install --with-deps chromium
 
       - name: Run tests
@@ -117,7 +119,9 @@ jobs:
         with:
           cypress: "true"
 
+      # A minute at most. A download that stalls ends here, not after six hours.
       - name: Install Playwright browsers
+        timeout-minutes: 5
         run: npx playwright install --with-deps chromium
 
       - name: Build application
@@ -202,7 +206,9 @@ jobs:
         env:
           NODE_ENV: production
           SERVE_FRONTEND: "true"
+        # No test here opens a Unity game, and compressing the four takes two minutes. The image job does it.
         run: |
+          rm -r dist/games
           target/release/brightboost-server pack
           nohup target/release/brightboost-server release > server.log 2>&1 &
 
