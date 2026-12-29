@@ -22,6 +22,11 @@ A case of the corpus names the entry that explains what it expects of Rust, so a
   unsolved. Both servers pay the first. Node answers the second with 500, because the solve is stored by then; Rust tells
   it what it would hear a moment later: that the challenge is solved already. Held by
   `pathways_play/at once: one challenge solved twice`.
+- **An IPv4 client is counted by its address, however it is written.** `::ffff:203.0.113.7` is an IPv4 address in IPv6's
+  notation. Node counts IPv6 clients by the first 56 bits, which all such addresses share, so they spend one budget
+  together. Rust counts each by its IPv4 address (upstream
+  [#882](https://github.com/Bright-Bots-Initiative/brightboost/issues/882)). Held by
+  `limiters/a client by its mapped address`.
 
 ## Different on Rust
 

@@ -154,10 +154,14 @@ pub fn client_ip(headers: &HeaderMap, peer: IpAddr) -> String {
         .map_or_else(|| peer.to_string(), str::to_owned)
 }
 
-/// One bucket per IPv4 address, or per IPv6 /56.
+/// One bucket per IPv4 address, or per IPv6 /56. An IPv4 address in IPv6's notation is the client it
+/// names: all of them share one /56 (`port/differences.md`).
 pub fn ip_key(ip: &str) -> Cow<'_, str> {
     match ip.parse::<IpAddr>() {
         Ok(IpAddr::V6(v6)) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return v4.to_string().into();
+            }
             let mask = u128::MAX << (u128::BITS - IPV6_SUBNET_BITS);
             let start = std::net::Ipv6Addr::from_bits(v6.to_bits() & mask);
             format!("{start}/{IPV6_SUBNET_BITS}").into()
@@ -309,5 +313,11 @@ mod tests {
         assert_eq!(ip(&["6.6.6.6", " 1.2.3.4 ,"]), "1.2.3.4");
         assert_eq!(ip_key("2001:db8:1:2ff::1"), "2001:db8:1:200::/56");
         assert_eq!(ip_key("1.2.3.4"), "1.2.3.4");
+        for mapped in ["::ffff:1.2.3.4", "::FFFF:102:304", "0:0:0:0:0:ffff:1.2.3.4"] {
+            assert_eq!(ip_key(mapped), "1.2.3.4", "{mapped}");
+        }
+        // Near it, and not one.
+        assert_eq!(ip_key("::1.2.3.4"), "::/56");
+        assert_eq!(ip_key("::1"), "::/56");
     }
 }

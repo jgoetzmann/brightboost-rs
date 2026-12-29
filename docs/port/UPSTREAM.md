@@ -26,12 +26,12 @@ issue closes only when its fix reaches upstream.
 
 ## Step 2: reads
 
-| Item                                                                     |                                                                                      | How the port settles it                                          |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| [#882](https://github.com/Bright-Bots-Initiative/brightboost/issues/882) | [Audit DEP-02] Prevent mapped IPv4 clients sharing a rate-limit bucket (conditional) | The Rust limiter keys an IPv4-mapped address by its IPv4 address |
-| [#891](https://github.com/Bright-Bots-Initiative/brightboost/issues/891) | [Audit DATA-06] Database activity metrics omit unfinished sessions and many replays  | Ported as it is, then fixed: listed in `port/differences.md`     |
-| [#893](https://github.com/Bright-Bots-Initiative/brightboost/issues/893) | [Audit OPS-01] The health endpoint does not establish database readiness             | `/api/ready` is ported and becomes the deploy check              |
-| [#985](https://github.com/Bright-Bots-Initiative/brightboost/issues/985) | fix(security): give IPv4-mapped clients their own rate-limit buckets                 | Same fix, arrives by sync if merged first                        |
+| Item                                                                     |                                                                                      | How the port settles it                                                                 |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [#882](https://github.com/Bright-Bots-Initiative/brightboost/issues/882) | [Audit DEP-02] Prevent mapped IPv4 clients sharing a rate-limit bucket (conditional) | Fixed: the limiter keys a mapped address by its IPv4 address, see `port/differences.md` |
+| [#891](https://github.com/Bright-Bots-Initiative/brightboost/issues/891) | [Audit DATA-06] Database activity metrics omit unfinished sessions and many replays  | Ported as it is, then fixed: listed in `port/differences.md`                            |
+| [#893](https://github.com/Bright-Bots-Initiative/brightboost/issues/893) | [Audit OPS-01] The health endpoint does not establish database readiness             | `/api/ready` is ported and becomes the deploy check                                     |
+| [#985](https://github.com/Bright-Bots-Initiative/brightboost/issues/985) | fix(security): give IPv4-mapped clients their own rate-limit buckets                 | Same fix, arrives by sync if merged first                                               |
 
 ## Step 3: writes, sign-in, jobs
 
