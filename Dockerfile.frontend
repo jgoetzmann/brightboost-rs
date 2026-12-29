@@ -35,6 +35,12 @@ ENV VITE_POSTHOG_HOST=$VITE_POSTHOG_HOST
 ARG VITE_K2_READ_ALOUD=false
 ENV VITE_K2_READ_ALOUD=$VITE_K2_READ_ALOUD
 RUN npm run build
+# nginx sends these to every browser that takes gzip (`gzip_static` in docs/nginx.conf). The code of
+# one Unity game is 31 MB, and 9 MB compressed.
+RUN apk add --no-cache gzip \
+  && find dist -type f -size +1k \
+    '(' -name '*.css' -o -name '*.data' -o -name '*.html' -o -name '*.js' -o -name '*.json' -o -name '*.svg' -o -name '*.wasm' ')' \
+    -exec gzip -9 -k {} +
 
 # Runner stage
 FROM nginx:alpine
