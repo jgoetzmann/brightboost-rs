@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SET LOCAL search_path TO public",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "61c76c8e91835753ad815b5ede1f69c482545fa445aa1dd64dd9bd49ebd58739"
+}

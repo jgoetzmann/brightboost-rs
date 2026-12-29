@@ -109,6 +109,15 @@ jobs:
           npx prisma migrate deploy --schema prisma/schema.prisma
           cargo build --package brightboost-server
 
+      - name: A database that Prisma built needs nothing from the release command
+        if: matrix.run == 'rust'
+        env:
+          DATABASE_URL: ${{ env.BB_PG_URL }}/schema
+        run: |
+          target/debug/brightboost-server release --check | tee release.txt
+          grep -q "the schema is the one this release needs" release.txt
+          ! grep "ran migration" release.txt
+
       - name: Node against Rust
         if: matrix.run == 'rust'
         run: cargo bright parity --right rust --rust-bin target/debug/brightboost-server

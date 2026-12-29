@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH tables AS (\n                 SELECT oid, relname FROM pg_class\n                 WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p')\n                   AND relname NOT IN ('_sqlx_migrations', '_prisma_migrations')\n               )\n               SELECT t.relname::text AS \"owner!\", 'column' AS \"kind!\", a.attname::text AS \"name!\",\n                      format_type(a.atttypid, a.atttypmod)\n                        || CASE WHEN a.attnotnull THEN ' NOT NULL' ELSE '' END\n                        || COALESCE(' DEFAULT ' || pg_get_expr(d.adbin, d.adrelid), '') AS \"is!\"\n               FROM tables t\n               JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum > 0 AND NOT a.attisdropped\n               LEFT JOIN pg_attrdef d ON d.adrelid = t.oid AND d.adnum = a.attnum\n               UNION ALL\n               SELECT t.relname::text, 'constraint', c.conname::text, pg_get_constraintdef(c.oid)\n               FROM tables t JOIN pg_constraint c ON c.conrelid = t.oid\n               WHERE c.contype IN ('p', 'u', 'f', 'c', 'x')\n               UNION ALL\n               SELECT t.relname::text, 'index', c.relname::text,\n                      pg_get_indexdef(i.indexrelid) || CASE WHEN i.indisvalid THEN '' ELSE ' (invalid)' END\n               FROM tables t JOIN pg_index i ON i.indrelid = t.oid JOIN pg_class c ON c.oid = i.indexrelid\n               WHERE NOT EXISTS (SELECT 1 FROM pg_constraint\n                                 WHERE conindid = i.indexrelid AND contype IN ('p', 'u', 'x'))\n               UNION ALL\n               SELECT t.relname::text, 'trigger', g.tgname::text,\n                      pg_get_triggerdef(g.oid) || CASE g.tgenabled WHEN 'O' THEN '' ELSE ' (not enabled)' END\n               FROM tables t JOIN pg_trigger g ON g.tgrelid = t.oid AND NOT g.tgisinternal\n               UNION ALL\n               SELECT t.typname::text, 'enum', '', string_agg(e.enumlabel, ', ' ORDER BY e.enumsortorder)\n               FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid\n               WHERE t.typnamespace = 'public'::regnamespace GROUP BY t.typname\n               UNION ALL\n               SELECT p.oid::regprocedure::text, 'function', '', pg_get_functiondef(p.oid)\n               FROM pg_proc p\n               WHERE p.pronamespace = 'public'::regnamespace AND p.prokind IN ('f', 'p')\n                 AND NOT EXISTS (SELECT 1 FROM pg_depend\n                                 WHERE classid = 'pg_proc'::regclass AND objid = p.oid AND deptype = 'e')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "owner!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "is!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "266992f09db6d394e87d854cf8542aa6e5a615907c8948dc0b0898c6189a9c03"
+}

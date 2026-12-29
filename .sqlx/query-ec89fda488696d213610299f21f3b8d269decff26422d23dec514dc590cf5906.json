@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT to_regclass('_sqlx_migrations') IS NOT NULL AS \"ours!\",\n                  to_regclass('_prisma_migrations') IS NOT NULL AS \"prisma!\",\n                  to_regclass('\"User\"') IS NOT NULL AS \"filled!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ours!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "prisma!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "filled!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ec89fda488696d213610299f21f3b8d269decff26422d23dec514dc590cf5906"
+}

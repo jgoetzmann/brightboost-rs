@@ -12,8 +12,8 @@ use sqlx::postgres::{
     PgConnectOptions, PgPool, PgPoolOptions, PgQueryResult, PgRow, PgStatement, PgTypeInfo,
 };
 use sqlx::{
-    ConnectOptions, Describe, Either, Error, Execute, Executor, PgConnection, PgTransaction,
-    Postgres, SqlStr,
+    ConnectOptions, Connection as _, Describe, Either, Error, Execute, Executor, PgConnection,
+    PgTransaction, Postgres, SqlStr,
 };
 use time::PrimitiveDateTime;
 
@@ -80,6 +80,18 @@ impl FromStr for Address {
             pooler,
         })
     }
+}
+
+/// A connection of its own for work that is no request, or in words why there is none.
+pub async fn connect(url: &str) -> Result<PgConnection, String> {
+    let address: Address = url
+        .parse()
+        .map_err(|e| format!("the database address: {e}"))?;
+    let connected = PgConnection::connect_with(&address.connect);
+    let connected = tokio::time::timeout(WAIT, connected).await;
+    connected
+        .map_err(|_| "the database does not answer".to_owned())?
+        .map_err(|e| format!("the database cannot be reached: {e}"))
 }
 
 /// The database. A statement given to it runs by itself, on any connection.

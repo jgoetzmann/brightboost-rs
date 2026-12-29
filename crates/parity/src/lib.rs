@@ -14,6 +14,7 @@ pub mod recorder;
 pub mod rows;
 pub mod run;
 pub mod school;
+pub mod scratch;
 pub mod server;
 pub mod traffic;
 pub mod world;
