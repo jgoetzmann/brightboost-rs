@@ -64,6 +64,7 @@ pub fn settings(args: &Args) -> Result<(Settings, Option<Cluster>)> {
         ports: from.parse()?..=to.parse()?,
         shuffle: args.has("shuffle"),
         pooler: args.has("pooler"),
+        people: None,
     };
     Ok((settings, cluster))
 }
@@ -89,7 +90,7 @@ fn target(args: &Args, side: &str) -> Result<Target> {
 }
 
 /// Runs to the end or to Ctrl-C. Returning, instead of dying, is what stops a Postgres of our own.
-fn block_on<T>(work: impl Future<Output = Result<T>>) -> Result<T> {
+pub fn block_on<T>(work: impl Future<Output = Result<T>>) -> Result<T> {
     runtime()?.block_on(async {
         tokio::select! {
             done = work => done,
@@ -248,7 +249,7 @@ pub fn planted(args: &Args) -> Result<bool> {
     Ok(missed == 0)
 }
 
-/// Runs the corpus with coverage on and reports the branches of the read endpoints it missed.
+/// Runs the corpus with coverage on and reports the branches of the endpoints it missed.
 pub fn coverage(args: &Args) -> Result<bool> {
     let root = root()?;
     let dir = root.join("target/parity/coverage");
@@ -266,9 +267,7 @@ pub fn coverage(args: &Args) -> Result<bool> {
     let routes: Vec<_> = ledger
         .routes
         .iter()
-        .map(|r| {
-            serde_json::json!({ "method": r.method, "path": r.path, "step": r.step, "source": r.source })
-        })
+        .map(|r| serde_json::json!({ "method": r.method, "path": r.path, "source": r.source }))
         .collect();
     let mut report = Command::new(node_binary()?)
         .arg(root.join(CRATE_DIR).join("branches/report.mjs"))

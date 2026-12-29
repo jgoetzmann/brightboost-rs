@@ -10,7 +10,7 @@ cloned from one template, and its own mail server and HTTP recorder. Run it with
 cargo bright parity                     # Node against Node: the harness itself must be quiet
 cargo bright parity --right rust pulse/ # one corpus file against the Rust server
 cargo bright planted                    # 25 planted differences, each of which must be reported
-cargo bright coverage                   # branches of the read endpoints that no case takes
+cargo bright coverage                   # branches of the endpoints that no case takes
 ```
 
 The reference runs on Node 20, like production. Other versions word `JSON.parse` errors differently, and clients see
@@ -46,6 +46,19 @@ when the right side is not Node. A refusal may take more: the port may read besi
 
 `--pooler` runs both servers with `pgbouncer=true` behind a pooler of our own, which makes the connection forget
 everything after every transaction. Statements are not counted then.
+
+## Traffic
+
+`cargo bright traffic` compares what a corpus cannot: thousands of requests by many people on one server and one
+database. `traffic/school.sql` is the school, `traffic/sessions.toml` what its people do, and every endpoint occurs in an
+hour of it. `--seed` decides the rest, so a run can be repeated. Requests go out in waves; those of one wave are sent at
+once and do not touch each other's data, so the answers do not depend on which is first. `--minutes` is the time in the
+school. Without `--pace` it passes as fast as the servers answer, an hour in about a minute; `--pace 1` is real
+time. Each hour has new servers and a new database, so a run of any length keeps its size.
+
+Any difference, a 429 and a failure of the left server fail the run. Lists that no query sorts are compared without their
+order, are named in `UNSORTED`, and are counted in the summary. `--plant` puts a bug in the right server that only shows
+when somebody plays a game twice.
 
 ## Limits
 

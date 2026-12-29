@@ -38,7 +38,7 @@ step = [
   { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", bodies = ["", "[]", "null", "{"], expect = 400 },
   { post = ["/api/teacher/courses/px%20full/students/px-s01/home-access/invite", "/api/teacher/courses/px-full/students/{{times:51:x}}/home-access/invite"], json = {}, expect = 400 },
   { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "password1" }, expect = 403, but = [{}, { currentPassword = "🦊" }] },
-  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, as = { idle_no_sv = 403, admin = 403, student = 403, home = 403, class_code = 403, other_teacher = 404 } },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, as = { idle_no_sv = 403, admin = 403, student = 403, home = 403, class_code = 403, old_teacher = 403, other_teacher = 404 } },
   { post = ["/api/teacher/courses/px-gone/students/px-s01/home-access/invite", "/api/teacher/courses/px-theirs/students/px-s01/home-access/invite", "/api/teacher/courses/px-full/students/px-pin/home-access/invite", "/api/teacher/courses/px-full/students/nobody/home-access/invite", "/api/teacher/courses/px-full/students/px-idle/home-access/invite"], json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 404 },
   # A child who has an address, a password or home access already.
   { post = ["/api/teacher/courses/px-full/students/px-s05/home-access/invite", "/api/teacher/courses/px-small/students/px-pin/home-access/invite", "/api/teacher/courses/px-full/students/px-home/home-access/invite", "/api/teacher/courses/px-full/students/student-123/home-access/invite"], json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 409 },
@@ -53,8 +53,15 @@ step = [
   { sql = 'ALTER TABLE "AuditLog" RENAME TO "AuditLog_off"' },
   { post = "/api/teacher/courses/px-full/students/px-s08/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password2" }, expect = 403 },
   { post = "/api/teacher/courses/px-full/students/px-s08/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202 },
+  # The new invitation cannot be written: the one before it stays open.
+  { sql = """CREATE FUNCTION px_no() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'not today'; END $$; CREATE TRIGGER px_no BEFORE INSERT ON "HomeAccessInvite" FOR EACH ROW EXECUTE FUNCTION px_no()""" },
+  { post = "/api/teacher/courses/px-full/students/px-s08/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 500 },
   { sql = 'ALTER TABLE "HomeAccessInvite" RENAME TO "HomeAccessInvite_off"' },
   { post = "/api/teacher/courses/px-full/students/px-s08/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 500 },
+  # A teacher without a password cannot repeat it.
+  { sql = """UPDATE "User" SET password = NULL WHERE id = 'px-owner'""" },
+  { sql = """UPDATE "User" SET "sessionVersion" = 0 WHERE id = 'px-owner'""" },
+  { post = "/api/teacher/courses/px-full/students/px-s08/home-access/invite", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 403 },
 ]
 
 [[scenario]]
@@ -217,6 +224,8 @@ step = [
   { sql = 'ALTER TABLE "AuditLog" RENAME TO "AuditLog_off"' },
   { post = "/api/auth/home-access/credentials", json = { currentPassword = "Password2", managedByParent = true }, expect = 403 },
   { post = "/api/auth/home-access/credentials", json = { currentPassword = "Password1", managedByParent = true }, expect = 200 },
+  { sql = """CREATE FUNCTION px_no() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'not today'; END $$; CREATE TRIGGER px_no BEFORE UPDATE ON "User" FOR EACH ROW EXECUTE FUNCTION px_no()""" },
+  { post = "/api/auth/home-access/credentials", json = { currentPassword = "Password1", managedByParent = true }, expect = 500 },
 ]
 
 [[scenario]]

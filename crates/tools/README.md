@@ -13,7 +13,8 @@
 | `planted`             | Plants differences and expects a report for each                                             | One goes unnoticed                                 |
 | `bench [name]`        | Times the same requests on both servers: CPU of the server alone, requests a second, latency | With `--gate N`: under N times, or a slower median |
 | `finishes`            | Lets many learners finish activities at once, some twice, then adds up every ledger          | A ledger is wrong, or `--gate N` is not met        |
-| `coverage`            | Names the branches of the read endpoints that no case takes                                  | One has no reason in `unreached.json`              |
+| `traffic`             | Sends the sessions of a made-up school to both servers ([parity](../parity/README.md))       | An answer, a row, a mail or an event differs       |
+| `coverage`            | Names the branches of the endpoints that no case takes                                       | One has no reason in `unreached.json`              |
 | `ledger [--write]`    | Compares `port/routes.toml` with the live router, or writes it                               | They differ                                        |
 | `sync`                | Compares the hash of every Node source with the one its routes were recorded from            | A source changed; it names the routes              |
 

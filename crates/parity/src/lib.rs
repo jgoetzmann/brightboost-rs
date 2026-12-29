@@ -13,7 +13,9 @@ pub mod postgres;
 pub mod recorder;
 pub mod rows;
 pub mod run;
+pub mod school;
 pub mod server;
+pub mod traffic;
 pub mod world;
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;

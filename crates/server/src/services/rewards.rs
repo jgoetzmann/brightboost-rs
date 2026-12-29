@@ -700,6 +700,7 @@ const RECORD_TRIES: u32 = 2;
 
 /// Writes a play into the learner's record. A record is not a reward: every play
 /// moves it (#640), and a failure is told in the log and never fails the finish.
+/// One that waits too long is undone, like any transaction.
 pub async fn record(
     db: &Db,
     student: &str,
@@ -709,11 +710,14 @@ pub async fn record(
     rounds: i32,
 ) -> Record {
     for _ in 0..RECORD_TRIES {
-        match try_record(db, student, game, [score, streak, rounds]).await {
+        let work = db::transaction(db, async |tx| {
+            Ok(try_record(tx, student, game, [score, streak, rounds]).await?)
+        });
+        match db::in_time(work).await {
             Ok(Some(record)) => return record,
             Ok(None) => {}
             Err(error) => {
-                eprintln!("[complete-activity] the personal best was not stored: {error}");
+                eprintln!("[complete-activity] the personal best was not stored: {error:?}");
                 break;
             }
         }
@@ -724,7 +728,7 @@ pub async fn record(
 /// Each best only ever rises: `old` holds the row's lock while the new values
 /// are compared with it, so two plays at once cannot lower one (#809).
 async fn try_record(
-    db: &Db,
+    tx: &mut PgConnection,
     student: &str,
     game: &str,
     [score, streak, rounds]: [i32; 3],
@@ -764,7 +768,7 @@ async fn try_record(
         rounds,
         now as Date
     )
-    .fetch_optional(db)
+    .fetch_optional(tx)
     .await?;
     Ok(row.map(|row| Record {
         best: Some(Best {

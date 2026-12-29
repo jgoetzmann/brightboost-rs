@@ -4,6 +4,8 @@
 [users]
 admin = { id = "px-admin", role = "admin", auth = "password" }
 teacher = { id = "px-owner", role = "teacher", auth = "password" }
+# Signed in before the token said how.
+old_teacher = { id = "px-owner", role = "teacher" }
 other_teacher = { id = "px-other", role = "teacher", auth = "password" }
 idle_teacher = { id = "px-idle", role = "teacher", auth = "password", sv = 3 }
 seed_teacher = { id = { sql = "SELECT id FROM \"User\" WHERE email = 'teacher@school.com'" }, role = "teacher", auth = "password" }

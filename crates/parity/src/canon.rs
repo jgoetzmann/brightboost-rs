@@ -209,22 +209,23 @@ impl Canon {
         if at % DAY_MS == 0 {
             return None;
         }
-        self.windows
-            .iter()
-            .enumerate()
-            .rev()
-            .find_map(|(i, (from, to))| {
-                let hours = (at - from + SLACK_MS).div_euclid(HOUR_MS);
-                (at - hours * HOUR_MS <= to + SLACK_MS).then(|| match hours {
-                    0 => format!("<time in request {i}>"),
-                    h => format!("<time in request {i} {h:+}h>"),
-                })
-            })
+        let last = self.windows.iter().enumerate().rev();
+        let within =
+            |(from, to): &(i64, i64), at: i64| at >= from - SLACK_MS && at <= to + SLACK_MS;
+        // A time of a run that takes hours can be a whole number of hours from another request.
+        if let Some((i, _)) = last.clone().find(|(_, w)| within(w, at)) {
+            return Some(format!("<time in request {i}>"));
+        }
+        last.into_iter().find_map(|(i, w)| {
+            let hours = (at - w.0 + SLACK_MS).div_euclid(HOUR_MS);
+            within(w, at - hours * HOUR_MS).then(|| format!("<time in request {i} {hours:+}h>"))
+        })
     }
 
     fn in_a_window(&self, ms: i64, slack: i64) -> bool {
         self.windows
             .iter()
+            .rev()
             .any(|(from, to)| ms >= from - slack && ms <= to + slack)
     }
 
@@ -319,6 +320,13 @@ mod tests {
         let mut c = Canon::new(known, "s", clock_only);
         c.window(T, T + 40);
         c
+    }
+
+    #[test]
+    fn a_time_belongs_to_its_own_request_and_not_to_one_an_hour_later() {
+        let mut c = canon(true);
+        c.window(T + HOUR_MS - 5, T + HOUR_MS + 5);
+        assert_eq!(c.text(AT), "<time in request 0>");
     }
 
     fn cuid(ms: i64, tail: char) -> String {

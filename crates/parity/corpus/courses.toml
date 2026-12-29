@@ -208,6 +208,9 @@ step = [
 name = "changing a class without the tables"
 as = "teacher"
 step = [
+  # The last statement of the deletion fails: everything before it is undone.
+  { sql = """CREATE FUNCTION px_no() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'not today'; END $$; CREATE TRIGGER px_no BEFORE DELETE ON "Course" FOR EACH ROW EXECUTE FUNCTION px_no()""" },
+  { delete = "/api/teacher/courses/px-empty", expect = 500 },
   { sql = 'ALTER TABLE "Enrollment" RENAME TO "Enrollment_off"' },
   { put = "/api/teacher/courses/px-empty", json = { name = "x" }, expect = 500 },
   { delete = "/api/teacher/courses/px-empty", expect = 500 },

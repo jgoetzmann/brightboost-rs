@@ -1,4 +1,4 @@
-//! The coverage report on a server of three branches: one taken, one missed, one explained.
+//! The coverage report on a small server: branches taken, missed and explained, of a read and a write.
 use std::{
     fs,
     io::Write as _,
@@ -19,11 +19,18 @@ function pick(value, other = "none") {
     return value ? value : other;
 }
 app.get("/x", auth, handler);
-app.post("/x", auth, () => { unmeasured(); });
+app.post("/x", auth, (req, res) => { res.end("posted"); });
+app.listen(1, () => { console.log("only where it starts"); });
 "#;
 
-/// `app` calls the handler with these queries.
-fn covered_by(dir: &Path, queries: &str, unreached: &str) -> Result<(bool, String)> {
+/// `app` calls the first handler with these queries, and the second one if `posts`.
+fn covered_by(
+    dir: &Path,
+    queries: &str,
+    posts: bool,
+    unreached: &str,
+    more_routes: &str,
+) -> Result<(bool, String)> {
     let src = dir.join("backend/dist/src");
     fs::create_dir_all(&src)?;
     fs::write(dir.join("package.json"), "{}")?;
@@ -35,7 +42,7 @@ fn covered_by(dir: &Path, queries: &str, unreached: &str) -> Result<(bool, Strin
             "globalThis.auth = () => 0;
              globalThis.app = {{ get: (_p, _a, h) => {{
                for (const query of {queries}) console.log(h({{ query }}, {{ end() {{}} }}));
-             }}, post() {{}} }};
+             }}, post: (_p, _a, h) => {{ if ({posts}) h({{}}, {{ end() {{}} }}); }}, listen() {{}} }};
              require('./backend/dist/src/server.js');"
         ),
     )?;
@@ -62,8 +69,10 @@ fn covered_by(dir: &Path, queries: &str, unreached: &str) -> Result<(bool, Strin
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;
-    let routes =
-        r#"[{ "method": "GET", "path": "/x", "step": 2, "source": "backend/src/server.ts" }]"#;
+    let routes = format!(
+        r#"[{{ "method": "GET", "path": "/x", "source": "backend/src/server.ts" }},
+            {{ "method": "POST", "path": "/x", "source": "backend/src/server.ts" }}{more_routes}]"#
+    );
     report
         .stdin
         .take()
@@ -88,23 +97,24 @@ fn a_branch_is_missed_until_a_request_takes_it() -> Result<()> {
         dir.join("node_modules"),
     )?;
 
-    let (good, text) = covered_by(&dir, "[{}]", "[]")?;
+    let (good, text) = covered_by(&dir, "[{}]", false, "[]", "")?;
     assert!(!good);
     for missed in [
         "server.js:3 if",
         "server.js:5 && right side",
         "server.js:9 ? yes",
+        "server.js:12 called",
     ] {
         assert!(text.contains(missed), "{missed} is not in\n{text}");
     }
-    assert!(!text.contains("unmeasured"), "{text}");
+    assert!(!text.contains("server.js:13"), "{text}");
 
-    let (good, text) = covered_by(&dir, "[{}, { a: 1, b: 2 }]", "[]")?;
+    let (good, text) = covered_by(&dir, "[{}, { a: 1, b: 2 }]", true, "[]", "")?;
     assert!(good, "{text}");
 
     // Taken by the first request, so the explanation is out of date.
     let stale = r#"[{ "file": "server.js", "branch": "else", "line": "if (req.query.a)", "reason": "never" }]"#;
-    let (good, text) = covered_by(&dir, "[{}, { a: 1, b: 2 }]", stale)?;
+    let (good, text) = covered_by(&dir, "[{}, { a: 1, b: 2 }]", true, stale, "")?;
     assert!(!good && text.contains("covered or gone"), "{text}");
 
     // An explained branch is not a problem.
@@ -112,8 +122,16 @@ fn a_branch_is_missed_until_a_request_takes_it() -> Result<()> {
       { "file": "server.js", "branch": "if", "line": "if (req.query.a)", "reason": "why" },
       { "file": "server.js", "branch": "&& right side", "line": "const both = req.query.a && req.query.b;", "reason": "why" },
       { "file": "server.js", "branch": "? yes", "line": "return value ? value : other;", "reason": "why" }]"#;
-    let (good, text) = covered_by(&dir, "[{}]", known)?;
+    let (good, text) = covered_by(&dir, "[{}]", true, known, "")?;
     assert!(good, "{text}");
+
+    // A route of the ledger that no handler serves was not measured.
+    let other = r#", { "method": "PUT", "path": "/x", "source": "backend/src/server.ts" }"#;
+    let (good, text) = covered_by(&dir, "[{}, { a: 1, b: 2 }]", true, "[]", other)?;
+    assert!(
+        !good && text.contains("no handler found for PUT /x"),
+        "{text}"
+    );
     fs::remove_dir_all(&dir)?;
     Ok(())
 }

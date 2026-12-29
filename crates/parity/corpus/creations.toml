@@ -110,7 +110,7 @@ step = [
 name = "what a duet, a card and a pair of gears may be"
 step = [
   { patch = "/api/creations/px-c-duet", as = "s02", expect = 200, json = { content = { v = 1, name = "D", band = "k2", pulses = 4, layers = { lead = [], partner = [{ t = 7, soundId = "breeze" }] }, spots = [], coverPose = "sideBySide" } }, but = [
-    {}, { content = { band = "g35", pulses = 8, layers = { lead = [{ t = 15, soundId = "whoosh" }, { t = 15, soundId = "whoosh" }, { t = 8, soundId = "stomp" }] }, spots = ["puddle", "tunnel"], coverPose = "backToBack" } }, { content = { name = " a ", layers = { lead = [{ t = 1, soundId = "tap" }, { t = 2, soundId = "chime" }, { t = 3, soundId = "twinkle" }] } } },
+    {}, { content = { band = "g35", pulses = 8, layers = { lead = [{ t = 15, soundId = "whoosh" }, { t = 15, soundId = "whoosh" }, { t = 8, soundId = "stomp" }] }, spots = ["puddle", "tunnel"], coverPose = "backToBack" } }, { content = { name = " a ", layers = { lead = [{ t = 1, soundId = "tap" }, { t = 2, soundId = "chime" }, { t = 3, soundId = "twinkle" }] } } }, { content = { name = "  " } },
   ] },
   { patch = "/api/creations/px-c-duet", as = "s02", expect = 422, json = { content = { v = 1, name = "D", band = "k2", pulses = 4, layers = { lead = [{ t = 0, soundId = "step" }], partner = [] }, spots = [], coverPose = "sideBySide" } }, but = [
     { content = { band = "g3_5" } }, { content = { band = "g35" } }, { content = { pulses = 8 } }, { content = { pulses = 5 } }, { content = { pulses = "<absent>" } }, { content = { layers = { lead = [] } } }, { content = { layers = { lead = [{ t = 8, soundId = "step" }] } } }, { content = { layers = { lead = [{ t = 16, soundId = "step" }] } } }, { content = { layers = { partner = [{ t = 9, soundId = "tap" }] } } },
