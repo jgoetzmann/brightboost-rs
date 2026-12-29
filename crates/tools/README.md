@@ -5,18 +5,19 @@
 
 `cargo bright` without a command prints the options.
 
-| Command               | What it does                                                                                 | Fails when                                         |
-| --------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `check [--since REF]` | Runs the checks that the files changed since `origin/main` can break; `--list` names them    | One of them fails                                  |
-| `local`               | Starts the servers on a seeded database, with a new key; mail and analytics are printed      | A server ends by itself                            |
-| `parity [text]`       | Replays the scenarios and requests whose name has the text ([parity](../parity/README.md))   | Anything differs, or Rust asks Postgres more       |
-| `planted`             | Plants differences and expects a report for each                                             | One goes unnoticed                                 |
-| `bench [name]`        | Times the same requests on both servers: CPU of the server alone, requests a second, latency | With `--gate N`: under N times, or a slower median |
-| `finishes`            | Lets many learners finish activities at once, some twice, then adds up every ledger          | A ledger is wrong, or `--gate N` is not met        |
-| `traffic`             | Sends the sessions of a made-up school to both servers ([parity](../parity/README.md))       | An answer, a row, a mail or an event differs       |
-| `coverage`            | Names the branches of the endpoints that no case takes                                       | One has no reason in `unreached.json`              |
-| `ledger [--write]`    | Compares `port/routes.toml` with the live router, or writes it                               | They differ                                        |
-| `sync`                | Compares the hash of every Node source with the one its routes were recorded from            | A source changed; it names the routes              |
+| Command               | What it does                                                                                                                      | Fails when                                                          |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `check [--since REF]` | Runs the checks that the files changed since `origin/main` can break; `--list` names them                                         | One of them fails                                                   |
+| `local`               | Starts the servers on a seeded database, with a new key; mail and analytics are printed                                           | A server ends by itself                                             |
+| `parity [text]`       | Replays the scenarios and requests whose name has the text ([parity](../parity/README.md))                                        | Anything differs, or Rust asks Postgres more                        |
+| `planted`             | Plants differences and expects a report for each                                                                                  | One goes unnoticed                                                  |
+| `bench [name]`        | Times the same requests on both servers: CPU of the server alone, requests a second, latency                                      | With `--gate N`: under N times, or a slower median                  |
+| `finishes`            | Lets many learners finish activities at once, some twice, then adds up every ledger                                               | A ledger is wrong, or `--gate N` is not met                         |
+| `undo`                | Hands every route back to Node and takes them again while learners finish activities, and signs in on either server for the other | One is refused, a ledger is wrong, or the wrong server did the work |
+| `traffic`             | Sends the sessions of a made-up school to both servers ([parity](../parity/README.md))                                            | An answer, a row, a mail or an event differs                        |
+| `coverage`            | Names the branches of the endpoints that no case takes                                                                            | One has no reason in `unreached.json`                               |
+| `ledger [--write]`    | Compares `port/routes.toml` with the live router, or writes it                                                                    | They differ                                                         |
+| `sync`                | Compares the hash of every Node source with the one its routes were recorded from                                                 | A source changed; it names the routes                               |
 
 After an upstream change, port it first. `ledger --write` then accepts the new hashes and keeps `state` and the
 statement counts; `parity --write-statements` measures those again from a whole run.

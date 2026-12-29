@@ -13,7 +13,7 @@ use std::{
 use brightboost_parity::{
     Result,
     auth::token,
-    http::{Client, Request},
+    http::{Client, Request, Response},
     world::{SESSION_SECRET, World, now_ms},
 };
 use serde_json::Value;
@@ -40,7 +40,7 @@ pub const OPTIONS: &[&str] = &[
 ];
 
 /// Enough for ten levels, and few enough that one learner's finishes meet each other.
-const ACTIVITIES: usize = 20;
+pub const ACTIVITIES: usize = 20;
 /// So many learners play at the same time. With 64 clients each has four finishes under way.
 const TOGETHER: usize = 16;
 /// Several activities share a game, so that they meet at its record too.
@@ -76,7 +76,7 @@ fn score(activity: usize, attempt: usize) -> usize {
     (activity * 37 + attempt * 11) % 101
 }
 
-fn setup(learners: usize) -> String {
+pub fn setup(learners: usize) -> String {
     let activities: Vec<String> = (0..ACTIVITIES)
         .map(|a| {
             let rounds = if a.is_multiple_of(3) {
@@ -113,7 +113,7 @@ fn setup(learners: usize) -> String {
 
 /// One finish of the storm.
 #[derive(Clone, Copy, Debug)]
-struct Finish {
+pub struct Finish {
     learner: usize,
     activity: usize,
     attempt: usize,
@@ -138,10 +138,33 @@ impl Finish {
             score(activity, attempt),
         )
     }
+
+    /// The `n`th request of the storm.
+    pub fn request(self, n: usize, now_s: i64) -> Request {
+        let learner = learner(self.learner);
+        let auth = token(SESSION_SECRET, now_s, &learner, "student", None, Some(0));
+        Request {
+            method: "POST".to_owned(),
+            target: "/api/progress/complete-activity".to_owned(),
+            headers: [
+                ("Host", "bench.test".to_owned()),
+                ("Content-Type", "application/json".to_owned()),
+                ("Authorization", format!("Bearer {auth}")),
+                // One address may finish only so many activities.
+                (
+                    "X-Forwarded-For",
+                    format!("10.{}.{}.{}", n >> 16 & 255, n >> 8 & 255, n & 255),
+                ),
+            ]
+            .map(|(name, value)| (name.to_owned(), value))
+            .to_vec(),
+            body: Some(self.body().into_bytes()),
+        }
+    }
 }
 
 /// Learners in groups, every activity of a group before the next group starts.
-fn storm(learners: usize) -> Vec<Finish> {
+pub fn storm(learners: usize) -> Vec<Finish> {
     let mut all = Vec::new();
     for group in (0..learners).step_by(TOGETHER) {
         for activity in 0..ACTIVITIES {
@@ -170,18 +193,30 @@ fn storm(learners: usize) -> Vec<Finish> {
 
 /// What the answers told the learners they had gained.
 #[derive(Debug, Default)]
-struct Told {
+pub struct Told {
     xp: Vec<AtomicI64>,
     levels: Vec<AtomicI64>,
 }
 
 impl Told {
-    fn new(learners: usize) -> Self {
+    pub fn new(learners: usize) -> Self {
         let zeros = || (0..learners).map(|_| AtomicI64::new(0)).collect();
         Self {
             xp: zeros(),
             levels: zeros(),
         }
+    }
+
+    /// Adds what one answer said. Any but a 200 is an error.
+    pub fn add(&self, finish: Finish, answer: &Response) -> Result<()> {
+        let body: Value = serde_json::from_slice(&answer.body).unwrap_or_default();
+        if answer.status != 200 {
+            return Err(format!("{finish:?} answered {}: {body}", answer.status).into());
+        }
+        let gained = |key: &str| body["reward"][key].as_i64().unwrap_or(i64::MIN);
+        self.xp[finish.learner].fetch_add(gained("xpDelta"), Ordering::Relaxed);
+        self.levels[finish.learner].fetch_add(gained("levelDelta"), Ordering::Relaxed);
+        Ok(())
     }
 }
 
@@ -213,41 +248,11 @@ async fn send(
                 let Some(finish) = storm.get(n) else {
                     return Ok::<_, Box<dyn std::error::Error + Send + Sync>>(times);
                 };
-                let auth = token(
-                    SESSION_SECRET,
-                    now_s,
-                    &learner(finish.learner),
-                    "student",
-                    None,
-                    Some(0),
-                );
-                let request = Request {
-                    method: "POST".to_owned(),
-                    target: "/api/progress/complete-activity".to_owned(),
-                    headers: [
-                        ("Host", "bench.test".to_owned()),
-                        ("Content-Type", "application/json".to_owned()),
-                        ("Authorization", format!("Bearer {auth}")),
-                        // One address may finish only so many activities.
-                        (
-                            "X-Forwarded-For",
-                            format!("10.{}.{}.{}", n >> 16 & 255, n >> 8 & 255, n & 255),
-                        ),
-                    ]
-                    .map(|(name, value)| (name.to_owned(), value))
-                    .to_vec(),
-                    body: Some(finish.body().into_bytes()),
-                };
+                let request = finish.request(n, now_s);
                 let sent = Instant::now();
                 let answer = client.send(&request).await?;
                 times.push(sent.elapsed());
-                let body: Value = serde_json::from_slice(&answer.body).unwrap_or_default();
-                if answer.status != 200 {
-                    return Err(format!("{finish:?} answered {}: {body}", answer.status).into());
-                }
-                let gained = |key: &str| body["reward"][key].as_i64().unwrap_or(i64::MIN);
-                told.xp[finish.learner].fetch_add(gained("xpDelta"), Ordering::Relaxed);
-                told.levels[finish.learner].fetch_add(gained("levelDelta"), Ordering::Relaxed);
+                told.add(*finish, &answer)?;
             }
         }));
     }
@@ -268,7 +273,7 @@ async fn send(
 }
 
 /// What every learner of the storm must own at its end, and what they own that differs.
-async fn wrong(url: &str, learners: usize, told: &Told) -> Result<Vec<String>> {
+pub async fn wrong(url: &str, learners: usize, told: &Told) -> Result<Vec<String>> {
     let level = 1 + ACTIVITIES as i64 / 2;
     let tenths_in_all = (0..ACTIVITIES).map(tenths).sum::<usize>() as i64;
     let mut db = PgConnection::connect(url).await?;

@@ -50,7 +50,7 @@ pub struct Config {
     pub dev_role_header: bool,
     /// The Node server that still owns the routes this one does not.
     pub upstream: Option<String>,
-    /// `NODE_ROUTES="GET /api/modules,…"`: routes handed back to it.
+    /// `NODE_ROUTES="GET /api/modules,…"`: routes handed back to it, or `*` for all.
     pub node_routes: Vec<String>,
     pub donations: Donations,
     pub mail: mail::Settings,

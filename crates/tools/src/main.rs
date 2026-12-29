@@ -14,6 +14,7 @@ mod local;
 mod parity;
 mod postgres;
 mod traffic;
+mod undo;
 
 use args::Args;
 
@@ -33,6 +34,8 @@ cargo bright finishes           many learners finish activities at once, and eve
 cargo bright traffic            a made-up school, its answers and rows compared on both servers
     --seed N   --minutes N   --pace N times the clock, without it as fast as they answer
     --clients N at once   --right node|rust   --plant, a bug it must report
+cargo bright undo               hands every route back to Node while learners finish activities, and takes them again
+    --count N   --clients N   --plant, an undo that hands nothing back
 cargo bright coverage           which branches of the endpoints the corpus never takes
 cargo bright ledger [--write]   compare port/routes.toml with the live router, or write it
 cargo bright sync               name the routes whose Node source changed since they were recorded
@@ -129,6 +132,7 @@ fn run() -> Result<bool> {
         "bench" => bench::bench(&Args::parse(raw, bench::OPTIONS)?),
         "finishes" => finishes::finishes(&Args::parse(raw, finishes::OPTIONS)?),
         "traffic" => traffic::traffic(&Args::parse(raw, traffic::OPTIONS)?),
+        "undo" => undo::undo(&Args::parse(raw, undo::OPTIONS)?),
         "coverage" => parity::coverage(&Args::parse(raw, parity::OPTIONS)?),
         "" | "help" | "--help" => {
             print!("{USAGE}");

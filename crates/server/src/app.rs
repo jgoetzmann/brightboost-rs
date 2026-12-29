@@ -59,7 +59,7 @@ impl App {
                 && !config
                     .node_routes
                     .iter()
-                    .any(|r| *r == format!("{} {}", route.method, route.path))
+                    .any(|r| r == "*" || *r == format!("{} {}", route.method, route.path))
         };
         let outbound = Outbound::new()?;
         let (key, host) = (config.posthog_key.clone(), &config.posthog_host);
