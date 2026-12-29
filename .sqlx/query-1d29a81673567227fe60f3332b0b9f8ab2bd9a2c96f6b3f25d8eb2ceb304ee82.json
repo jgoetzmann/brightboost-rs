@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.id, v.title, v.\"moduleSlug\"\n               FROM \"ModuleVariant\" v JOIN \"ModuleFamily\" f ON f.id = v.\"familyId\"\n               WHERE v.status = 'active' AND ($1::text IS NULL OR v.band = $1)\n                 AND v.\"moduleSlug\" <> ''\n                 AND EXISTS (SELECT 1 FROM \"Module\" m\n                             WHERE m.slug = v.\"moduleSlug\" AND m.published)\n                 AND ($5 OR EXISTS (\n                   SELECT 1 FROM \"User\" WHERE id = $2 AND role = $3 AND \"sessionVersion\" = $4))\n               ORDER BY f.key ASC, v.band ASC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "moduleSlug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ModuleVariant\"",
+            "name": "moduleSlug"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "1d29a81673567227fe60f3332b0b9f8ab2bd9a2c96f6b3f25d8eb2ceb304ee82"
+}

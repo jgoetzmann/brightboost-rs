@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ARRAY(SELECT id FROM \"Course\" WHERE \"teacherId\" = $1) AS \"courses!\",\n                  ARRAY(SELECT DISTINCT e.\"studentId\" FROM \"Enrollment\" e\n                        JOIN \"Course\" c ON c.id = e.\"courseId\"\n                        WHERE c.\"teacherId\" = $1) AS \"students!\"\n           WHERE ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "courses!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "students!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "73810642a0994dbb86d0beeb0a4b2ddcf6af45b5d4c6e68dcf2b65c1a01886f6"
+}

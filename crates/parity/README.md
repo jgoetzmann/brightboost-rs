@@ -81,6 +81,8 @@ server that only shows when somebody plays a game twice.
 
 `corpus/<route file>.toml` holds scenarios, `corpus/_names.toml` the users and values, `fixtures/*.sql` the data.
 Refusals (no token, 20 bad tokens, wrong roles) are generated for every endpoint from `port/routes.toml`.
+`ended sessions/<user>` is generated from the corpus: one read of each endpoint, then every session ends, then the same
+reads again, all refused.
 
 ```toml
 [[scenario]]

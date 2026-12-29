@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT x.id, x.status, x.\"trafficSplit\", a.variant AS \"variant?\"\n           FROM \"Experiment\" x\n           LEFT JOIN \"ExperimentAssignment\" a ON a.\"experimentId\" = x.id AND a.\"userId\" = $2\n           WHERE x.slug = $1 AND ($5 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $2 AND role = $3 AND \"sessionVersion\" = $4))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "trafficSplit",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "\"Experiment\"",
+            "name": "trafficSplit"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "variant?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"ExperimentAssignment\"",
+            "name": "variant"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "638b0395c08a4d712e92f67247e84ac0806f157df066760d444f658440b4686d"
+}

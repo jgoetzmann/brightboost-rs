@@ -224,16 +224,22 @@ async fn templates(req: Req) -> Answer {
         subject: String,
         createdAt: Date,
     }
+    let user = req.user()?;
     let templates = sqlx::query_as!(
         Listed,
         r#"SELECT id, title, "gradeRange", subject, "createdAt" AS "createdAt: Date"
-           FROM "BenchmarkTemplate" ORDER BY "createdAt" ASC"#
+           FROM "BenchmarkTemplate"
+           WHERE ($4 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))
+           ORDER BY "createdAt" ASC"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let templates = req
-        .beside_session(templates)
-        .await?
-        .or_fail("Failed to fetch templates")?;
+    let templates = req.proven(templates).await;
+    let templates = templates.or_fail("Failed to fetch templates")?;
     Ok(Reply::ok(&templates))
 }
 
@@ -251,6 +257,7 @@ async fn of_course(req: Req) -> Answer {
         createdAt: Date,
     }
     // Scores are added in the order they are stored, as Node adds them.
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT (SELECT count(*) FROM "Enrollment" e WHERE e."courseId" = c.id) AS "enrolled!",
                   a.id AS "id?", a.kind::text, a.status::text,
@@ -264,16 +271,18 @@ async fn of_course(req: Req) -> Answer {
              SELECT COALESCE(array_agg(score), '{}') AS scores,
                     COALESCE(array_agg("totalQuestions"), '{}') AS totals
              FROM "BenchmarkAttempt" WHERE "assignmentId" = a.id) done ON true
-           WHERE c.id = $1 AND c."teacherId" = $2
+           WHERE c.id = $1 AND c."teacherId" = $2 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))
            ORDER BY a."createdAt" ASC"#,
         req.params.get("courseId"),
-        req.user()?.id
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req
-        .beside_session(rows)
-        .await?
-        .or_fail("Failed to fetch benchmarks")?;
+    let rows = req.proven(rows).await;
+    let rows = rows.or_fail("Failed to fetch benchmarks")?;
     if rows.is_empty() {
         return refuse(404, NO_COURSE);
     }
@@ -427,7 +436,7 @@ fn change(before: Option<f64>, after: Option<f64>) -> Option<f64> {
 
 async fn growth(req: Req) -> Answer {
     const FAILED: &str = "Failed to fetch growth report";
-    let db = &req.app.db;
+    let (db, user) = (&req.app.db, req.user()?);
     let course = req.params.get("courseId");
     let asked = match req.query.get("templateId").filter(|id| id.truthy()) {
         None => None,
@@ -449,13 +458,17 @@ async fn growth(req: Req) -> Answer {
            LEFT JOIN "Enrollment" e ON e."courseId" = c.id
            LEFT JOIN LATERAL (
              SELECT name FROM "User" WHERE id = e."studentId" OFFSET 0) s ON true
-           WHERE c.id = $1 AND c."teacherId" = $2"#,
+           WHERE c.id = $1 AND c."teacherId" = $2 AND ($6 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $4 AND "sessionVersion" = $5))"#,
         course,
-        req.user()?.id,
-        asked
+        user.id,
+        asked,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(db);
-    let roster = req.beside_session(roster).await?.or_fail(FAILED)?;
+    let roster = req.proven(roster).await.or_fail(FAILED)?;
     let Some(first) = roster.first() else {
         return refuse(404, NO_COURSE);
     };
@@ -618,6 +631,7 @@ async fn of_student(req: Req) -> Answer {
         attempt: Option<Taken>,
         locked: bool,
     }
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT a.id AS "id?", a.kind::text, t.id AS "template?", t.title AS "title?",
                   t."gradeRange" AS "gradeRange?", t.subject AS "subject?", mine.id AS "attempt?",
@@ -633,15 +647,18 @@ async fn of_student(req: Req) -> Answer {
            LEFT JOIN "BenchmarkTemplate" t ON t.id = a."templateId"
            LEFT JOIN "BenchmarkAttempt" mine
              ON mine."assignmentId" = a.id AND mine."studentId" = $1
+           WHERE ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $1 AND role = $3 AND "sessionVersion" = $4))
            ORDER BY a."createdAt" ASC"#,
-        req.user()?.id,
-        req.params.get("courseId")
+        user.id,
+        req.params.get("courseId"),
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req
-        .beside_session(rows)
-        .await?
-        .or_fail("Failed to fetch benchmarks")?;
+    let rows = req.proven(rows).await;
+    let rows = rows.or_fail("Failed to fetch benchmarks")?;
     if rows.is_empty() {
         return refuse(403, NOT_ENROLLED);
     }
@@ -818,7 +835,7 @@ async fn questions(req: Req) -> Answer {
         templateTitle: String,
         questions: Vec<Obj>,
     }
-    let student = &req.user()?.id;
+    let user = req.user()?;
     let row = sqlx::query!(
         r#"SELECT a.id, a.kind::text AS "kind!", a.status = 'OPEN' AS "open!", t.title,
                   t.questions::text AS "questions!: Json",
@@ -834,12 +851,16 @@ async fn questions(req: Req) -> Answer {
            FROM "BenchmarkAssignment" a JOIN "BenchmarkTemplate" t ON t.id = a."templateId"
            LEFT JOIN "BenchmarkAttempt" mine
              ON mine."assignmentId" = a.id AND mine."studentId" = $2
-           WHERE a.id = $1"#,
+           WHERE a.id = $1 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))"#,
         req.params.get("assignmentId"),
-        student
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_optional(&req.app.db);
-    let Some(row) = req.beside_session(row).await?.or_fail(FAILED)? else {
+    let Some(row) = req.proven(row).await.or_fail(FAILED)? else {
         return refuse(404, NO_ASSIGNMENT);
     };
     if !row.open {
@@ -859,7 +880,7 @@ async fn questions(req: Req) -> Answer {
         let attempt = Stored {
             id,
             assignmentId: row.id,
-            studentId: student.clone(),
+            studentId: user.id.clone(),
             answers,
             score,
             totalQuestions: total,

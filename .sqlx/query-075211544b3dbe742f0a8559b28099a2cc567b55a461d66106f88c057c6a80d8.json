@@ -1,0 +1,55 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH class AS (\n             SELECT c.id, (SELECT count(*) FROM \"Enrollment\" e\n                           WHERE e.\"courseId\" = c.id AND e.\"enrolledAt\" <= $4) AS roster\n             FROM \"Course\" c WHERE c.id = $1 AND c.\"teacherId\" = $2 AND ($7 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $2 AND role = $5 AND \"sessionVersion\" = $6))),\n           work AS MATERIALIZED (\n             SELECT p.\"studentId\", p.\"activityId\", receipt.finished IS TRUE AS finished\n             FROM class JOIN \"Enrollment\" e ON e.\"courseId\" = class.id\n             JOIN \"Progress\" p ON p.\"studentId\" = e.\"studentId\"\n             LEFT JOIN LATERAL (\n               SELECT true AS finished FROM \"ActivityFinishReceipt\" f\n               WHERE f.\"progressId\" = p.id\n                 AND f.\"createdAt\" >= greatest(e.\"enrolledAt\", $3) AND f.\"createdAt\" <= $4\n               LIMIT 1) receipt ON true\n             WHERE e.\"enrolledAt\" <= $4\n               AND ((p.\"updatedAt\" >= greatest(e.\"enrolledAt\", $3) AND p.\"updatedAt\" <= $4)\n                    OR receipt.finished IS TRUE)),\n           finishes AS (\n             SELECT \"activityId\", array_agg(\"studentId\") AS students\n             FROM work WHERE finished GROUP BY \"activityId\")\n           SELECT class.roster AS \"roster!\",\n                  (SELECT count(DISTINCT \"studentId\") FROM work) AS \"active!\",\n                  a.content, finishes.students AS \"students?\"\n           FROM class\n           LEFT JOIN (finishes JOIN \"Activity\" a\n                      ON a.id = finishes.\"activityId\" AND a.kind = 'INTERACT') ON true",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "roster!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "active!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "content",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"Activity\"",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "students?",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamp",
+        "Timestamp",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "075211544b3dbe742f0a8559b28099a2cc567b55a461d66106f88c057c6a80d8"
+}

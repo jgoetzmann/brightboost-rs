@@ -50,6 +50,8 @@ const NO_MAIL: &str = "planted/a password reset without mail";
 const QUEUE: &str = "planted/two finishes that wait for one avatar";
 /// Nobody reads the answer, so only the rows can tell.
 const GONE: &str = "planted/a finish whose tab is closed";
+/// Every read of a teacher, once the session has ended.
+const ENDED: &str = "ended sessions/teacher";
 /// Only what is true afterwards is checked.
 const RACE: &str = "planted/two finishes in any order";
 
@@ -236,6 +238,12 @@ pub const PLANTS: &[Plant] = &[
         scenario: GONE,
         how: How::Statement("COMMIT", "ABORT "),
         found_as: &["rows"],
+    },
+    Plant {
+        name: "a session that outlives its end",
+        scenario: ENDED,
+        how: How::Statement(r#""sessionVersion" = $"#, r#""sessionVersion">= $"#),
+        found_as: &["status", "body", "header"],
     },
     Plant {
         name: "a reward given twice, whoever wins",

@@ -143,6 +143,7 @@ async fn of_course(req: Req) -> Answer {
         avgTimeSpentS: f64,
         createdAt: Date,
     }
+    let user = req.user()?;
     let rows = sqlx::query!(
         r#"SELECT (SELECT count(*) FROM "Enrollment" e WHERE e."courseId" = c.id) AS "enrolled!",
                   a.id AS "id?", a.title AS "title?", a.description AS "description?",
@@ -156,13 +157,17 @@ async fn of_course(req: Req) -> Answer {
              FROM "Enrollment" e JOIN "Progress" p ON p."studentId" = e."studentId"
              WHERE e."courseId" = c.id AND p."activityId" = a."activityId"
                AND p.status = 'COMPLETED') done ON true
-           WHERE c.id = $1 AND c."teacherId" = $2
+           WHERE c.id = $1 AND c."teacherId" = $2 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))
            ORDER BY a."createdAt" DESC"#,
         req.params.get("courseId"),
-        req.user()?.id
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req.read(rows).await?;
+    let rows = req.proven(rows).await?;
     if rows.is_empty() {
         return refuse(404, "Course not found");
     }

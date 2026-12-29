@@ -289,14 +289,18 @@ async fn gallery(req: Req) -> Answer {
            LEFT JOIN "Creation" c ON member.yes AND c."courseId" = $1 AND c.type <> $4
              AND (c.status IN ('SHARED', 'COMPLETE') OR c."authorId" = $2)
            LEFT JOIN "User" a ON a.id = c."authorId"
+           WHERE ($6 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $5))
            ORDER BY c."updatedAt" DESC"#,
         course,
         viewer.id,
         viewer.role.as_str(),
-        RETIRED
+        RETIRED,
+        viewer.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let rows = req.read(rows).await?;
+    let rows = req.proven(rows).await?;
     if !rows.iter().any(|row| row.member) {
         return refuse(403, NOT_A_MEMBER);
     }
@@ -334,13 +338,17 @@ async fn one(req: Req) -> Answer {
                       SELECT 1 FROM "Enrollment"
                       WHERE "studentId" = $2 AND "courseId" = c."courseId")
                   END AS "member!"
-           FROM "Creation" c JOIN "User" a ON a.id = c."authorId" WHERE c.id = $1"#,
+           FROM "Creation" c JOIN "User" a ON a.id = c."authorId"
+           WHERE c.id = $1 AND ($5 OR EXISTS (
+             SELECT 1 FROM "User" WHERE id = $2 AND role = $3 AND "sessionVersion" = $4))"#,
         req.params.get("id"),
         viewer.id,
-        viewer.role.as_str()
+        viewer.role.as_str(),
+        viewer.version,
+        req.session.is_settled()
     )
     .fetch_optional(&req.app.db);
-    let Some(row) = req.read(row).await?.filter(|row| row.kind != RETIRED) else {
+    let Some(row) = req.proven(row).await?.filter(|row| row.kind != RETIRED) else {
         return refuse(404, NOT_FOUND);
     };
     if !row.member {

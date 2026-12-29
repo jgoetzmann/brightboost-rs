@@ -1,0 +1,91 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT accounts.*, work.*,\n                  (SELECT count(*) FROM \"Course\") AS \"classes!\",\n                  (SELECT count(*) FROM \"Enrollment\") AS \"enrollments!\"\n           FROM (SELECT count(*) AS \"accounts!\",\n                        count(*) FILTER (WHERE role = 'teacher') AS \"teachers!\",\n                        count(*) FILTER (WHERE role = 'student') AS \"students!\",\n                        count(*) FILTER (WHERE \"createdAt\" >= $1) AS \"week!\",\n                        count(*) FILTER (WHERE \"createdAt\" >= $2) AS \"month!\"\n                 FROM \"User\" WHERE \"userType\" = 'k8') accounts,\n                (SELECT count(*) AS \"started!\",\n                        count(*) FILTER (WHERE status = 'COMPLETED') AS \"completed!\",\n                        count(DISTINCT \"studentId\") FILTER (WHERE \"updatedAt\" >= $1) AS \"active!\"\n                 FROM \"Progress\") work\n           WHERE ($6 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $3 AND role = $4 AND \"sessionVersion\" = $5))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "accounts!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "teachers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "students!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "week!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "month!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "started!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "completed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "active!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "classes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "enrollments!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamp",
+        "Timestamp",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "de212457fc5ea4534eb93d7438341affdb78a3da48f8a80f4755cbb077112b43"
+}

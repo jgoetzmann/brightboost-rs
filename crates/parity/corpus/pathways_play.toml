@@ -424,10 +424,10 @@ step = [
 [[scenario]]
 name = "play of one learner, for the facilitator"
 step = [
+  { get = "/api/pathways/facilitator/learners/px-l12/gamification", as = "other_teacher", expect = 200 },
   # Some of the events are of one moment, which leaves their order to the database.
   { sql = '''UPDATE "PathwayXpEvent" SET "createdAt" = "createdAt" + right(id, 2)::int * interval '7 minutes' WHERE "userId" = 'px-l02'''' },
   { get = ["/api/pathways/facilitator/learners/px-l01/gamification", "/api/pathways/facilitator/learners/px-l02/gamification", "/api/pathways/facilitator/learners/px-l03/gamification", "/api/pathways/facilitator/learners/px-l04/gamification", "/api/pathways/facilitator/learners/px-l05/gamification", "/api/pathways/facilitator/learners/px-l12/gamification", "/api/pathways/facilitator/learners/px-v1/gamification", "/api/pathways/facilitator/learners/px-v6/gamification", "/api/pathways/facilitator/learners/px-learner/gamification"], repeat = 2, as = "facilitator", expect = 200 },
-  { get = "/api/pathways/facilitator/learners/px-l12/gamification", as = "other_teacher", expect = 200 },
   { get = ["/api/pathways/facilitator/learners/px-l06/gamification", "/api/pathways/facilitator/learners/px-l07/gamification", "/api/pathways/facilitator/learners/px-l08/gamification", "/api/pathways/facilitator/learners/px-pin/gamification", "/api/pathways/facilitator/learners/nope/gamification", "/api/pathways/facilitator/learners/%00/gamification"], as = { facilitator = 404, admin = 404 } },
   { get = "/api/pathways/facilitator/learners/px-l01/gamification", as = { other_teacher = 404, idle_teacher = 404 } },
   # At one moment the one with the last id comes first.

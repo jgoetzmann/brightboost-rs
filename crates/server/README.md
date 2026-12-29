@@ -38,12 +38,16 @@ A signed-in user's role and session version are looked up on every request, befo
 `.reads()` does that beside or inside its own first statement. An ended session is refused whatever that found, and
 if the handler never asked, the pipeline asks before the answer goes out.
 
-| The first statement                                     | Use                                                                         |
-| ------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Reads                                                   | `req.read(…)`; `req.beside_session(…)` when the handler answers its failure |
-| Reads the caller's own `User` row anyway                | `req.read_with_session(…, \|found\| …)`, one statement for both             |
-| Writes, and tests in its `WHERE` that the session lives | `req.proven(…)`: a row that comes back is the proof                         |
-| Writes, and cannot test that                            | `req.writer().await?` first                                                 |
+| The first statement                         | Use                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------- |
+| Reads                                       | `req.read(…)`; `req.beside_session(…)` when the handler answers its failure |
+| Reads the caller's own `User` row anyway    | `req.read_with_session(…, \|found\| …)`, one statement for both             |
+| Tests in its `WHERE` that the session lives | `req.proven(…)`: a row that comes back is the proof                         |
+| Writes, and cannot test that                | `req.writer().await?` first                                                 |
+
+`proven` saves a statement when a row comes back, and costs a second trip when none does. So it is for writes, and for
+reads that find something for everybody who may ask; a list that is often empty uses `req.read(…)`. Forget the test in
+the `WHERE`, and an ended session is answered: the corpus asks every guarded read again once all sessions have ended.
 
 ## Writes
 

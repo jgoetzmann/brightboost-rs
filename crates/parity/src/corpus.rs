@@ -484,7 +484,7 @@ pub fn load_names(dir: &Path) -> Result<Names> {
     Ok(toml::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?)
 }
 
-/// Every scenario: the written ones, then the generated refusals.
+/// Every scenario: the written ones, then the generated ones: ended sessions and refusals.
 pub fn load(dir: &Path, ledger: &Ledger) -> Result<Vec<Scenario>> {
     let mut files: Vec<_> = std::fs::read_dir(dir)?
         .collect::<std::io::Result<Vec<_>>>()?
@@ -522,6 +522,7 @@ pub fn load(dir: &Path, ledger: &Ledger) -> Result<Vec<Scenario>> {
             });
         }
     }
+    out.extend(auth::ended(&out, ledger));
     out.extend(auth::refusals(ledger));
     Ok(out)
 }
@@ -537,6 +538,33 @@ mod tests {
         let mut s = String::new();
         write_json(&v["v"], &mut s).unwrap();
         assert_eq!(s, r#"{"z":1,"a":1.0,"n":null,"l":[true,"x"]}"#);
+    }
+
+    /// A route that is not here could answer an ended session and nobody would see.
+    #[test]
+    fn every_guarded_read_is_tried_with_an_ended_session() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let ledger = Ledger::load(&root).unwrap();
+        let all = load(&root.join(crate::world::CRATE_DIR).join("corpus"), &ledger).unwrap();
+        let tried: Vec<String> = all
+            .iter()
+            .filter(|s| s.name.starts_with("ended sessions/"))
+            .flat_map(|s| &s.actions)
+            .filter_map(|action| match action {
+                Action::Request(spec) if spec.expect == Some(403) => {
+                    ledger.find(&spec.method, &spec.path).map(|r| r.key())
+                }
+                _ => None,
+            })
+            .collect();
+        let missing: Vec<String> = ledger
+            .routes
+            .iter()
+            .filter(|r| r.method == "GET" && !matches!(r.auth.as_str(), "none" | "optional"))
+            .map(|r| r.key())
+            .filter(|key| !tried.contains(key))
+            .collect();
+        assert_eq!(missing, Vec::<String>::new());
     }
 
     #[test]

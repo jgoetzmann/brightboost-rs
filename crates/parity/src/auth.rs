@@ -198,3 +198,61 @@ pub fn refusals(ledger: &Ledger) -> Vec<Scenario> {
         })
         .collect()
 }
+
+/// For every user the corpus reads as: one read of each endpoint, then the same reads once all
+/// sessions have ended. Right path, right role, rows to find: only the session is wrong. This is what
+/// catches a query that finds its rows without asking for the account.
+pub fn ended(written: &[Scenario], ledger: &Ledger) -> Vec<Scenario> {
+    let mut reads: BTreeMap<&str, BTreeMap<String, &Spec>> = BTreeMap::new();
+    for spec in written.iter().flat_map(first_reads) {
+        let guarded = ledger
+            .find(&spec.method, &spec.path)
+            .filter(|route| !matches!(route.auth.as_str(), "none" | "optional"));
+        if let Some(route) = guarded {
+            let of_user = reads.entry(&spec.user).or_default();
+            of_user.entry(route.key()).or_insert(spec);
+        }
+    }
+    let scenario = |(user, specs): (&str, BTreeMap<String, &Spec>)| {
+        let all = |expect| {
+            specs.values().map(move |&spec| {
+                Action::Request(Spec {
+                    label: format!("{} for {expect}", spec.label),
+                    expect: Some(expect),
+                    ..spec.clone()
+                })
+            })
+        };
+        Scenario {
+            name: format!("ended sessions/{user}"),
+            own: true,
+            env: BTreeMap::new(),
+            unset: Vec::new(),
+            actions: all(200)
+                .chain([Action::Sql(END_ALL_SESSIONS.to_owned())])
+                .chain(all(403))
+                .collect(),
+        }
+    };
+    reads.into_iter().map(scenario).collect()
+}
+
+const END_ALL_SESSIONS: &str = r#"UPDATE "User" SET "sessionVersion" = "sessionVersion" + 1"#;
+
+/// The reads that open a scenario, and so find the database as it was loaded, by a signed-in user who
+/// gets an answer.
+fn first_reads(scenario: &Scenario) -> impl Iterator<Item = &Spec> {
+    let plain = scenario.env.is_empty() && scenario.unset.is_empty();
+    let opening = scenario.actions.iter().map_while(|action| match action {
+        Action::Request(spec) if spec.method == "GET" => Some(spec),
+        _ => None,
+    });
+    opening.filter(move |spec| {
+        plain
+            && spec.expect == Some(200)
+            && spec.headers.is_empty()
+            && spec.without.is_empty()
+            && spec.user != GUEST
+            && !spec.user.contains(':')
+    })
+}
