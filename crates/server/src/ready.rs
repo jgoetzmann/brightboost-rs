@@ -3,8 +3,9 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use sqlx::PgPool;
 use tokio::sync::watch;
+
+use crate::db::Db;
 
 const TIMEOUT: Duration = Duration::from_millis(1500);
 
@@ -16,13 +17,13 @@ pub struct Ready(Arc<Mutex<Option<Probe>>>);
 impl Ready {
     /// Callers share the probe in flight. One that outlives its deadline keeps
     /// answering `false` until the driver lets go of it.
-    pub async fn check(&self, db: &PgPool) -> bool {
+    pub async fn check(&self, db: &Db) -> bool {
         let mut probe = self.join(db);
         let answer = probe.wait_for(Option::is_some).await;
         answer.is_ok_and(|ready| *ready == Some(true))
     }
 
-    fn join(&self, db: &PgPool) -> Probe {
+    fn join(&self, db: &Db) -> Probe {
         let mut slot = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(probe) = &*slot {
             return probe.clone();

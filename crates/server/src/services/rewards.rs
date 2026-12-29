@@ -2,10 +2,10 @@
 //! finishing an activity earns, written once.
 
 use serde::Serialize;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 
 use crate::auth::User;
-use crate::db::{self, Date, Json, cuid};
+use crate::db::{self, Date, Db, Json, cuid};
 use crate::http::reply::Stop;
 use crate::js::{self, Js};
 
@@ -76,7 +76,7 @@ pub struct Gate {
     pub upper_band: bool,
 }
 
-pub async fn gate(db: &PgPool, user: &User, activity: &str) -> Result<Gate, sqlx::Error> {
+pub async fn gate(db: &Db, user: &User, activity: &str) -> Result<Gate, sqlx::Error> {
     let row = sqlx::query!(
         r#"SELECT EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $2
                           AND "sessionVersion" = $3) AS "live!",
@@ -144,7 +144,7 @@ pub async fn gate(db: &PgPool, user: &User, activity: &str) -> Result<Gate, sqlx
 }
 
 pub async fn progress_of(
-    db: &PgPool,
+    db: &Db,
     student: &str,
     activity: &str,
 ) -> Result<Option<Progress>, sqlx::Error> {
@@ -160,7 +160,7 @@ pub async fn progress_of(
     .await
 }
 
-pub async fn avatar_of(db: &PgPool, student: &str) -> Result<Option<Avatar>, sqlx::Error> {
+pub async fn avatar_of(db: &Db, student: &str) -> Result<Option<Avatar>, sqlx::Error> {
     sqlx::query_as!(
         Avatar,
         r#"SELECT id, "studentId", stage::text AS "stage!", archetype::text, level, xp, hp, energy,
@@ -175,7 +175,7 @@ pub async fn avatar_of(db: &PgPool, student: &str) -> Result<Option<Avatar>, sql
 /// Makes the avatar of a learner who has none: an Explorer with the XP and the
 /// level of what they have already finished, and no abilities. Of two requests
 /// that find none, one makes it; the other is told `false` with the same avatar.
-pub async fn make_avatar(db: &PgPool, student: &str) -> Result<(Avatar, bool), sqlx::Error> {
+pub async fn make_avatar(db: &Db, student: &str) -> Result<(Avatar, bool), sqlx::Error> {
     let made = sqlx::query_as!(
         Avatar,
         r#"INSERT INTO "Avatar" (id, "studentId", level, xp)
@@ -205,7 +205,7 @@ pub async fn make_avatar(db: &PgPool, student: &str) -> Result<(Avatar, bool), s
 /// Gives an avatar without XP what its learner's finished activities are worth,
 /// and never takes anything away. Whether it changed. The avatar must still be
 /// as it was read, or a finish that came between would be overwritten.
-pub async fn repair(db: &PgPool, avatar: &Avatar) -> Result<bool, sqlx::Error> {
+pub async fn repair(db: &Db, avatar: &Avatar) -> Result<bool, sqlx::Error> {
     let repaired = sqlx::query!(
         r#"UPDATE "Avatar" a
            SET level = GREATEST(a.level, 1 + done.n / 2), xp = done.n * $3 + done.n / 2 * $4
@@ -324,7 +324,7 @@ pub struct Reward {
 /// and the level is counted by a statement that starts after that wait, so the
 /// second counts the first (#877, #878).
 pub async fn reward(
-    db: &PgPool,
+    db: &Db,
     finish: &Finish<'_>,
     award: &Award,
     finding: Option<&Finding>,
@@ -517,7 +517,7 @@ async fn record_finding(
 /// and what the game or the learner reported. `None` for a play whose receipt
 /// is there already: a retry changes nothing.
 pub async fn replay(
-    db: &PgPool,
+    db: &Db,
     row: Progress,
     attempt: Option<&str>,
     report: Option<&str>,
@@ -569,10 +569,7 @@ pub async fn replay(
 
 /// Finishes the studio with a machine that is saved. It earns no XP, and a
 /// second finish is a replay. The flag says which.
-pub async fn finish_studio(
-    db: &PgPool,
-    finish: &Finish<'_>,
-) -> Result<(Progress, bool), sqlx::Error> {
+pub async fn finish_studio(db: &Db, finish: &Finish<'_>) -> Result<(Progress, bool), sqlx::Error> {
     let first = sqlx::query_as!(
         Progress,
         r#"WITH claim AS (
@@ -625,7 +622,7 @@ pub async fn finish_studio(
 }
 
 /// Adds time to an activity. It never completes one, and never undoes that.
-pub async fn checkpoint(db: &PgPool, finish: &Finish<'_>) -> Result<Progress, sqlx::Error> {
+pub async fn checkpoint(db: &Db, finish: &Finish<'_>) -> Result<Progress, sqlx::Error> {
     sqlx::query_as!(
         Progress,
         r#"INSERT INTO "Progress" AS p (id, "studentId", "moduleSlug", "lessonId", "activityId",
@@ -662,7 +659,7 @@ pub struct Best {
     pub meta: Option<Json>,
 }
 
-pub async fn bests(db: &PgPool, student: &str) -> Result<Vec<Best>, sqlx::Error> {
+pub async fn bests(db: &Db, student: &str) -> Result<Vec<Best>, sqlx::Error> {
     sqlx::query_as!(
         Best,
         r#"SELECT id, "studentId", "gameKey", "bestScore", "lastScore", "bestStreak",
@@ -675,7 +672,7 @@ pub async fn bests(db: &PgPool, student: &str) -> Result<Vec<Best>, sqlx::Error>
     .await
 }
 
-pub async fn best(db: &PgPool, student: &str, game: &str) -> Result<Option<Best>, sqlx::Error> {
+pub async fn best(db: &Db, student: &str, game: &str) -> Result<Option<Best>, sqlx::Error> {
     sqlx::query_as!(
         Best,
         r#"SELECT id, "studentId", "gameKey", "bestScore", "lastScore", "bestStreak",
@@ -704,7 +701,7 @@ const RECORD_TRIES: u32 = 2;
 /// Writes a play into the learner's record. A record is not a reward: every play
 /// moves it (#640), and a failure is told in the log and never fails the finish.
 pub async fn record(
-    db: &PgPool,
+    db: &Db,
     student: &str,
     game: &str,
     score: i32,
@@ -727,7 +724,7 @@ pub async fn record(
 /// Each best only ever rises: `old` holds the row's lock while the new values
 /// are compared with it, so two plays at once cannot lower one (#809).
 async fn try_record(
-    db: &PgPool,
+    db: &Db,
     student: &str,
     game: &str,
     [score, streak, rounds]: [i32; 3],
@@ -791,7 +788,7 @@ async fn try_record(
 /// The saved machine that finishes the studio: this learner's own, in a class
 /// they are in.
 pub async fn saved_machine(
-    db: &PgPool,
+    db: &Db,
     student: &str,
     id: &str,
 ) -> Result<Option<(String, Date, Json)>, sqlx::Error> {

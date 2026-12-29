@@ -3,12 +3,11 @@
 use std::sync::LazyLock;
 
 use serde::Serialize;
-use sqlx::PgPool;
 
 use super::schemas::{name, safe_string};
 use crate::auth::{self, Role, SessionAuth, User};
 use crate::config::Config;
-use crate::db::{Date, cuid, now_ms};
+use crate::db::{Date, Db, cuid, now_ms};
 use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
 use crate::http::route::{By, Req, Route, get, post};
 use crate::js::{self, Js, Obj};
@@ -223,7 +222,7 @@ struct Pathways {
 }
 
 impl New<'_> {
-    async fn create(self, db: &PgPool) -> Result<Account, sqlx::Error> {
+    async fn create(self, db: &Db) -> Result<Account, sqlx::Error> {
         let pathways = self.pathways.as_ref();
         account!(
             r#"INSERT INTO "User" (id, name, email, password, role, school, subject, "userType",

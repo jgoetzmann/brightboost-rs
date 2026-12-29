@@ -8,9 +8,9 @@ use axum::http::HeaderMap;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::Serialize;
-use sqlx::PgPool;
 
 use crate::config::Config;
+use crate::db::Db;
 use crate::http::reply::{Reply, Stop};
 use crate::js::{self, Js};
 
@@ -218,7 +218,7 @@ pub fn issue(user: &User, secret: &str, now_s: i64) -> String {
 }
 
 /// Whether the account still exists with the token's role and version.
-pub async fn session_is_live(db: &PgPool, user: &User) -> Result<bool, sqlx::Error> {
+pub async fn session_is_live(db: &Db, user: &User) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS(
             SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3
@@ -246,7 +246,7 @@ pub fn require_live(live: Result<bool, sqlx::Error>) -> Result<(), Stop> {
 
 /// #873: the role is read again for every staff call, so a demoted account
 /// loses the capability at once.
-pub async fn is_staff_account(db: &PgPool, id: &str) -> Result<bool, sqlx::Error> {
+pub async fn is_staff_account(db: &Db, id: &str) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS(SELECT 1 FROM "User" WHERE id = $1 AND role = 'admin') AS "staff!""#,
         id
@@ -257,11 +257,7 @@ pub async fn is_staff_account(db: &PgPool, id: &str) -> Result<bool, sqlx::Error
 
 /// #871: a learner's data is for the learner, for staff, and for a teacher who
 /// owns a course the learner is enrolled in as a student.
-pub async fn may_read_student(
-    db: &PgPool,
-    actor: &User,
-    target: &str,
-) -> Result<bool, sqlx::Error> {
+pub async fn may_read_student(db: &Db, actor: &User, target: &str) -> Result<bool, sqlx::Error> {
     if actor.id == target || actor.is_staff() {
         return Ok(true);
     }

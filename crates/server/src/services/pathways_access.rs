@@ -12,9 +12,8 @@ use std::sync::LazyLock;
 
 use aws_lc_rs::digest;
 use serde::Serialize;
-use sqlx::PgPool;
 
-use crate::db::{Date, Json};
+use crate::db::{Date, Db, Json};
 use crate::http::reply::{Stop, refuse};
 use crate::http::route::Req;
 use crate::js::{self, Js};
@@ -299,7 +298,7 @@ impl Scope {
 
     /// Per learner, how far each visible milestone got: all that counts and
     /// averages need, without the work itself.
-    pub async fn marks(&self, db: &PgPool) -> Result<Vec<Vec<Mark>>, sqlx::Error> {
+    pub async fn marks(&self, db: &Db) -> Result<Vec<Vec<Mark>>, sqlx::Error> {
         struct Row {
             id: String,
             userId: String,
@@ -360,7 +359,7 @@ impl Scope {
     /// Per learner, their visible milestones in full.
     pub async fn milestones(
         &self,
-        db: &PgPool,
+        db: &Db,
         which: Which<'_>,
     ) -> Result<Vec<Vec<Visible>>, sqlx::Error> {
         let boundaries = || self.learners.iter().flat_map(|l| &l.tracks);

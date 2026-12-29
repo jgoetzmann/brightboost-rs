@@ -9,11 +9,14 @@ use crate::{
     corpus::{Scenario, Spec},
     http::{Client, Request, Response},
     pgproxy::PgProxy,
+    pooler::Pooler,
     recorder::{Lose, Recorder, SLACK_PATH, Sent},
     rows::Tracker,
     world::{CRATE_DIR, SESSION_SECRET, World, now_ms},
 };
 
+/// Tells a server that its connection is a pooler's in transaction mode.
+const BY_POOLER: &str = "&pgbouncer=true";
 const START_LIMIT: Duration = Duration::from_secs(30);
 const STOP_LIMIT: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(5);
@@ -75,6 +78,8 @@ pub struct Side {
     pub database: Option<String>,
     pub tracker: Option<Tracker>,
     pub proxy: Option<PgProxy>,
+    /// Kept because it stops when it is dropped.
+    _pooler: Option<Pooler>,
     pub recorder: Option<Recorder>,
     /// What the recorder heard so far.
     heard: Vec<Sent>,
@@ -178,6 +183,7 @@ impl Side {
                 database: None,
                 tracker: None,
                 proxy: None,
+                _pooler: None,
                 recorder: None,
                 heard: Vec::new(),
                 boot: (0, 0),
@@ -192,9 +198,20 @@ impl Side {
         let pg = &world.settings.postgres;
         let database = world.clone_database(shuffled).await?;
         let tracker = Tracker::open(&pg.url(&database), &world.template).await?;
-        let proxy = PgProxy::start(world.listen().await?, pg.address().to_owned(), rewrite)?;
+        let pooler = if world.settings.pooler {
+            let listener = world.listen().await?;
+            Some(Pooler::start(listener, pg.address().to_owned())?)
+        } else {
+            None
+        };
+        let upstream = pooler.as_ref().map_or_else(
+            || pg.address().to_owned(),
+            |pooler| format!("127.0.0.1:{}", pooler.port),
+        );
+        let proxy = PgProxy::start(world.listen().await?, upstream, rewrite)?;
         let recorder = Recorder::start(world.listen().await?, world.listen().await?, lose)?;
         let mut ports = vec![proxy.port, recorder.smtp_port, recorder.http_port];
+        ports.extend(pooler.as_ref().map(|pooler| pooler.port));
         let mut port = async || -> Result<u16> {
             let port = world.listen().await?.local_addr()?.port();
             ports.push(port);
@@ -203,7 +220,7 @@ impl Side {
         let own = port().await?;
         let mut vars = production(
             (own, recorder.smtp_port, recorder.http_port),
-            pg.url_through(proxy.port, &database),
+            pg.url_through(proxy.port, &database) + if pooler.is_some() { BY_POOLER } else { "" },
         );
         vars.extend(env.set.clone());
         vars.retain(|k, _| !env.unset.contains(k));
@@ -234,6 +251,7 @@ impl Side {
             database: Some(database),
             tracker: Some(tracker),
             proxy: Some(proxy),
+            _pooler: pooler,
             recorder: Some(recorder),
             heard: Vec::new(),
             boot: (now_ms(), 0),

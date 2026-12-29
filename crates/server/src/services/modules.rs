@@ -9,9 +9,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
-use sqlx::PgPool;
 
-use crate::db::now_ms;
+use crate::db::{Db, now_ms};
 use crate::http::encode::Stored;
 
 const TTL_MS: i64 = 5 * 60 * 1000;
@@ -171,7 +170,7 @@ impl Modules {
     }
 
     /// Published modules, or those of one level.
-    pub async fn list(&self, db: &PgPool, level: Option<&str>) -> Result<Arc<Stored>, sqlx::Error> {
+    pub async fn list(&self, db: &Db, level: Option<&str>) -> Result<Arc<Stored>, sqlx::Error> {
         let now = now_ms();
         if let Some(list) = self.caches().list.as_mut().filter(|l| l.until_ms > now) {
             return Ok(list.of(level));
@@ -194,7 +193,7 @@ impl Modules {
         Ok(answer)
     }
 
-    pub async fn whole(&self, db: &PgPool, slug: &str) -> Result<Option<Arc<Kept>>, sqlx::Error> {
+    pub async fn whole(&self, db: &Db, slug: &str) -> Result<Option<Arc<Kept>>, sqlx::Error> {
         let now = now_ms();
         if let Some(kept) = live(&mut self.caches().whole, slug, now) {
             return Ok(Some(kept));
@@ -214,11 +213,7 @@ impl Modules {
     }
 
     /// The module without its activities' content.
-    pub async fn structure(
-        &self,
-        db: &PgPool,
-        slug: &str,
-    ) -> Result<Option<Arc<Kept>>, sqlx::Error> {
+    pub async fn structure(&self, db: &Db, slug: &str) -> Result<Option<Arc<Kept>>, sqlx::Error> {
         let now = now_ms();
         {
             let mut caches = self.caches();
@@ -285,7 +280,7 @@ fn without_content(module: &Module) -> Module {
     module
 }
 
-async fn load(db: &PgPool, slug: &str, whole: bool) -> Result<Option<Module>, sqlx::Error> {
+async fn load(db: &Db, slug: &str, whole: bool) -> Result<Option<Module>, sqlx::Error> {
     let found = sqlx::query!(
         r#"SELECT id, slug, title, description, level, published FROM "Module" WHERE slug = $1"#,
         slug

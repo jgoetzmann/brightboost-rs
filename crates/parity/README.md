@@ -44,11 +44,14 @@ the template holds, or that fails a check, is compared as it is.
 **Statements** are counted on the wire to Postgres. An answer below 400 that takes more than Node's fails the run
 when the right side is not Node. A refusal may take more: the port may read beside the session check.
 
+`--pooler` runs both servers with `pgbouncer=true` behind a pooler of our own, which makes the connection forget
+everything after every transaction. Statements are not counted then.
+
 ## Limits
 
 - Order that no query asks for comes from how Postgres stores rows. Both databases are stored alike, never analysed
-  again and never tidied, so equal queries give equal order. `--shuffle` stores the right one in another order and shows which answers
-  depend on it. Keep sort keys in fixtures distinct.
+  again and never tidied, so equal queries give equal order. `--shuffle` stores the right one in another order and shows
+  which answers depend on it. Keep sort keys in fixtures distinct.
 - Times are checked to the request, not to the millisecond.
 - Requests sent at once are compared as a set, because which one wins is chance. Where even the set is chance, the
   case says what must be true afterwards instead (`chance`, `holds`).

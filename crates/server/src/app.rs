@@ -8,11 +8,10 @@ use axum::body::Body;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, Request, header};
 use axum::response::Response;
-use sqlx::PgPool;
 
 use crate::auth;
 use crate::config::{Config, Mode};
-use crate::db;
+use crate::db::{self, Db};
 use crate::http::limit::{Limiter, Limits, client_ip, ip_key};
 use crate::http::proxy::Upstream;
 use crate::http::reply::{Reply, Stop, withhold_credentials};
@@ -29,7 +28,7 @@ use crate::services::outbound::Outbound;
 #[derive(Debug)]
 pub struct App {
     pub config: Config,
-    pub db: PgPool,
+    pub db: Db,
     pub limits: Limits,
     pub ready: Ready,
     pub modules: Modules,
@@ -44,7 +43,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(config: Config, db: PgPool) -> Result<Arc<Self>, String> {
+    pub fn new(config: Config, db: Db) -> Result<Arc<Self>, String> {
         let upstream = config.upstream.as_deref().map(Upstream::new).transpose()?;
         let ours = |route: &Route| {
             !config

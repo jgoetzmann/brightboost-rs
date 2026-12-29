@@ -47,6 +47,8 @@ if the handler never asked, the pipeline asks before the answer goes out.
 - One statement where one is enough: a common table expression finds, checks, changes and says which of these failed.
 - Several belong in `db::in_time`, which undoes them after 5 seconds, as Prisma does. Lock first, then read what decides
   in a new statement: the locking one still sees the rows as they were.
+- Never rely on two statements outside a transaction reaching the same connection: behind a pooler they may not
+  (`db::Db`).
 - Inside a transaction, use only its connection. A second one from the pool can wait for ever.
 - Lock `Progress`, then `Avatar`, then abilities.
 

@@ -1,12 +1,20 @@
-//! The pool, and the two values Prisma's client makes itself: ids and dates.
+//! The database, and the two values Prisma's client makes itself: ids and dates.
 
 use std::str::FromStr;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use futures_util::future::BoxFuture;
+use futures_util::stream::{self, BoxStream};
+use futures_util::{StreamExt, TryStreamExt};
 use serde::{Serialize, Serializer};
-use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions};
-use sqlx::{ConnectOptions, PgConnection};
+use sqlx::postgres::{
+    PgConnectOptions, PgPool, PgPoolOptions, PgQueryResult, PgRow, PgStatement, PgTypeInfo,
+};
+use sqlx::{
+    ConnectOptions, Describe, Either, Error, Execute, Executor, PgConnection, PgTransaction,
+    Postgres, SqlStr,
+};
 use time::PrimitiveDateTime;
 
 use crate::http::reply::Stop;
@@ -33,26 +41,143 @@ fn default_connections() -> u32 {
     u32::try_from(cores * 2 + 1).unwrap_or(1)
 }
 
-/// Splits what Prisma alone reads off a `DATABASE_URL`.
-fn split_url(url: &str) -> (String, Option<u32>) {
-    let Some((base, query)) = url.split_once('?') else {
-        return (url.to_owned(), None);
-    };
-    let mut limit = None;
-    let kept: Vec<&str> = query
-        .split('&')
-        .filter(|pair| {
+/// A `DATABASE_URL`, taken apart.
+pub struct Address {
+    pub connect: PgConnectOptions,
+    /// How many connections it allows.
+    limit: Option<u32>,
+    /// `pgbouncer=true`: see [`Db`].
+    pooler: bool,
+}
+
+impl FromStr for Address {
+    type Err = Error;
+
+    fn from_str(url: &str) -> Result<Self, Error> {
+        let (base, query) = url.split_once('?').unwrap_or((url, ""));
+        let (mut limit, mut pooler) = (None, false);
+        let pairs = query.split('&').filter(|pair| {
             let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-            if name == "connection_limit" {
-                limit = value.parse().ok().filter(|n| *n > 0);
+            match name {
+                "connection_limit" => limit = value.parse().ok().filter(|n| *n > 0),
+                "pgbouncer" => pooler = value == "true",
+                _ => {}
             }
-            !PRISMA_ONLY.contains(&name)
+            !pair.is_empty() && !PRISMA_ONLY.contains(&name)
+        });
+        let kept: Vec<&str> = pairs.collect();
+        let connect = PgConnectOptions::from_str(&format!("{base}?{}", kept.join("&")))?
+            .application_name("brightboost")
+            .disable_statement_logging();
+        Ok(Self {
+            // Without a cache, statements have no names that could clash.
+            connect: if pooler {
+                connect.statement_cache_capacity(0)
+            } else {
+                connect
+            },
+            limit,
+            pooler,
         })
-        .collect();
-    if kept.is_empty() {
-        return (base.to_owned(), limit);
     }
-    (format!("{base}?{}", kept.join("&")), limit)
+}
+
+/// The database. A statement given to it runs by itself, on any connection.
+///
+/// Behind a pooler in transaction mode a connection is ours for one transaction
+/// at a time, and `sqlx` sends a statement in two steps, first its text and then
+/// its values. Between them the pooler may give the connection to someone else,
+/// whose values would then meet our statement. So there each statement gets a
+/// transaction of its own, as with Prisma. That takes four trips to the database
+/// instead of one, which is why a pooler in session mode is the better choice.
+#[derive(Clone, Debug)]
+pub struct Db {
+    pool: PgPool,
+    pooler: bool,
+}
+
+type Step = Either<PgQueryResult, PgRow>;
+
+impl Db {
+    /// Connects lazily, so the server listens while the database is still away.
+    pub fn new(url: &str, wait: Duration) -> Result<Self, Error> {
+        let address: Address = url.parse()?;
+        let pool = PgPoolOptions::new()
+            .max_connections(address.limit.unwrap_or_else(default_connections))
+            .acquire_timeout(wait)
+            // A ping before every request would double its trips to the database.
+            .test_before_acquire(false)
+            .connect_lazy_with(address.connect);
+        Ok(Self {
+            pool,
+            pooler: address.pooler,
+        })
+    }
+
+    pub async fn begin(&self) -> Result<PgTransaction<'static>, Error> {
+        self.pool.begin().await
+    }
+
+    pub async fn close(&self) {
+        self.pool.close().await;
+    }
+}
+
+impl<'c> Executor<'c> for &Db {
+    type Database = Postgres;
+
+    fn fetch_many<'e, 'q: 'e, E>(self, query: E) -> BoxStream<'e, Result<Step, Error>>
+    where
+        'c: 'e,
+        E: 'q + Execute<'q, Postgres>,
+    {
+        if !self.pooler {
+            return self.pool.fetch_many(query);
+        }
+        let pool = self.pool.clone();
+        let steps = async move {
+            let mut tx = pool.begin().await?;
+            let steps: Vec<Step> = tx.fetch_many(query).try_collect().await?;
+            tx.commit().await?;
+            Ok::<_, Error>(stream::iter(steps.into_iter().map(Ok)))
+        };
+        stream::once(steps).try_flatten().boxed()
+    }
+
+    fn fetch_optional<'e, 'q: 'e, E>(self, query: E) -> BoxFuture<'e, Result<Option<PgRow>, Error>>
+    where
+        'c: 'e,
+        E: 'q + Execute<'q, Postgres>,
+    {
+        if !self.pooler {
+            return self.pool.fetch_optional(query);
+        }
+        let pool = self.pool.clone();
+        Box::pin(async move {
+            let mut tx = pool.begin().await?;
+            let row = tx.fetch_optional(query).await?;
+            tx.commit().await?;
+            Ok(row)
+        })
+    }
+
+    fn prepare_with<'e>(
+        self,
+        sql: SqlStr,
+        parameters: &'e [PgTypeInfo],
+    ) -> BoxFuture<'e, Result<PgStatement, Error>>
+    where
+        'c: 'e,
+    {
+        self.pool.prepare_with(sql, parameters)
+    }
+
+    fn describe<'e>(self, sql: SqlStr) -> BoxFuture<'e, Result<Describe<Postgres>, Error>>
+    where
+        'c: 'e,
+    {
+        self.pool.describe(sql)
+    }
 }
 
 /// How long a transaction may take. One that waits longer for a lock is undone
@@ -77,8 +202,8 @@ pub async fn within<T>(
 /// refusal is answered after its locks are gone, as Node does: a transaction that
 /// is merely dropped is undone some time after the answer, and the caller's next
 /// request could wait for it.
-pub async fn transaction<T, E: From<sqlx::Error>>(
-    db: &PgPool,
+pub async fn transaction<T, E: From<Error>>(
+    db: &Db,
     work: impl AsyncFnOnce(&mut PgConnection) -> Result<T, E>,
 ) -> Result<T, E> {
     let mut tx = db.begin().await?;
@@ -90,20 +215,6 @@ pub async fn transaction<T, E: From<sqlx::Error>>(
         eprintln!("A transaction could not be undone: {error}");
     }
     done
-}
-
-/// Connects lazily, so the server listens while the database is still away.
-pub fn pool(url: &str, wait: Duration) -> Result<PgPool, sqlx::Error> {
-    let (url, limit) = split_url(url);
-    let options = PgConnectOptions::from_str(&url)?
-        .application_name("brightboost")
-        .disable_statement_logging();
-    Ok(PgPoolOptions::new()
-        .max_connections(limit.unwrap_or_else(default_connections))
-        .acquire_timeout(wait)
-        // A ping before every request would double its trips to the database.
-        .test_before_acquire(false)
-        .connect_lazy_with(options))
 }
 
 /// `Date.now()`.
@@ -283,20 +394,27 @@ fn base36(mut n: u64, width: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Date, cuid, split_url, uuid_v4, uuid_v7};
+    use sqlx::postgres::PgSslMode;
+
+    use super::{Address, Date, cuid, uuid_v4, uuid_v7};
 
     #[test]
-    fn prismas_url_parameters_are_taken_out() {
-        let split = |url| split_url(url);
-        assert_eq!(split("postgres://h/db"), ("postgres://h/db".into(), None));
-        assert_eq!(
-            split("postgres://h/db?schema=public&connection_limit=7&sslmode=require"),
-            ("postgres://h/db?sslmode=require".into(), Some(7))
-        );
-        assert_eq!(
-            split("postgres://h/db?pgbouncer=true"),
-            ("postgres://h/db".into(), None)
-        );
+    fn prismas_url_parameters_are_understood() {
+        let read = |query| {
+            let url = format!("postgres://h/db{query}");
+            let address: Address = url.parse().expect("an address");
+            let database = address.connect.get_database().map(str::to_owned);
+            assert_eq!(database.as_deref(), Some("db"), "{query}");
+            let tls = matches!(address.connect.get_ssl_mode(), PgSslMode::Require);
+            (address.limit, address.pooler, tls)
+        };
+        assert_eq!(read(""), (None, false, false));
+        let all = "?schema=public&connection_limit=7&sslmode=require&pool_timeout=3";
+        assert_eq!(read(all), (Some(7), false, true));
+        assert_eq!(read("?connection_limit=0"), (None, false, false));
+        assert_eq!(read("?pgbouncer=true"), (None, true, false));
+        assert_eq!(read("?pgbouncer=false"), (None, false, false));
+        assert_eq!(read("?sslmode=require&pgbouncer=true"), (None, true, true));
     }
 
     #[test]

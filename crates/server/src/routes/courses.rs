@@ -4,11 +4,10 @@ use std::sync::LazyLock;
 
 use indexmap::IndexMap;
 use serde::Serialize;
-use sqlx::PgPool;
 
 use super::schemas::{BANDS, parsed};
 use crate::auth::Role;
-use crate::db::{Date, cuid, now_ms, transaction};
+use crate::db::{Date, Db, cuid, now_ms, transaction};
 use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
 use crate::http::route::{Req, Route, delete, get, post, put};
 use crate::js::{self, Js, Obj};
@@ -509,7 +508,7 @@ async fn remove(req: Req) -> Answer {
 ///
 /// Accepting a home invitation locks the enrollment before the invitation, so an
 /// invitation is touched only after the enrollments are gone (#872).
-async fn delete_all(db: &PgPool, course: &str, teacher: &str) -> Result<(), sqlx::Error> {
+async fn delete_all(db: &Db, course: &str, teacher: &str) -> Result<(), sqlx::Error> {
     transaction(db, async |tx| {
         sqlx::query!(
             r#"DELETE FROM "PulseResponse" WHERE "courseId" = $1"#,

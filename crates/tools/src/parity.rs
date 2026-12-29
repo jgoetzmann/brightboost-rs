@@ -31,6 +31,7 @@ pub const OPTIONS: &[&str] = &[
     "prefix",
     "ports",
     "shuffle",
+    "pooler",
     "all",
     "show",
 ];
@@ -62,6 +63,7 @@ pub fn settings(args: &Args) -> Result<(Settings, Option<Cluster>)> {
         prefix,
         ports: from.parse()?..=to.parse()?,
         shuffle: args.has("shuffle"),
+        pooler: args.has("pooler"),
     };
     Ok((settings, cluster))
 }
@@ -188,7 +190,9 @@ pub fn parity(args: &Args) -> Result<bool> {
     }
     let whole = args.words.is_empty();
     let (root, ledger) = (setup.settings.root.clone(), setup.ledger.clone());
-    let budgeted = setup.options.right != Target::Node;
+    // Behind a pooler every statement brings its transaction along, on Node several.
+    let pooler = setup.settings.pooler;
+    let budgeted = setup.options.right != Target::Node && !pooler;
     let report = block_on(replay(setup))?;
     let mut good = print(&report, args.has("all"));
     if budgeted && !report.dearer.is_empty() {
@@ -196,9 +200,11 @@ pub fn parity(args: &Args) -> Result<bool> {
         good = false;
     }
     if args.has("write-statements") {
-        if !whole || !good {
+        if !whole || !good || pooler {
             return Err(
-                "statement counts are written from a whole corpus without differences".into(),
+                "statement counts are written from a whole corpus without differences \
+                        and without a pooler"
+                    .into(),
             );
         }
         let mut new = (*ledger).clone();

@@ -8,6 +8,7 @@ pub mod http;
 pub mod ledger;
 pub mod pgproxy;
 pub mod plant;
+pub mod pooler;
 pub mod postgres;
 pub mod recorder;
 pub mod rows;

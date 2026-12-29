@@ -4,10 +4,9 @@
 use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
 
 use super::pathways_access::Scope;
-use crate::db::{Date, now_ms};
+use crate::db::{Date, Db, now_ms};
 use crate::js;
 
 const WEEK_MS: i64 = 7 * 24 * 60 * 60 * 1000;
@@ -182,7 +181,7 @@ pub struct Summary {
 
 /// XP, levels and badges count from each learner's acceptance: membership is no
 /// consent to what came before. Streaks and today's goals are about now.
-pub async fn summarize(db: &PgPool, scope: Scope) -> Result<Summary, sqlx::Error> {
+pub async fn summarize(db: &Db, scope: Scope) -> Result<Summary, sqlx::Error> {
     if scope.learners.is_empty() {
         return Ok(Summary::default());
     }

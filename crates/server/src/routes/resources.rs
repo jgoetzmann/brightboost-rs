@@ -2,10 +2,9 @@
 //! Spanish. `data/print.html` is the page a teacher prints.
 
 use serde::Serialize;
-use sqlx::PgPool;
 
 use crate::auth::Role;
-use crate::db::Date;
+use crate::db::{Date, Db};
 use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
 use crate::http::route::{Req, Route, get};
 use crate::js::{self, Js};
@@ -100,7 +99,7 @@ async fn list(req: Req) -> Answer {
     Ok(Reply::ok(&resources.collect::<Vec<_>>()))
 }
 
-async fn find(db: &PgPool, id: &str) -> Result<Option<Resource>, sqlx::Error> {
+async fn find(db: &Db, id: &str) -> Result<Option<Resource>, sqlx::Error> {
     sqlx::query_as!(
         Resource,
         r#"SELECT id, title, description, type AS "type!", "moduleSlug", category, "contentHtml",

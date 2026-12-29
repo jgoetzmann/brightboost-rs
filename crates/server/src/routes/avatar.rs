@@ -7,9 +7,8 @@ use brightboost_shared::progression::advanced::{
 };
 use brightboost_shared::progression::stem_set_ids::STEM_SET_3_IDS;
 use serde::Serialize;
-use sqlx::PgPool;
 
-use crate::db::{self, Json, cuid};
+use crate::db::{self, Db, Json, cuid};
 use crate::http::reply::{Answer, OrFail, Reply, Stop};
 use crate::http::route::{By, Req, Route, get, post};
 use crate::js::Js;
@@ -248,7 +247,7 @@ async fn specialize(req: Req) -> Answer {
 /// Of several choices at once one is made: only a GENERAL avatar can take it.
 /// The flag says whether the avatar is new.
 async fn choose(
-    db: &PgPool,
+    db: &Db,
     student: &str,
     archetype: &str,
 ) -> Result<Option<(Option<WithAbilities>, bool)>, Stop> {
