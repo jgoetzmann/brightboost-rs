@@ -308,6 +308,29 @@ async fn of_course(req: Req) -> Answer {
 
 /// `a.localeCompare(b)` in English, as Node sorts names.
 fn compare_names(a: &str, b: &str) -> Ordering {
+    // Most names are plain letters: a space before digits before letters, and
+    // case only decides between equals, small first. The collator needs some
+    // 3,000 instructions to say so, more than anything else in the report.
+    let plain = |name: &str| {
+        let mut bytes = name.bytes();
+        bytes.all(|b| b == b' ' || b.is_ascii_alphanumeric())
+    };
+    if plain(a) && plain(b) {
+        let folded = |name: &str| name.to_ascii_lowercase();
+        let swapped = |b: u8| {
+            if b.is_ascii_lowercase() {
+                b & !0x20
+            } else {
+                b | 0x20
+            }
+        };
+        let small_first = || a.bytes().map(swapped).cmp(b.bytes().map(swapped));
+        return folded(a).cmp(&folded(b)).then_with(small_first);
+    }
+    collator().map_or_else(|| a.cmp(b), |english| english.compare(a, b))
+}
+
+fn collator() -> Option<&'static CollatorBorrowed<'static>> {
     static ENGLISH: LazyLock<Option<CollatorBorrowed<'static>>> = LazyLock::new(|| {
         Collator::try_new(
             icu_locale_core::locale!("en").into(),
@@ -315,10 +338,7 @@ fn compare_names(a: &str, b: &str) -> Ordering {
         )
         .ok()
     });
-    match &*ENGLISH {
-        Some(collator) => collator.compare(a, b),
-        None => a.cmp(b),
-    }
+    ENGLISH.as_ref()
 }
 
 #[derive(Default, Serialize)]
@@ -389,28 +409,15 @@ impl Side {
         });
         (count > 0).then(|| one_decimal(sum / count as f64))
     }
-
-    fn answers(&self) -> impl Iterator<Item = &Js> {
-        let answers = self.attempts.iter().filter_map(|a| a.answers.as_arr());
-        answers.flatten()
-    }
-
-    /// The share of answers tagged with a skill that were right.
-    fn correct_rate(&self, tag: &Js) -> Option<f64> {
-        let tagged = self.answers().filter(|answer| tag_of(answer) == *tag);
-        let (mut right, mut all) = (0.0, 0.0);
-        for answer in tagged {
-            all += 1.0;
-            right += f64::from(u8::from(answer.get("isCorrect").is_some_and(Js::truthy)));
-        }
-        (all > 0.0).then(|| percent(right / all))
-    }
 }
 
-/// `answer.skillTag ?? "unknown"`.
-fn tag_of(answer: &Js) -> Js {
-    let tag = answer.get("skillTag").filter(|tag| !tag.is_null());
-    tag.cloned().unwrap_or_else(|| "unknown".into())
+/// What came in for one skill, before and after.
+struct Tally<'a> {
+    tag: &'a Js,
+    /// Right answers and all answers.
+    before: (f64, f64),
+    after: (f64, f64),
+    questions: Vec<Option<&'a Js>>,
 }
 
 fn change(before: Option<f64>, after: Option<f64>) -> Option<f64> {
@@ -526,26 +533,47 @@ async fn growth(req: Req) -> Answer {
         .collect();
     students.sort_by(|a, b| compare_names(&a.name, &b.name));
 
-    let mut tags: Vec<Js> = Vec::new();
-    for answer in pre.answers().chain(post.answers()) {
-        let tag = tag_of(answer);
-        if !tags.contains(&tag) {
-            tags.push(tag);
+    let unknown = Js::from("unknown");
+    let mut tallies: Vec<Tally<'_>> = Vec::new();
+    for (side, is_before) in [(&pre, true), (&post, false)] {
+        let answers = side.attempts.iter().filter_map(|a| a.answers.as_arr());
+        for answer in answers.flatten() {
+            let own = answer.get("skillTag").filter(|tag| !tag.is_null());
+            let tag = own.unwrap_or(&unknown);
+            let at = tallies.iter().position(|tally| tally.tag == tag);
+            let at = at.unwrap_or_else(|| {
+                tallies.push(Tally {
+                    tag,
+                    before: (0.0, 0.0),
+                    after: (0.0, 0.0),
+                    questions: Vec::new(),
+                });
+                tallies.len() - 1
+            });
+            let tally = &mut tallies[at];
+            let (right, all) = if is_before {
+                &mut tally.before
+            } else {
+                &mut tally.after
+            };
+            *all += 1.0;
+            *right += f64::from(u8::from(answer.get("isCorrect").is_some_and(Js::truthy)));
+            // An answer without a tag counts for "unknown", its question does not.
+            let question = answer.get("questionId");
+            if own.is_some() && !tally.questions.contains(&question) {
+                tally.questions.push(question);
+            }
         }
     }
-    let skills = tags.into_iter().map(|tag| {
-        let answers = pre.answers().chain(post.answers());
-        let questions: HashSet<Vec<u8>> = answers
-            .filter(|answer| answer.get("skillTag") == Some(&tag))
-            .map(|answer| js::stringify(&answer.get("questionId")))
-            .collect();
-        let (before, after) = (pre.correct_rate(&tag), post.correct_rate(&tag));
+    let skills = tallies.into_iter().map(|tally| {
+        let rate = |(right, all): (f64, f64)| (all > 0.0).then(|| percent(right / all));
+        let (before, after) = (rate(tally.before), rate(tally.after));
         Skill {
+            skillTag: tally.tag.clone(),
             preCorrectRate: before,
             postCorrectRate: after,
             delta: change(before, after),
-            questionCount: questions.len(),
-            skillTag: tag,
+            questionCount: tally.questions.len(),
         }
     });
     let skills = skills.collect();
@@ -869,7 +897,7 @@ async fn questions(req: Req) -> Answer {
 
 #[cfg(test)]
 mod tests {
-    use super::compare_names;
+    use super::{collator, compare_names};
 
     #[test]
     fn names_sort_as_node_sorts_them() {
@@ -881,5 +909,22 @@ mod tests {
             "_x", "10", "9", "ana", "Andy", "Ángel", "emil", "Emil", "émile", "Ñu", "nz", "Zoe",
         ];
         assert_eq!(names, node);
+    }
+
+    #[test]
+    fn plain_names_need_no_collator() {
+        let english = collator().expect("English is built in");
+        let parts = ["", " ", "a", "A", "b", "B", "z", "Z", "0", "9", "ch", "Ch"];
+        let mut names = Vec::new();
+        for a in parts {
+            for b in parts {
+                names.extend(parts.map(|c| format!("{a}{b}{c}")));
+            }
+        }
+        for a in &names {
+            for b in &names {
+                assert_eq!(compare_names(a, b), english.compare(a, b), "{a:?} {b:?}");
+            }
+        }
     }
 }

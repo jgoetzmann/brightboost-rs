@@ -186,6 +186,6 @@ async fn sign_in(req: Req) -> Answer {
             preferredLanguage: found.preferredLanguage,
             homeAccessEnabled: found.homeAccessEnabled,
         },
-        token: auth::issue(&user, &req.app.config.session_secret, now_ms() / 1000),
+        token: auth::issue(&user, &req.app.session_key, now_ms() / 1000),
     }))
 }

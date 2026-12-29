@@ -4,6 +4,7 @@
 use std::{borrow::Cow, fmt::Write as _, io};
 
 use indexmap::IndexMap;
+use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Serialize, Serializer, ser::SerializeMap};
 
 /// A parsed JSON value. `undefined` is `Option::None` around it.
@@ -473,7 +474,70 @@ const LONE_SURROGATE: char = '\0';
 
 /// `JSON.parse(text)`, or the message of the `SyntaxError` Node 20 throws.
 /// Lone `\ud800` escapes become [`LONE_SURROGATE`].
+///
+/// `serde_json` reads what nearly every text is, several times faster than the
+/// parser below. What it refuses is read again by that one, which knows V8's
+/// words and takes deeper nesting, `1e999` and halves of characters.
 pub fn parse(text: &str) -> Parse<Js> {
+    serde_json::from_str(text).or_else(|_| parse_as_v8(text))
+}
+
+impl<'de> Deserialize<'de> for Js {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        from.deserialize_any(AnyJs)
+    }
+}
+
+struct AnyJs;
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a number is a double in JavaScript"
+)]
+impl<'de> Visitor<'de> for AnyJs {
+    type Value = Js;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("JSON")
+    }
+    fn visit_unit<E>(self) -> Result<Js, E> {
+        Ok(Js::Null)
+    }
+    fn visit_bool<E>(self, v: bool) -> Result<Js, E> {
+        Ok(Js::Bool(v))
+    }
+    fn visit_i64<E>(self, v: i64) -> Result<Js, E> {
+        Ok(Js::Num(v as f64))
+    }
+    fn visit_u64<E>(self, v: u64) -> Result<Js, E> {
+        Ok(Js::Num(v as f64))
+    }
+    fn visit_f64<E>(self, v: f64) -> Result<Js, E> {
+        Ok(Js::Num(v))
+    }
+    fn visit_str<E>(self, v: &str) -> Result<Js, E> {
+        Ok(Js::Str(v.to_owned()))
+    }
+    fn visit_string<E>(self, v: String) -> Result<Js, E> {
+        Ok(Js::Str(v))
+    }
+    fn visit_seq<A: SeqAccess<'de>>(self, mut from: A) -> Result<Js, A::Error> {
+        let mut items = Vec::new();
+        while let Some(item) = from.next_element()? {
+            items.push(item);
+        }
+        Ok(Js::Arr(items))
+    }
+    fn visit_map<A: MapAccess<'de>>(self, mut from: A) -> Result<Js, A::Error> {
+        let mut object = Obj::new();
+        while let Some((key, value)) = from.next_entry::<String, Js>()? {
+            object.set(key, value);
+        }
+        Ok(Js::Obj(object))
+    }
+}
+
+fn parse_as_v8(text: &str) -> Parse<Js> {
     let src: Vec<char> = text.chars().collect();
     let mut p = Parser {
         src: &src,
@@ -495,6 +559,12 @@ pub fn parse(text: &str) -> Parse<Js> {
 /// What body-parser says when a body does not start with `{` or `[`: V8's
 /// message for that character, wherever it stands after the white space.
 pub fn strict_error(text: &str) -> Option<String> {
+    if text
+        .trim_start_matches([' ', '\t', '\n', '\r'])
+        .starts_with(['{', '['])
+    {
+        return None;
+    }
     let src: Vec<char> = text.chars().collect();
     let mut p = Parser {
         src: &src,
@@ -799,10 +869,55 @@ fn push_unit(out: &mut String, high: &mut Option<u16>, unit: u16) {
     }
 }
 
-/// Rewrites Postgres `jsonb::text` as `JSON.stringify` would print the parsed
-/// value: no spaces, JavaScript numbers, array-index keys first.
+/// The value of a `jsonb::text`.
 pub fn from_pg_json(text: &str) -> Js {
     parse(text).unwrap_or(Js::Null)
+}
+
+/// Rewrites a `jsonb::text` as `JSON.stringify` prints its value: without
+/// spaces, and numbers as JavaScript spells them. Strings are the same in both.
+/// `None` when a key may be an array index, which JavaScript lists first, or a
+/// number is too large for it.
+pub fn respell_pg_json(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(byte) = bytes.get(at) {
+        let from = at;
+        at += 1;
+        match byte {
+            b' ' => {}
+            b'"' => {
+                while bytes.get(at).is_some_and(|b| *b != b'"') {
+                    at += if bytes[at] == b'\\' { 2 } else { 1 };
+                }
+                at += 1;
+                if bytes[from + 1].is_ascii_digit() && bytes.get(at) == Some(&b':') {
+                    return None;
+                }
+                out.push_str(text.get(from..at)?);
+            }
+            b'-' | b'0'..=b'9' => {
+                let more = |b: &u8| matches!(b, b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-');
+                while bytes.get(at).is_some_and(more) {
+                    at += 1;
+                }
+                let digits = &text[from..at];
+                // Whole and below 2^53: both spell it alike.
+                if at - from <= 15 && digits.bytes().all(|b| b.is_ascii_digit()) {
+                    out.push_str(digits);
+                    continue;
+                }
+                let number: f64 = digits.parse().ok()?;
+                if number.is_infinite() {
+                    return None;
+                }
+                out.push_str(ryu_js::Buffer::new().format(number));
+            }
+            _ => out.push(char::from(*byte)),
+        }
+    }
+    Some(out)
 }
 
 /// Joins values the way Zod prints options: `'a' | 'b'`.

@@ -7,6 +7,16 @@ step = [
 ]
 
 [[scenario]]
+name = "an admin who is one no longer"
+as = "admin"
+step = [
+  { sql = """UPDATE "User" SET role = 'teacher' WHERE id = 'px-admin'""" },
+  { get = ["/api/experiments", "/api/experiments/px-x-1/results", "/api/admin/metrics"], expect = 403 },
+  { post = "/api/experiments", json = { slug = "late", name = "x", hypothesis = "x", metric = "x" }, expect = 403 },
+  { put = "/api/experiments/px-x-1", json = { name = "late" }, expect = 403 },
+]
+
+[[scenario]]
 name = "without the tables"
 step = [
   { sql = 'ALTER TABLE "ExperimentEvent" RENAME TO "ExperimentEvent_off"' },

@@ -2,7 +2,7 @@
 //! the same order: headers, limits, CORS, body, session, route.
 
 use std::net::IpAddr;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::request::Parts;
@@ -40,6 +40,9 @@ pub struct App {
     /// Routes that answer before the session is looked at.
     public: Table,
     private: Table,
+    /// Helmet's headers, on every answer.
+    security: HeaderMap,
+    pub session_key: auth::SessionKey,
     upstream: Option<Upstream>,
     client: Option<Files>,
 }
@@ -73,6 +76,8 @@ impl App {
             signals: Signals::default(),
             public: Table::new(routes::public().into_iter().filter(ours)),
             private: Table::new(routes::private().into_iter().filter(ours)),
+            security: security(config.mode),
+            session_key: auth::session_key(&config.session_secret),
             upstream,
             client,
             db,
@@ -85,9 +90,12 @@ impl App {
     }
 }
 
-/// Helmet 8.1 as configured, and the Permissions-Policy.
-static SECURITY: LazyLock<HeaderMap> = LazyLock::new(|| {
-    [
+/// Helmet 8.1 as configured, and the Permissions-Policy. Outside production,
+/// scripts may also be inline.
+fn security(mode: Mode) -> HeaderMap {
+    // Room for the headers a stage adds: a copy has as much, and need not grow.
+    let mut out = HeaderMap::with_capacity(32);
+    let headers = [
         ("content-security-policy", CSP),
         ("cross-origin-opener-policy", "same-origin"),
         ("cross-origin-resource-policy", "cross-origin"),
@@ -108,16 +116,19 @@ static SECURITY: LazyLock<HeaderMap> = LazyLock::new(|| {
             "geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), \
              accelerometer=(), gyroscope=()",
         ),
-    ]
-    .into_iter()
-    .map(|(name, value)| {
-        (
-            HeaderName::from_static(name),
-            HeaderValue::from_static(value),
-        )
-    })
-    .collect()
-});
+    ];
+    out.extend(headers.map(|(name, value)| {
+        let name = HeaderName::from_static(name);
+        (name, HeaderValue::from_static(value))
+    }));
+    if mode != Mode::Production {
+        let csp = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
+        if let Ok(csp) = HeaderValue::from_str(&csp) {
+            out.insert(header::CONTENT_SECURITY_POLICY, csp);
+        }
+    }
+    out
+}
 
 const CSP: &str = "default-src 'self';img-src 'self' data: cdn.gpteng.co api.dicebear.com \
     stub-bucket.s3.amazonaws.com quantumai.google;script-src 'self' cdn.gpteng.co \
@@ -125,12 +136,6 @@ const CSP: &str = "default-src 'self';img-src 'self' data: cdn.gpteng.co api.dic
     cl-quantum-game.appspot.com;object-src 'none';frame-ancestors 'none';base-uri 'self';\
     form-action 'self';upgrade-insecure-requests;font-src 'self' https: data:;\
     script-src-attr 'none'";
-
-/// Outside production, scripts may also be inline.
-fn development_csp() -> HeaderValue {
-    let csp = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
-    HeaderValue::from_str(&csp).unwrap_or_else(|_| HeaderValue::from_static(CSP))
-}
 
 /// Whether `app.use(mount, …)` sees this path.
 fn under(mount: &str, path: &str) -> bool {
@@ -180,11 +185,8 @@ fn preflight(out: &mut HeaderMap) -> Reply {
 
 pub async fn handle(app: Arc<App>, peer: IpAddr, request: Request<Body>) -> Response {
     let (parts, body) = request.into_parts();
-    let mut out = HeaderMap::with_capacity(32);
-    out.clone_from(&SECURITY);
-    if app.config.mode != Mode::Production {
-        out.insert(header::CONTENT_SECURITY_POLICY, development_csp());
-    }
+    let parts = Arc::new(parts);
+    let mut out = app.security.clone();
     let ip = client_ip(&parts.headers, peer);
     match respond(&app, &parts, ip, body, &mut out).await {
         Ok(Passed::Answered(reply)) => encode::finish(&parts.method, &parts.headers, out, reply),
@@ -200,7 +202,7 @@ enum Passed {
 
 async fn respond(
     app: &Arc<App>,
-    parts: &Parts,
+    parts: &Arc<Parts>,
     ip: String,
     body: Body,
     out: &mut HeaderMap,
@@ -220,7 +222,10 @@ async fn respond(
         return Ok(Passed::Answered(preflight(out)));
     }
     let public = app.public.find(method, path);
-    let private = app.private.find(method, path);
+    let private = match public {
+        Some(_) => None,
+        None => app.private.find(method, path),
+    };
     // What lies below `/context` is counted here, so none of it is Node's.
     let upstream = app.upstream.as_ref().filter(|_| !under("/context", path));
     if let (None, None, Some(upstream)) = (&public, &private, upstream) {
@@ -234,7 +239,7 @@ async fn respond(
         app: app.clone(),
         params: Params::default(),
         query: parts.uri.query().map_or_else(Obj::new, query::parse),
-        headers: parts.headers.clone(),
+        parts: parts.clone(),
         ip,
         body,
         upload: upload.into(),
@@ -258,7 +263,7 @@ async fn respond(
         req.session.settle();
     } else if let Some(token) = auth::bearer(&parts.headers) {
         let now_s = db::now_ms() / 1000;
-        let user = auth::verify(token, &app.config.session_secret, now_s);
+        let user = auth::verify(token, &app.session_key, now_s);
         req.user = Some(user.ok_or_else(auth::invalid_token)?);
     }
     let user = req.user.clone().filter(|_| !dev);
@@ -302,7 +307,7 @@ async fn run(route: &Route, mut req: Req, out: &mut HeaderMap) -> Result<Reply, 
         let mut spend = |limiter: fn(&Limits) -> &Limiter, by: By, req: &Req| {
             let limiter = limiter(&app.limits);
             let key = match by {
-                By::Ip => ip_key(&req.ip),
+                By::Ip => ip_key(&req.ip).into_owned(),
                 By::Account => req.user.as_ref().map_or_else(
                     || "unauthenticated".to_owned(),
                     |u| format!("{}:{}", u.role.as_str(), u.id),
@@ -368,10 +373,17 @@ async fn run(route: &Route, mut req: Req, out: &mut HeaderMap) -> Result<Reply, 
     Ok(reply)
 }
 
+/// #873: the role is read again for every staff call. The session check does it,
+/// since it looks for an account with the token's role: it was made already, or a
+/// route that only reads makes it before anything leaves. Only the development
+/// user has had none.
 async fn staff(app: &App, req: &Req) -> Result<(), Stop> {
     let user = req.user()?;
     if !user.is_staff() {
         return Err(Reply::error(403, "forbidden").into());
+    }
+    if auth::dev_user(&app.config, &req.parts.headers).is_none() {
+        return Ok(());
     }
     match auth::is_staff_account(&app.db, &user.id).await {
         Ok(true) => Ok(()),

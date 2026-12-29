@@ -20,9 +20,11 @@ use crate::js;
 
 /// Smaller bodies travel as they are.
 const THRESHOLD: usize = 1024;
-/// For a body made for one request. Node uses 4, which takes twice as long to
-/// save 3% of the 8 KB of a learner's progress.
-const BROTLI_QUALITY: u32 = 2;
+/// For a body made for one request. Compressing is most of the work on a long
+/// answer. Over the 25 answers of the corpus above the threshold, 1 KB each once
+/// compressed, 1 takes 26 us each and 2 takes 35, for 60 bytes less. Node's 4
+/// takes 65 us and saves 150. From 2 on, 256 KB of tables are also cleared for each.
+const BROTLI_QUALITY: u32 = 1;
 /// 64 KB. A window larger than the body only costs memory to clear.
 const BROTLI_WINDOW: u32 = 16;
 /// Node's window, for bodies that would not fit in the other.
@@ -239,8 +241,12 @@ pub fn is_worth_it(kind: &HeaderValue, length: u64) -> bool {
 fn etag(body: &[u8]) -> Option<HeaderValue> {
     const DIGEST_CHARS: usize = 27;
     let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY, body);
-    let hash = STANDARD_NO_PAD.encode(digest);
-    HeaderValue::from_str(&format!("W/\"{:x}-{}\"", body.len(), &hash[..DIGEST_CHARS])).ok()
+    let mut tag = format!("W/\"{:x}-", body.len());
+    let end = tag.len() + DIGEST_CHARS;
+    STANDARD_NO_PAD.encode_string(digest, &mut tag);
+    tag.truncate(end);
+    tag.push('"');
+    HeaderValue::try_from(tag).ok()
 }
 
 /// `fresh`: the client already holds this version.
@@ -285,6 +291,12 @@ fn compressible(kind: &HeaderValue) -> bool {
 fn vary_on_encoding(headers: &mut HeaderMap) {
     let value = match headers.get(header::VARY).and_then(|v| v.to_str().ok()) {
         None | Some("") => "Accept-Encoding".to_owned(),
+        Some("Origin") => {
+            // What CORS left, on nearly every answer.
+            let both = HeaderValue::from_static("Origin, Accept-Encoding");
+            headers.insert(header::VARY, both);
+            return;
+        }
         Some(have) if have.to_ascii_lowercase().contains("accept-encoding") => return,
         Some(have) => format!("{have}, Accept-Encoding"),
     };

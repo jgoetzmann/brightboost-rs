@@ -52,6 +52,8 @@ if the handler never asked, the pipeline asks before the answer goes out.
   in a new statement: the locking one still sees the rows as they were.
 - Never rely on two statements outside a transaction reaching the same connection: behind a pooler they may not
   (`db::Db`).
+- A connection is kept for the next request only after work that came to its end. After an error or a request that
+  was given up, `sqlx` gets it back and clears it first.
 - Inside a transaction, use only its connection. A second one from the pool can wait for ever.
 - Lock `Progress`, then `Avatar`, then abilities.
 

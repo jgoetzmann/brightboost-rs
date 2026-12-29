@@ -5,7 +5,8 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
-use axum::http::{HeaderMap, Method};
+use axum::http::Method;
+use axum::http::request::Parts;
 
 use super::body::Upload;
 use super::limit::{Limiter, Limits};
@@ -70,7 +71,7 @@ pub struct Req {
     pub app: Arc<App>,
     pub params: Params,
     pub query: Obj,
-    pub headers: HeaderMap,
+    pub parts: Arc<Parts>,
     pub ip: String,
     pub body: Js,
     /// The body, if it is not JSON and nobody has read it.
@@ -155,7 +156,7 @@ impl Req {
 
     /// `req.header(name)`.
     pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers.get(name).and_then(|v| v.to_str().ok())
+        self.parts.headers.get(name).and_then(|v| v.to_str().ok())
     }
 }
 

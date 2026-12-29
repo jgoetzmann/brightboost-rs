@@ -17,8 +17,8 @@ use crate::js::{self, Js};
 /// `sessionVersion` is a Postgres integer.
 const MAX_VERSION: f64 = 2_147_483_647.0;
 const WEEK_SECONDS: i64 = 7 * 24 * 60 * 60;
-/// The only token header this app ever writes.
-const HEADER: &str = r#"{"alg":"HS256","typ":"JWT"}"#;
+/// The only token header this app ever writes: `{"alg":"HS256","typ":"JWT"}` in base64.
+const HEADER: &str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -134,22 +134,28 @@ fn dev(id: &str, role: Role) -> User {
     }
 }
 
-fn sign(secret: &str, text: &str) -> String {
-    let key = hmac::Key::new(hmac::HMAC_SHA256, secret.as_bytes());
-    URL_SAFE_NO_PAD.encode(hmac::sign(&key, text.as_bytes()))
+/// `SESSION_SECRET`, ready to sign with.
+pub type SessionKey = hmac::Key;
+
+pub fn session_key(secret: &str) -> SessionKey {
+    hmac::Key::new(hmac::HMAC_SHA256, secret.as_bytes())
+}
+
+fn sign(key: &SessionKey, text: &str) -> String {
+    URL_SAFE_NO_PAD.encode(hmac::sign(key, text.as_bytes()))
 }
 
 /// `jwt.verify` with HS256 only, then the claims this app insists on.
-pub fn verify(token: &str, secret: &str, now_s: i64) -> Option<User> {
+pub fn verify(token: &str, key: &SessionKey, now_s: i64) -> Option<User> {
     let (signed, signature) = token.rsplit_once('.')?;
     let (header, payload) = signed.split_once('.')?;
-    let expected = sign(secret, signed);
+    let expected = sign(key, signed);
     constant_time::verify_slices_are_equal(expected.as_bytes(), signature.as_bytes()).ok()?;
     let decode = |part: &str| {
         let bytes = URL_SAFE_NO_PAD.decode(part).ok()?;
         js::parse(std::str::from_utf8(&bytes).ok()?).ok()
     };
-    if decode(header)?.get("alg")?.as_str()? != "HS256" {
+    if header != HEADER && decode(header)?.get("alg")?.as_str()? != "HS256" {
         return None;
     }
     let claims = decode(payload)?;
@@ -189,7 +195,7 @@ pub fn verify(token: &str, secret: &str, now_s: i64) -> Option<User> {
 }
 
 /// A seven-day session token.
-pub fn issue(user: &User, secret: &str, now_s: i64) -> String {
+pub fn issue(user: &User, key: &SessionKey, now_s: i64) -> String {
     #[derive(Serialize)]
     struct Claims<'a> {
         id: &'a str,
@@ -209,11 +215,10 @@ pub fn issue(user: &User, secret: &str, now_s: i64) -> String {
         exp: now_s + WEEK_SECONDS,
     };
     let signed = format!(
-        "{}.{}",
-        URL_SAFE_NO_PAD.encode(HEADER),
+        "{HEADER}.{}",
         URL_SAFE_NO_PAD.encode(js::stringify(&claims))
     );
-    let signature = sign(secret, &signed);
+    let signature = sign(key, &signed);
     format!("{signed}.{signature}")
 }
 
@@ -244,8 +249,7 @@ pub fn require_live(live: Result<bool, sqlx::Error>) -> Result<(), Stop> {
     }
 }
 
-/// #873: the role is read again for every staff call, so a demoted account
-/// loses the capability at once.
+/// Whether the development user is staff.
 pub async fn is_staff_account(db: &Db, id: &str) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS(SELECT 1 FROM "User" WHERE id = $1 AND role = 'admin') AS "staff!""#,
@@ -287,12 +291,8 @@ mod tests {
     const FROM_NODE: &str = include_str!("../tests/golden/token.txt");
 
     fn token(claims: &str) -> String {
-        let signed = format!(
-            "{}.{}",
-            URL_SAFE_NO_PAD.encode(HEADER),
-            URL_SAFE_NO_PAD.encode(claims)
-        );
-        format!("{signed}.{}", sign("s", &signed))
+        let signed = format!("{HEADER}.{}", URL_SAFE_NO_PAD.encode(claims));
+        format!("{signed}.{}", sign(&session_key("s"), &signed))
     }
 
     #[test]
@@ -303,18 +303,24 @@ mod tests {
             auth: Some(SessionAuth::ClassCodePin),
             version: 3,
         };
-        assert_eq!(issue(&user, "parity-secret", NOW), FROM_NODE.trim());
-        assert_eq!(verify(FROM_NODE.trim(), "parity-secret", NOW), Some(user));
+        assert_eq!(
+            issue(&user, &session_key("parity-secret"), NOW),
+            FROM_NODE.trim()
+        );
+        assert_eq!(
+            verify(FROM_NODE.trim(), &session_key("parity-secret"), NOW),
+            Some(user)
+        );
     }
 
     #[test]
     fn a_forged_changed_or_expired_token_is_refused() {
         let good = FROM_NODE.trim();
-        assert!(verify(good, "other-secret", NOW).is_none());
-        assert!(verify(good, "parity-secret", NOW + WEEK_SECONDS - 1).is_some());
-        assert!(verify(good, "parity-secret", NOW + WEEK_SECONDS).is_none());
+        assert!(verify(good, &session_key("other-secret"), NOW).is_none());
+        assert!(verify(good, &session_key("parity-secret"), NOW + WEEK_SECONDS - 1).is_some());
+        assert!(verify(good, &session_key("parity-secret"), NOW + WEEK_SECONDS).is_none());
         let forged = good.replacen('.', ".A", 1);
-        assert!(verify(&forged, "parity-secret", NOW).is_none());
+        assert!(verify(&forged, &session_key("parity-secret"), NOW).is_none());
         for bad in [
             "",
             "x",
@@ -324,15 +330,18 @@ mod tests {
             &good[..good.len() - 1],
             &format!("{good}="),
         ] {
-            assert!(verify(bad, "parity-secret", NOW).is_none(), "{bad}");
+            assert!(
+                verify(bad, &session_key("parity-secret"), NOW).is_none(),
+                "{bad}"
+            );
         }
         let none = URL_SAFE_NO_PAD.encode(r#"{"alg":"none"}"#);
-        assert!(verify(&format!("{none}.{}.", "e30"), "s", NOW).is_none());
+        assert!(verify(&format!("{none}.{}.", "e30"), &session_key("s"), NOW).is_none());
     }
 
     #[test]
     fn claims_are_checked_as_node_checks_them() {
-        let ok = |claims: &str| verify(&token(claims), "s", NOW);
+        let ok = |claims: &str| verify(&token(claims), &session_key("s"), NOW);
         assert_eq!(ok(r#"{"id":"a","role":"admin"}"#).unwrap().version, 0);
         assert!(
             ok(r#"{"id":"a","role":"admin","auth":"magic"}"#)
