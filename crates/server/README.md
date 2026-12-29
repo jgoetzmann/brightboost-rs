@@ -6,20 +6,19 @@
 Answers as the Express app did, byte for byte where a client can tell. The parity corpus
 (`crates/parity`) decides whether it does; this page only says where things are.
 
-| Module          | Holds                                                                                                                       |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `app`           | One request through every stage, in Express's order: headers, limits, CORS, body, session, guards, route                    |
-| `http::route`   | The table. A route lists its guards in the order they run                                                                   |
-| `http::reply`   | `Reply`, what a handler answers, and `Stop`, why it ended early. `?` on a database error is a logged 500                    |
-| `http::limit`   | Every rate limiter, each with its own count                                                                                 |
-| `http::files`   | The built client, as `express.static` sends it, compressed once by `brightboost-server pack` when the image is built        |
-| `http::proxy`   | What this server does not own goes to `NODE_UPSTREAM`. `NODE_ROUTES` hands routes back without a new build, `*` all of them |
-| `auth`          | Tokens, the session check, and who may read whose data                                                                      |
-| `js`, `js_date` | JSON, numbers, text and dates as V8 reads and writes them, tested against its output                                        |
-| `zod`           | The validation errors of Zod 3, word for word                                                                               |
-| `db`            | The pool, `Date` (prints as `toISOString`), `cuid()` and the time limit of a transaction                                    |
-| `routes/*`      | One file per file of `backend/src/routes`, with its queries; a folder for Pathways, the largest                             |
-| `services/*`    | What several routes use. Mail, Slack and analytics leave through here, never inside a transaction                           |
+| Module          | Holds                                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `app`           | One request through every stage, in Express's order: headers, limits, CORS, body, session, guards, route             |
+| `http::route`   | The table. A route lists its guards in the order they run                                                            |
+| `http::reply`   | `Reply`, what a handler answers, and `Stop`, why it ended early. `?` on a database error is a logged 500             |
+| `http::limit`   | Every rate limiter, each with its own count                                                                          |
+| `http::files`   | The built client, as `express.static` sends it, compressed once by `brightboost-server pack` when the image is built |
+| `auth`          | Tokens, the session check, and who may read whose data                                                               |
+| `js`, `js_date` | JSON, numbers, text and dates as V8 reads and writes them, tested against its output                                 |
+| `zod`           | The validation errors of Zod 3, word for word                                                                        |
+| `db`            | The pool, `Date` (prints as `toISOString`), `cuid()` and the time limit of a transaction                             |
+| `routes/*`      | One file per file of `backend/src/routes`, with its queries; a folder for Pathways, the largest                      |
+| `services/*`    | What several routes use. Mail, Slack and analytics leave through here, never inside a transaction                    |
 
 | `release` | What a deploy does first: the migrations, then `schema` compares the database with `migrations/schema.txt` |
 
@@ -73,18 +72,18 @@ done. What a finish is worth comes from `services::rewards` and `services::gamif
 nothing does, and the server does not start. `release --check` says what it would do and changes nothing.
 
 It takes a database over from Prisma by Prisma's own list, on every start, and adds to that list what it runs itself. So
-Node can come back at any time. Then it compares every table, column, index, constraint, trigger, enum and function with
+Node can come back at any time (`docs/port/HANDBOOK.md`). Then it compares every table, column, index, constraint, trigger, enum and function with
 `migrations/schema.txt`. A difference that a query could notice stops the deploy and is printed with the statement that
 repairs it.
 
 To add a migration:
 
 1. Write `migrations/<yyyymmddhhmmss>_<name>.sql`. It only adds: the release before it still runs while it is applied.
-2. Until Prisma goes, copy it to `prisma/migrations/<the same name>/migration.sql` and to the same place in `backend/`. A
-   test compares the three.
+2. Add its line to the list of released files: `cd migrations && sha256sum <name>.sql >> released.txt`.
 3. `BB_WRITE_SCHEMA=1 cargo test -p brightboost-server --test release` writes `schema.txt` anew. Read its diff.
 
-A released file never changes. Each database keeps its checksum and refuses another text.
+A released file never changes: a test compares each with its line in `released.txt`. Each database keeps its checksum
+and refuses another text.
 
 ## Queries
 

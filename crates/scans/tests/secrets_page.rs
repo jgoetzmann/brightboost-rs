@@ -60,7 +60,6 @@ struct Readers {
     destructured: Regex,
     cypress: Regex,
     rust: Vec<Regex>,
-    prisma: Regex,
     workflow: Regex,
     shell: Regex,
     assigned: Regex,
@@ -83,7 +82,6 @@ impl Readers {
                 r(r#"env::var(?:_os)?\(\s*"([A-Z][A-Z0-9_]*)""#),
                 r(r#"or_env\(\s*"[^"]*",\s*"([A-Z][A-Z0-9_]*)""#),
             ],
-            prisma: r(r#"env\("([A-Z][A-Z0-9_]*)"\)"#),
             workflow: r(r"\b(?:secrets|vars)\.([A-Z][A-Z0-9_]*)"),
             shell: r(r"\$\{?([A-Z][A-Z0-9_]{2,})\b"),
             assigned: r(r"(?m)(?:^|[\s;(])([A-Z][A-Z0-9_]*)="),
@@ -110,7 +108,6 @@ impl Readers {
                 );
             }
             Some("rs") => self.rust.iter().for_each(|r| out.extend(all(r))),
-            Some("prisma") => out.extend(all(&self.prisma)),
             Some("yml" | "yaml") => out.extend(all(&self.workflow)),
             Some("sh") => {
                 let own = all(&self.assigned);
@@ -163,8 +160,8 @@ fn problems(page: &str, sources: &[(String, String)]) -> Vec<String> {
     missing.chain(unread).collect()
 }
 
-const KINDS: [&str; 11] = [
-    "ts", "tsx", "js", "jsx", "mjs", "cjs", "html", "rs", "prisma", "sh", "yml",
+const KINDS: [&str; 10] = [
+    "ts", "tsx", "js", "jsx", "mjs", "cjs", "html", "rs", "sh", "yml",
 ];
 
 #[test]
@@ -190,7 +187,6 @@ fn a_planted_variable_is_reported_in_every_language() {
         source("d.rs", "std::env::var(\"PLANTED_RUST\")"),
         source("e.sh", "OWN=1; echo $OWN ${PLANTED_SHELL:-x} $PATH"),
         source("f.yml", "key: ${{ secrets.PLANTED_SECRET }}"),
-        source("g.prisma", "url = env(\"PLANTED_PRISMA\")"),
         source("h.cy.ts", "Cypress.env(\"PLANTED\")"),
         source("x/__tests__/a.ts", "process.env.ONLY_A_TEST"),
     ];
@@ -206,7 +202,6 @@ fn a_planted_variable_is_reported_in_every_language() {
             "PLANTED_A",
             "PLANTED_DOT",
             "PLANTED_INDEX",
-            "PLANTED_PRISMA",
             "PLANTED_RUST",
             "PLANTED_SECRET",
             "PLANTED_SHELL",

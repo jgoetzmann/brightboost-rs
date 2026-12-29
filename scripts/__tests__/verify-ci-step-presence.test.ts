@@ -121,7 +121,9 @@ describe("verify-ci-step-presence.sh (U1-04 + review Bug A + round 3)", () => {
     const commented = realWorkflow
       .split(/\r?\n/)
       .map((line) =>
-        line.includes("check-prisma-drift.sh") ? `# ${line}` : line,
+        line.includes("verify-type-program-membership.mjs")
+          ? `# ${line}`
+          : line,
       )
       .join("\n");
     writeFileSync(workflowPath, commented, "utf8");
@@ -132,8 +134,8 @@ describe("verify-ci-step-presence.sh (U1-04 + review Bug A + round 3)", () => {
       JSON.stringify({
         requiredSteps: [
           {
-            job: "build-and-test",
-            run: "bash scripts/check-prisma-drift.sh",
+            job: "web",
+            run: "node scripts/verify-type-program-membership.mjs",
           },
         ],
       }),
@@ -148,10 +150,10 @@ describe("verify-ci-step-presence.sh (U1-04 + review Bug A + round 3)", () => {
 
     expect(
       status,
-      `commented-out drift step must exit 1 (property false), got ${status}:\n${output}`,
+      `commented-out step must exit 1 (property false), got ${status}:\n${output}`,
     ).toBe(1);
     expect(output).toMatch(/MISSING required step/);
-    expect(output).toContain("bash scripts/check-prisma-drift.sh");
+    expect(output).toContain("node scripts/verify-type-program-membership.mjs");
   });
 
   it("property false: required step deleted entirely → exit 1", async () => {
@@ -165,7 +167,7 @@ describe("verify-ci-step-presence.sh (U1-04 + review Bug A + round 3)", () => {
     const workflowPath = path.join(dir, "ci-cd.yml");
     const sabotaged = realWorkflow
       .split(/\r?\n/)
-      .filter((line) => !line.includes("check-prisma-drift.sh"))
+      .filter((line) => !line.includes("verify-type-program-membership.mjs"))
       .join("\n");
     writeFileSync(workflowPath, sabotaged, "utf8");
 
@@ -175,11 +177,11 @@ describe("verify-ci-step-presence.sh (U1-04 + review Bug A + round 3)", () => {
       JSON.stringify({
         requiredSteps: [
           {
-            job: "build-and-test",
-            run: "bash scripts/check-prisma-drift.sh",
+            job: "web",
+            run: "node scripts/verify-type-program-membership.mjs",
           },
           {
-            job: "build-and-test",
+            job: "web",
             run: "this-step-definitely-does-not-exist-in-workflow",
           },
         ],
@@ -199,33 +201,33 @@ describe("verify-ci-step-presence.sh (U1-04 + review Bug A + round 3)", () => {
     ).toBe(1);
     expect(output).toMatch(/MISSING required step/);
     expect(output).toContain("this-step-definitely-does-not-exist-in-workflow");
-    expect(output).toContain("bash scripts/check-prisma-drift.sh");
+    expect(output).toContain("node scripts/verify-type-program-membership.mjs");
   });
 
-  it("cross-job aliasing: frontend typecheck does not satisfy backend requirement", async () => {
+  it("a command that only ends like the required one does not satisfy it", async () => {
     const core = await loadCore();
     const workflow = `
 jobs:
   build-only:
     steps:
-      - name: FE typecheck
+      - name: Client typecheck
         run: npm run typecheck
   build-and-test:
     steps:
-      - name: FE typecheck
+      - name: Client typecheck
         run: npm run typecheck
-      - name: BE typecheck
-        run: cd backend && npm run typecheck
+      - name: Tools typecheck
+        run: cd tools && npm run typecheck
 `;
     const required = [
       { job: "build-and-test", run: "npm run typecheck" },
-      { job: "build-and-test", run: "cd backend && npm run typecheck" },
+      { job: "build-and-test", run: "cd tools && npm run typecheck" },
     ];
     expect(core.checkRequiredPresent(workflow, required).ok).toBe(true);
 
     const { text, removedCount } = core.removeStepsMatching(workflow, {
       job: "build-and-test",
-      run: "cd backend && npm run typecheck",
+      run: "cd tools && npm run typecheck",
     });
     expect(removedCount).toBe(1);
     const after = core.checkRequiredPresent(text, required);
@@ -235,7 +237,7 @@ jobs:
     ).toBe(true);
     expect(
       after.missing.some((m: string) =>
-        m.includes("cd backend && npm run typecheck"),
+        m.includes("cd tools && npm run typecheck"),
       ),
     ).toBe(true);
   });
@@ -300,19 +302,19 @@ jobs:
     ).toBe(false);
   });
 
-  it("right job / wrong job: db-check requirement not satisfied by build-and-test", async () => {
+  it("right job / wrong job: a requirement of one job is not satisfied by another", async () => {
     const core = await loadCore();
     const workflow = `
 jobs:
   build-and-test:
     steps:
-      - run: npm run test:db
-  db-check:
+      - run: npm run e2e:seed
+  e2e:
     steps:
       - run: echo other
 `;
     const result = core.checkRequiredPresent(workflow, [
-      { job: "db-check", run: "npm run test:db" },
+      { job: "e2e", run: "npm run e2e:seed" },
     ]);
     expect(result.ok).toBe(false);
   });

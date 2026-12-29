@@ -6,8 +6,7 @@
 # failure path restores the working tree (re-smudging CRLF) into a
 # commit-blocking loop. Pinning eol=lf for tracked text types stops both.
 #
-# `.sh` matters beyond formatting: backend/scripts/predeploy.sh runs in the
-# Linux backend image, where a CRLF shebang fails at exec.
+# `.sh` matters beyond formatting: a CRLF shebang fails at exec on Linux.
 #
 # Deliberately narrow — one line per extension actually tracked here. The
 # index is already LF for all of them, so this introduces no renormalization.
@@ -28,7 +27,6 @@
 *.mdx    text eol=lf
 *.yml    text eol=lf
 *.yaml   text eol=lf
-*.prisma text eol=lf
 *.sql    text eol=lf
 *.sh     text eol=lf
 *.svg    text eol=lf

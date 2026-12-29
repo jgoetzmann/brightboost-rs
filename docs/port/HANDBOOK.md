@@ -44,6 +44,10 @@ Each step is a series of pull requests that upstream can merge, run and revert w
 
 For upstream, by someone with access. Rehearse it locally first, start to finish, undo included. Pick a time outside school hours.
 
+It is run on the release built from the tag `node-final`, the last commit that has both servers. A later release has no
+proxy and reads neither `NODE_UPSTREAM` nor `NODE_ROUTES`: deploy one only when the 14 days after are over, and to undo
+from there, deploy `node-final` again first. It finds every migration it needs already run.
+
 **Before**
 
 - [ ] Every line of `port/routes.toml` has said `rust` for 14 days, with no unexplained parity difference.

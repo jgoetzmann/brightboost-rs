@@ -10,6 +10,8 @@ name: Production Smoke Test
 on:
   workflow_dispatch: {}
 
+permissions: {}
+
 env:
   # Railway production URL (replaces former Azure SWA URL)
   PROD_URL: https://fe-production-3552.up.railway.app
@@ -25,7 +27,7 @@ jobs:
           echo "Frontend: HTTP $response"
           [ "$response" = "200" ] || exit 1
 
-      - name: Check database readiness through the frontend proxy
+      - name: Check that the server is ready
         run: |
           curl --fail --silent --show-error --max-time 5 "$PROD_URL/api/ready" |
             jq -e '.status == "ready"'

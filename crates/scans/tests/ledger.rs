@@ -11,11 +11,6 @@ fn the_ledger_can_be_read_and_counts_every_endpoint_once() {
     keys.dedup();
     assert_eq!(keys.len(), count);
     for route in &ledger.routes {
-        assert!(
-            ["node", "rust"].contains(&route.state.as_str()),
-            "{}",
-            route.key()
-        );
         assert!([2, 3].contains(&route.step), "{}", route.key());
     }
 }

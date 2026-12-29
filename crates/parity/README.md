@@ -26,7 +26,7 @@ Left out, and why:
 | Not compared                                      | Reason                                                                      |
 | ------------------------------------------------- | --------------------------------------------------------------------------- |
 | `Date`                                            | The clock. It must be well-formed and within a second of the request        |
-| `Connection`, `Keep-Alive`                        | Between the server and its proxy; no client sees them                       |
+| `Connection`, `Keep-Alive`                        | Between the server and the host's proxy; no client sees them                |
 | The number in `RateLimit-Reset` and `Retry-After` | The clock. It must be whole seconds inside the limiter's window             |
 | `Content-Length: 0` of a 204                      | HTTP forbids the header there, see [differences](../../port/differences.md) |
 | Compressed bytes                                  | Encoders differ. `Content-Encoding` is compared, and so is the decoded body |

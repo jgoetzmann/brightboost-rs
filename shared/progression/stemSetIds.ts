@@ -1,6 +1,6 @@
 /**
  * Canonical STEM set activity IDs — ONE source for the React app and the
- * Express backend (#855).
+ * server (#855).
  *
  * These are **activity IDs** (`Activity.id`, e.g. `"track-maker"`), which are a
  * different naming space from module slugs (`"k2-stem-track-maker"`) and from
@@ -9,8 +9,7 @@
  *
  * Consumed by:
  *  - frontend: `src/constants/stemSets.ts` re-exports these (via `@shared/...`)
- *  - backend:  `@brightboost/greatwork-engine/dist/progression/stemSetIds`
- *              (the `file:../shared` dependency's emitted artifact)
+ *  - server:   `crates/shared`, which keeps its own copy
  *
  * Pure data. No imports, no I/O — must survive both emit targets.
  */

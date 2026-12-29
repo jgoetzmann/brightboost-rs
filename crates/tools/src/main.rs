@@ -39,8 +39,8 @@ cargo bright finishes           many learners finish activities at once, and eve
 cargo bright traffic            a made-up school, its answers and rows compared on both servers
     --seed N   --minutes N   --pace N times the clock, without it as fast as they answer
     --clients N at once   --right node|rust   --plant, a bug it must report
-cargo bright undo               hands every route back to Node while learners finish activities, and takes them again
-    --count N   --clients N   --plant, an undo that hands nothing back
+cargo bright undo               puts Node in our place while learners finish activities, and us in its place again
+    --count N   --clients N   --plant, an undo that never puts Node there
 cargo bright coverage           which branches of the endpoints the corpus never takes
 cargo bright ledger [--write]   compare port/routes.toml with the live router, or write it
 cargo bright seed               write the curriculum and the demo accounts to DATABASE_URL
@@ -49,11 +49,11 @@ cargo bright seed               write the curriculum and the demo accounts to DA
 cargo bright backfill           pay for work in Pathways from before there was XP
 cargo bright ledger check       whether every learner on DATABASE_URL has what their work earned
     --repair, put right what is not
-cargo bright node               build the Node server of the tag node-final, once, and print where it is
+cargo bright node               build the last Node server, once, and print where it is
     --node-ref TAG|COMMIT, another one   --commit, print only which one it is
 cargo bright verify URL         sign in to a running server as each role, read, finish an activity
     --admin, --teacher, --student, --learner EMAIL:PASSWORD, test accounts
-cargo bright sync               name the routes whose Node source changed since they were recorded
+cargo bright sync [COMMIT]      name the routes whose source in a Node tree is not the one they were ported from
 
 Everything that needs a database takes --pg URL, or starts a Postgres of its own.
 ";
@@ -81,10 +81,11 @@ fn verdict(problems: &[String], good: &str) -> bool {
 
 fn ledger(args: &Args) -> Result<bool> {
     let root = root()?;
-    let live = live_router(&root, &node::root(args)?)?;
+    let node_root = node::root(args)?;
+    let live = live_router(&root, &node_root)?;
     if args.has("write") {
         let old = Ledger::load(&root).ok();
-        let new = Ledger::from_live(&live, old.as_ref(), &root)?;
+        let new = Ledger::from_live(&live, old.as_ref(), &node_root)?;
         std::fs::write(root.join(LEDGER_FILE), new.render())?;
         println!("{LEDGER_FILE}: {} routes", new.routes.len());
         return Ok(true);
@@ -99,27 +100,29 @@ fn ledger(args: &Args) -> Result<bool> {
     ))
 }
 
-/// Fails when a source file is not the one a route was recorded from.
-fn sync() -> Result<bool> {
-    let root = root()?;
-    let ledger = Ledger::load(&root)?;
+/// Fails when a source file of a commit is not the one a route was recorded from.
+fn sync(args: &Args) -> Result<bool> {
+    let ledger = Ledger::load(&root()?)?;
+    let (name, tree) = node::tree(args)?;
     let mut problems = Vec::new();
-    for (file, routes) in ledger.stale(&root) {
+    for (file, routes) in ledger.stale(&tree) {
         problems.push(format!(
-            "{file} changed since upstream {}. It serves:",
+            "{file} of {name} is not the one of upstream {}. It serves:",
             ledger.upstream
         ));
         problems.extend(routes.iter().map(|r| format!("  {r}")));
     }
     if !problems.is_empty() {
         problems.push(
-            "Port the change (or see that it changes nothing), then run `cargo bright ledger --write`".into(),
+            "Port the change (or see that it changes nothing), then run `cargo bright ledger --write --node-ref` \
+             with that commit"
+                .into(),
         );
     }
     let files = ledger.blobs.len();
     Ok(verdict(
         &problems,
-        &format!("{files} source files are the recorded ones"),
+        &format!("the {files} source files of {name} are the recorded ones"),
     ))
 }
 
@@ -129,10 +132,7 @@ fn run() -> Result<bool> {
     match command.as_str() {
         "ledger" => ledger(&Args::parse(raw, &["write", "node-root", "node-ref"])?),
         "node" => node::node(&Args::parse(raw, node::OPTIONS)?),
-        "sync" => {
-            Args::parse(raw, &[])?;
-            sync()
-        }
+        "sync" => sync(&Args::parse(raw, &["node-ref"])?),
         "check" => check::check(&Args::parse(raw, check::OPTIONS)?),
         "local" => local::local(&Args::parse(raw, local::OPTIONS)?),
         "parity" => parity::parity(&Args::parse(raw, parity::OPTIONS)?),

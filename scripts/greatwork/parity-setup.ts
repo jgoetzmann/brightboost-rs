@@ -17,16 +17,12 @@ export default function setup(project: TestProject) {
     path.dirname(fileURLToPath(import.meta.url)),
     "../..",
   );
-  const verdict = verifySharedFreshness(root, { requireBackend: true });
+  const verdict = verifySharedFreshness(root);
   if (!verdict.ok)
     throw new Error(`GW_STALE_SHARED: ${verdict.findings.join(", ")}`);
-  // Match the real emitted backend's depth and package lookup, not a relative dist import.
-  const requireBackend = createRequire(
-    path.join(root, "backend/dist/src/greatwork-parity.cjs"),
-  );
-  const resolved = requireBackend.resolve("@brightboost/greatwork-engine");
-  delete requireBackend.cache[resolved];
-  const engine = requireBackend("@brightboost/greatwork-engine") as {
+  // Through the package's own entry point, so the emitted JavaScript runs and not the source.
+  const require = createRequire(path.join(root, "package.json"));
+  const engine = require("./shared") as {
     runMachine: typeof runMachine;
     runMachineTraced: typeof runMachineTraced;
   };

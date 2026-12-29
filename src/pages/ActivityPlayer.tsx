@@ -75,7 +75,7 @@ function shuffledIndices(n: number): number[] {
   return arr;
 }
 
-// #791 reward-free replay; `message` source: respondRewardFree, backend/src/routes/progress.ts
+// #791 reward-free replay; `message` source: crates/server/src/routes/progress.rs
 function isRewardFreeReplay(res: any): boolean {
   return (
     typeof res?.message === "string" &&

@@ -11,15 +11,15 @@ What each GitHub Actions job in `.github/workflows/ci-cd.yml` proves, how the th
 | Job           | What it proves                                                                        | Runs when            |
 | ------------- | ------------------------------------------------------------------------------------- | -------------------- |
 | `changes`     | Which jobs this change can affect (`scripts/ci-changes.sh`)                           | always               |
-| `install`     | Dependencies install from the lockfiles; fills the cache the others restore           | code changed         |
-| `web`         | Lint, format, both typechecks, Prisma drift, CI and type guards, docs                 | always               |
+| `install`     | Dependencies install from the lockfile; fills the cache the others restore            | code changed         |
+| `web`         | Lint, format, typecheck, CI and type guards, docs                                     | always               |
 | `web-tests`   | Unit, engine and Storybook suites                                                     | code changed         |
 | `web-browser` | Production build and its size, cold routes, shell gate                                | code changed         |
-| `db-check`    | Migrations on an empty Postgres and the database-backed authorization tests           | code changed         |
 | `e2e`         | Every browser spec, on the release server with the built client and a seeded database | code or Rust changed |
 | `ci-ok`       | Every job above passed, or was skipped because the change cannot affect it            | always               |
 
-Documentation and Rust crates alone do not count as code here; `rust.yml` and `parity.yml` check the crates. A new
+Documentation and what only Rust reads do not count as code here; `rust.yml` and `parity.yml` check the crates, the
+migrations and everything else that needs a database. A new
 push to a pull request cancels its running checks. **`ci-ok` is the one check to wait for before merging.**
 
 `e2e` builds the release server and the client, starts one on the other, waits with `wait-on "$CYPRESS_SWA_URL/api/ready"`,
@@ -86,16 +86,15 @@ It **complements** `test:e2e:ci` and `verify:ci-gate`; it does not replace eithe
 
 ### Test database requirement (#742)
 
-Parity DB steps and local reproduction of migrate/seed against the CI contract require a **designated test database**:
+The seed of the browser tests writes only to a **designated test database**:
 
-- Set **`TEST_DATABASE_URL`** (parity) and keep **`DATABASE_URL` / `DIRECT_URL`** consistent with it for Prisma/seed.
 - The database **name** must match `/(^|[_-])(test|tests|e2e)([_-]|$)/i` (e.g. `brightboost_test`). Names like `postgres` or `brightboost` are refused — that refusal is intentional, not a seed bug.
 
 Local example:
 
 ```bash
 # succeeds
-TEST_DATABASE_URL=postgresql://…/brightboost_test DATABASE_URL=… DIRECT_URL=… npm run e2e:seed
+DATABASE_URL=postgresql://…/brightboost_test npm run e2e:seed
 
 # refused (non-zero, no writes) — wrong name
 DATABASE_URL=postgresql://…/brightboost npm run e2e:seed
@@ -109,18 +108,18 @@ DATABASE_URL=postgresql://…/brightboost npm run e2e:seed
 
 ## Environment variables (staging + per-PR)
 
-| Name                                                | Scope                     | Example                                            | Required by                              |
-| --------------------------------------------------- | ------------------------- | -------------------------------------------------- | ---------------------------------------- |
-| `CYPRESS_SWA_URL`                                   | `e2e`, staging            | `http://localhost:3000` (CI) / remapped FE locally | `cypress.config.ts` — no silent fallback |
-| `VITE_API_BASE`                                     | `e2e`, staging            | `/api` (CI) / remapped BE                          | form login + API calls                   |
-| `TEST_DATABASE_URL` / `DATABASE_URL` / `DIRECT_URL` | `e2e`, local seed/parity  | `…/brightboost_test`                               | migrate, seed, #742 DB designation       |
-| `E2E_TEACHER_EMAIL` / `E2E_TEACHER_PASSWORD`        | `e2e`, local seeded specs | `teacher@e2e.invalid` + gitignored password        | seed + auth specs                        |
-| `CYPRESS_ALLOW_DEV_HEADERS`                         | staging, optional         | `1`                                                | optional checkpoint test                 |
-| `CYPRESS_STUDENT_ID` / `CYPRESS_LESSON_ID`          | staging, optional         | seeded ids                                         | optional checkpoint test                 |
+| Name                                         | Scope                     | Example                                            | Required by                              |
+| -------------------------------------------- | ------------------------- | -------------------------------------------------- | ---------------------------------------- |
+| `CYPRESS_SWA_URL`                            | `e2e`, staging            | `http://localhost:3000` (CI) / remapped FE locally | `cypress.config.ts` — no silent fallback |
+| `VITE_API_BASE`                              | `e2e`, staging            | `/api` (CI) / remapped BE                          | form login + API calls                   |
+| `DATABASE_URL`                               | `e2e`, local seed         | `…/brightboost_test`                               | release, seed, #742 DB designation       |
+| `E2E_TEACHER_EMAIL` / `E2E_TEACHER_PASSWORD` | `e2e`, local seeded specs | `teacher@e2e.invalid` + gitignored password        | seed + auth specs                        |
+| `CYPRESS_ALLOW_DEV_HEADERS`                  | staging, optional         | `1`                                                | optional checkpoint test                 |
+| `CYPRESS_STUDENT_ID` / `CYPRESS_LESSON_ID`   | staging, optional         | seeded ids                                         | optional checkpoint test                 |
 
 Run staging with `npm run test:e2e:staging` (`cypress/e2e/staging/*.cy.ts`). Also see `docs/staging-smoke.md`.
 
-**Workflow note:** `.github/workflows/cypress-staging.yml` still targets fossil `cypress/e2e/legacy/pilot-smoke.cy.ts` (label/`workflow_dispatch`). That job was **not** re-pointed in #677 — the honest staging smoke is the npm script path. Pointing Actions at `test:e2e:staging` is a follow-up.
+`.github/workflows/cypress-staging.yml` runs the same command on the label `pilot-smoke` or by hand. Pointing Actions at `test:e2e:staging` is a follow-up.
 
 ## Prove the shell gate has teeth — `verify:ci-gate`
 

@@ -16,9 +16,8 @@ import HomeAccessAccept from "@/pages/HomeAccessAccept";
 import { SKY_SHIELD_CONTENT } from "@/components/games/gradeBandContent";
 import es from "@/locales/es/common.json";
 import viCopy from "@/locales/vi/common.json";
-import { MODULE_PREP_DATA } from "../../../backend/src/data/teacherPrepEn";
-import { SPANISH_PREP } from "../../../backend/src/data/teacherPrepEs";
-import { READER_SUPPORT } from "../../../backend/src/data/teacherPrepTypes";
+// The guides as the server sends them.
+import prep from "../../../crates/server/data/teacher-prep.json";
 
 const login = vi.hoisted(() => vi.fn());
 vi.mock("@/contexts/AuthContext", async (original) => ({
@@ -140,19 +139,12 @@ describe("localized classroom journey with the shipped dictionaries", () => {
   it("opens teacher preparation in Spanish and reads the discussion prompts", async () => {
     await changeLanguage("es");
     const slug = "k2-stem-tank-trek";
-    const english = MODULE_PREP_DATA[slug],
-      spanish = SPANISH_PREP[slug];
     const guide = {
-      ...english,
-      ...spanish,
+      ...prep.guides[slug].es,
       moduleSlug: slug,
       guideLanguage: "es",
-      readerSupport: READER_SUPPORT.es,
+      readerSupport: prep.readerSupport.es,
       checklist: null,
-      pacingGuide: english.pacingGuide.map((step, i) => ({
-        ...step,
-        label: spanish.pacingLabels[i],
-      })),
     };
     const fetcher = vi.fn(
       async () =>
@@ -198,10 +190,10 @@ describe("localized classroom journey with the shipped dictionaries", () => {
     await changeLanguage("vi");
     const slug = "k2-stem-maze-maps";
     const guide = {
-      ...MODULE_PREP_DATA[slug],
+      ...prep.guides[slug].en,
       moduleSlug: slug,
       guideLanguage: "en",
-      readerSupport: READER_SUPPORT.en,
+      readerSupport: prep.readerSupport.en,
       checklist: null,
     };
     vi.stubGlobal(

@@ -197,8 +197,7 @@ describe("k2 instant-feedback quiz", () => {
       if (resp.status !== 200) {
         cy.log(
           `Live stack unavailable (POST /api/login → ${resp.status}). ` +
-            "Start Docker Postgres (docker-compose-pg.yml), run prisma db push + seed, " +
-            "restart backend :3000, then re-run npm run test:ticket-623:e2e:live.",
+            "Start it with `cargo bright local`, then run this spec again.",
         );
         this.skip();
       }

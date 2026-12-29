@@ -182,9 +182,9 @@ const INVITE: &str = r#"          {child}'s teacher invited you to set up a home
 mod tests {
     use super::{INVITE, RESET, page};
 
-    /// `backend/src/utils/mail.ts`, from one `html: \`` to its `\`.trim()`.
+    /// The file of the Node server, from one `html: \`` to its `\`.trim()`.
     fn nodes_pages() -> Vec<String> {
-        let source = include_str!("../../../../backend/src/utils/mail.ts");
+        let source = include_str!("../../tests/golden/node/mail.ts");
         let pages = source.split("html: `").skip(1);
         let page = |text: &str| {
             text.split("`.trim()")

@@ -25,7 +25,6 @@ dist-ssr
 *storybook.log
 .env*
 !.env.example
-!backend/.env.example
 .aws-sam
 storybook-static/
 storybook-static/

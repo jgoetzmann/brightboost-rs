@@ -77,10 +77,10 @@ impl Running {
         TcpStream::connect((Ipv4Addr::LOCALHOST, self.port)).await
     }
 
-    fn terminate(&self) {
+    fn signal(&self, name: &str) {
         let pid = self.child.id().expect("it runs").to_string();
         let sent = std::process::Command::new("kill")
-            .args(["-TERM", &pid])
+            .args(["-s", name, &pid])
             .status();
         assert!(sent.expect("kill").success());
     }
@@ -167,7 +167,7 @@ async fn stopped_in_a_save(
     };
     timeout(LATE, waiting).await.expect("the finish waits");
 
-    server.terminate();
+    server.signal("TERM");
     let closed = async {
         while server.connect().await.is_ok() {
             sleep(POLL).await;
@@ -175,6 +175,8 @@ async fn stopped_in_a_save(
     };
     timeout(LATE, closed).await.expect("nobody new is let in");
     if let_go {
+        // Somebody loses patience, and the save must survive that too.
+        server.signal("INT");
         held.rollback().await.expect("released");
         (rest(client).await, server.code().await)
     } else {
@@ -220,7 +222,7 @@ async fn a_client_that_says_no_more_is_answered_and_let_go() {
         idle.shutdown().await.expect("no more");
         assert_eq!(rest(idle).await, "", "a connection nobody uses is not kept");
 
-        server.terminate();
+        server.signal("TERM");
         assert_eq!(server.code().await, Some(0));
     })
     .await;

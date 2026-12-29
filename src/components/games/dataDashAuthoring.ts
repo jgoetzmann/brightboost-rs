@@ -4,7 +4,7 @@
 // play time from the data — there is no free-text field, so nothing a kid types
 // renders to other kids.
 //
-// The validation mirrors backend/src/services/dataDashChallenge.ts (the security
+// The validation mirrors crates/server/src/services/creation_content.rs (the security
 // boundary). This copy gives the authoring form instant feedback; the backend
 // re-validates on save.
 

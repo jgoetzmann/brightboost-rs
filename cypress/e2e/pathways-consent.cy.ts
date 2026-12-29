@@ -1,7 +1,7 @@
 /// <reference types="cypress" />
 /**
  * #874 — Pathways consent confirmation through the UI, against the live stack
- * (real backend, seeded PostgreSQL; see scripts/e2e-seed.mjs `PATHWAYS`).
+ * (real backend, seeded PostgreSQL; see crates/tools/src/e2e).
  *
  * Proves: a legacy learner signs in and confirms through the UI and the
  * facilitator's visibility resumes with prior history protected; an existing

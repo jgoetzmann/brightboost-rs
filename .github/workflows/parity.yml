@@ -21,9 +21,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The last commit before the port, whose server is the one of the tag node-final. The tag comes with
-  # the merge of this; then the line goes, and `cargo bright` uses the tag.
-  BB_NODE_REF: 5b809cea12799fe61bd55db803e958945b40ee96
   BB_PG_URL: postgresql://postgres:postgres@localhost:5432
 
 jobs:

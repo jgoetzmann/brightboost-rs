@@ -1,7 +1,7 @@
 /* @vitest-environment node */
 /**
  * The retired student handler must deny requests without database access.
- * Teacher signup writes the Prisma-managed and legacy user tables in one
+ * Teacher signup writes the current and the legacy user tables in one
  * transaction and returns a token only after both writes succeed.
  *
  * `pg` is replaced by an in-memory fake that honours BEGIN / COMMIT / ROLLBACK,
@@ -286,7 +286,7 @@ describe("Teacher signup lambda", () => {
   });
 
   it('an email that exists only in "User" returns 409 without writing', async () => {
-    fakeDb.committed.User.push({ id: "prisma-user", email: EMAIL });
+    fakeDb.committed.User.push({ id: "current-user", email: EMAIL });
 
     const result = await teacherSignup(signupEvent());
 

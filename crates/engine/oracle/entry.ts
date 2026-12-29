@@ -16,5 +16,6 @@ export * as lagoon from "../../../shared/progression/lagoon";
 export * as reedlight from "../../../shared/progression/reedlight";
 export * as stemSetIds from "../../../shared/progression/stemSetIds";
 export * as workshop from "../../../shared/progression/workshop";
-export { saveMachine } from "../../../backend/src/services/greatWorkMachines";
-export { finishGreatWork } from "../../../backend/src/services/greatWorkCompletion";
+// What the Node server did with a machine: two of its files, as they were (crates/scans/tests/node_sources.rs).
+export { saveMachine } from "./node/greatWorkMachines";
+export { finishGreatWork } from "./node/greatWorkCompletion";

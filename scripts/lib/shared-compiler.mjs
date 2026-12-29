@@ -9,15 +9,12 @@ import { spawnSync } from "node:child_process";
 
 export function selectCompiler(root, explicitCompiler) {
   if (explicitCompiler) return fs.realpathSync(explicitCompiler);
-  // Root wins: do not let whichever package was installed last choose emit.
-  for (const packageFile of ["package.json", "backend/package.json"]) {
-    try {
-      return createRequire(path.join(root, packageFile)).resolve(
-        "typescript/lib/tsc.js",
-      );
-    } catch (error) {
-      if (error.code !== "MODULE_NOT_FOUND") throw error;
-    }
+  try {
+    return createRequire(path.join(root, "package.json")).resolve(
+      "typescript/lib/tsc.js",
+    );
+  } catch (error) {
+    if (error.code !== "MODULE_NOT_FOUND") throw error;
   }
   throw new Error(
     "GW_COMPILER_MISSING: install the repository dependencies first",

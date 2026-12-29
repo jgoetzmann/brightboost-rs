@@ -57,7 +57,7 @@ function staticBody(html) {
 }
 
 // Keep the temporary server bundle within Node's package-resolution tree.
-// Only the client build and generated HTML are copied into the nginx image.
+// Only the client build and generated HTML are copied into the image.
 const temp = await mkdtemp(path.resolve("node_modules/.bb-prerender-"));
 try {
   await build({

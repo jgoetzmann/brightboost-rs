@@ -233,7 +233,7 @@ export function initAnalytics(): void {
     console.warn(
       "[analytics] DISABLED — VITE_POSTHOG_KEY is not present in the built bundle. " +
         "If you expect analytics to work here: confirm Railway has VITE_POSTHOG_KEY set " +
-        "on the FRONTEND service and that Dockerfile.frontend forwards it as a build ARG, " +
+        "on the FRONTEND service and that the Dockerfile forwards it as a build ARG, " +
         "then trigger a clean rebuild (Vite inlines VITE_* at build time, not runtime).",
     );
     return;

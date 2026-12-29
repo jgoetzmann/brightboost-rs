@@ -27,9 +27,8 @@ export async function bundle() {
     platform: "node",
     format: "esm",
     logLevel: "error",
-    // The backend resolves these from its own node_modules. The oracle uses the root's copies.
-    nodePaths: [path.join(root, "node_modules")],
     alias: {
+      // The name the Node server had for it.
       "@brightboost/greatwork-engine": path.join(
         root,
         "shared/greatwork-engine/index.ts",

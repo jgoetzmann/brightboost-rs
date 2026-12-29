@@ -48,10 +48,6 @@ pub struct Config {
     pub origins: Vec<String>,
     /// `ALLOW_DEV_ROLE_HEADER=1`: `x-role` and `x-user-id` name the user.
     pub dev_role_header: bool,
-    /// The Node server that still owns the routes this one does not.
-    pub upstream: Option<String>,
-    /// `NODE_ROUTES="GET /api/modules,…"`: routes handed back to it, or `*` for all.
-    pub node_routes: Vec<String>,
     pub donations: Donations,
     pub mail: mail::Settings,
     /// The built client, if this server also answers with it: `SERVE_FRONTEND=true`,
@@ -132,8 +128,6 @@ impl Config {
             session_secret,
             origins,
             dev_role_header: var("ALLOW_DEV_ROLE_HEADER").as_deref() == Some("1"),
-            upstream: var("NODE_UPSTREAM"),
-            node_routes: list(&var("NODE_ROUTES").unwrap_or_default()),
             donations: Donations::from_env(),
             mail: mail::Settings {
                 host: var("SMTP_HOST"),

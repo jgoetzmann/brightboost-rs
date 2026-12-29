@@ -4,8 +4,7 @@
  * All challenge content lives here; the backend keeps a minimal mirror of
  * (slug, flag, hints, category, difficulty, xpReward) for validation and
  * badge logic. Edit content in this file; if the validation-essential
- * fields change for an existing challenge, sync `backend/src/data/ctfChallenges.ts`
- * (regenerate from this catalog).
+ * fields change for an existing challenge, sync `crates/server/src/services/ctf_challenges.rs`.
  */
 export type CtfCategory = "cryptography" | "web" | "forensics" | "networks";
 export type CtfDifficulty = "easy" | "medium" | "hard" | "expert";
@@ -210,7 +209,8 @@ export const CRYPTOGRAPHY_CHALLENGES: CtfChallenge[] = [
       "A polyalphabetic cipher — but you have a hint about the keyword.",
     scenario:
       "You've recovered a ciphertext from a vintage diplomatic cable. The encryption is Vigenère, and intelligence suggests the keyword is the name of a famous river.",
-    prompt: 'Decrypt the message using a Vigenère cipher with the keyword "NILE".',
+    prompt:
+      'Decrypt the message using a Vigenère cipher with the keyword "NILE".',
     materials: [
       {
         type: "code",
@@ -237,7 +237,8 @@ export const CRYPTOGRAPHY_CHALLENGES: CtfChallenge[] = [
     category: "cryptography",
     difficulty: "expert",
     title: "RSA Rookie",
-    description: "Modern encryption, simplified for learning. Small primes only.",
+    description:
+      "Modern encryption, simplified for learning. Small primes only.",
     scenario:
       "Your colleague used baby RSA with small primes for a school project. Recover the message — and learn why small primes are never used in production.",
     prompt:
@@ -323,7 +324,8 @@ export const WEB_CHALLENGES: CtfChallenge[] = [
       "robots.txt tells search engines what NOT to crawl. Sometimes it's where the secrets are.",
     scenario:
       "Every public website can have a robots.txt file. Site admins use it to hide pages from search engines — but anyone can read it.",
-    prompt: "Read the simulated robots.txt below. The disallowed path is the flag.",
+    prompt:
+      "Read the simulated robots.txt below. The disallowed path is the flag.",
     materials: [
       {
         type: "code",
@@ -352,7 +354,8 @@ Disallow: /test/`,
     category: "web",
     difficulty: "medium",
     title: "Cookie Crumbs",
-    description: "Browser cookies store small bits of data. Sometimes too much.",
+    description:
+      "Browser cookies store small bits of data. Sometimes too much.",
     scenario:
       "A web app sets several cookies. One of them contains an authentication token. Find the flag in the cookie dump.",
     prompt:
@@ -498,7 +501,11 @@ URL pattern: https://example.com/files/[directory]/[file]`,
       "Look inside user.metadata. There are 3 fields there.",
       "The flag is the value of user.metadata.deprecated_flag.",
     ],
-    skills: ["JSON parsing", "API response analysis", "data structure navigation"],
+    skills: [
+      "JSON parsing",
+      "API response analysis",
+      "data structure navigation",
+    ],
     estimatedMinutes: 10,
     xpReward: 100,
     beforeYouStart: [
@@ -517,8 +524,7 @@ export const FORENSICS_CHALLENGES: CtfChallenge[] = [
     title: "Image Metadata",
     description:
       "Every photo carries hidden data — camera info, GPS, timestamps. And sometimes secrets.",
-    scenario:
-      "A suspect uploaded a photo. The flag is in the image metadata.",
+    scenario: "A suspect uploaded a photo. The flag is in the image metadata.",
     prompt:
       "Examine the EXIF data dump below. The Comment field contains the flag.",
     materials: [
@@ -768,7 +774,8 @@ export const NETWORK_CHALLENGES: CtfChallenge[] = [
     category: "networks",
     difficulty: "easy",
     title: "Ping the Pattern",
-    description: "Network responses have patterns. Spot the one that doesn't fit.",
+    description:
+      "Network responses have patterns. Spot the one that doesn't fit.",
     scenario:
       "You ping a series of hosts. Most respond quickly. One response time is suspicious.",
     prompt:

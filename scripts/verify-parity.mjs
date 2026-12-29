@@ -8,28 +8,9 @@
  * Ports from env only (G-007). No && chaining (G-013).
  */
 import { spawn } from "node:child_process";
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config as loadEnv } from "dotenv";
-import { datasourceEnvNames } from "./lib/prisma-datasource-env.mjs";
-import {
-  assertNoAmbientDbLeak,
-  buildDbChildEnv,
-} from "./lib/parity-db-child-env.mjs";
-import { isDesignatedTestDbUrl } from "./lib/db-target.mjs";
-
-export { datasourceEnvNames } from "./lib/prisma-datasource-env.mjs";
-export {
-  assertNoAmbientDbLeak,
-  buildDbChildEnv,
-  DB_SHAPED_ENV,
-} from "./lib/parity-db-child-env.mjs";
-export {
-  describeDbUrl,
-  isDesignatedTestDbName,
-  isDesignatedTestDbUrl,
-} from "./lib/db-target.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, "..");
@@ -54,7 +35,6 @@ function resolveCmd(cmd) {
  *   id: string,
  *   name: string,
  *   argv: string[],
- *   cwd?: string,
  *   required?: boolean,
  *   kind?: 'run' | 'not-local',
  *   skipIf?: () => string | null,
@@ -63,9 +43,9 @@ function resolveCmd(cmd) {
  */
 
 /**
- * CI runs these in parallel jobs (web, web-tests, web-browser, db-check); locally
- * they run in this order: static checks and guards, tests, browser, build,
- * database, then the extras (bundle / format).
+ * CI runs these in parallel jobs (web, web-tests, web-browser); locally they run
+ * in this order: static checks and guards, tests, browser, build, then the extras
+ * (bundle / format). The server's checks are cargo's: see CLAUDE.md.
  * @type {Step[]}
  */
 export const STEPS = [
@@ -85,26 +65,6 @@ export const STEPS = [
     id: "CI-03",
     name: "Typecheck frontend",
     argv: ["npm", "run", "typecheck"],
-    required: true,
-  },
-  {
-    id: "CI-04",
-    name: "Install backend deps",
-    argv: ["npm", "ci"],
-    cwd: "backend",
-    required: true,
-  },
-  {
-    id: "CI-05",
-    name: "Typecheck backend",
-    argv: ["npm", "run", "typecheck"],
-    cwd: "backend",
-    required: true,
-  },
-  {
-    id: "CI-06",
-    name: "Prisma schema drift",
-    argv: ["bash", "scripts/check-prisma-drift.sh"],
     required: true,
   },
   {
@@ -220,32 +180,6 @@ export const STEPS = [
     required: true,
   },
   {
-    id: "CI-14",
-    name: "Prisma migrate deploy",
-    argv: ["npx", "prisma", "migrate", "deploy"],
-    required: true,
-    skipIf: () => {
-      const gate = resolveParityDbGate();
-      return gate.action === "skip" ? gate.reason : null;
-    },
-  },
-  {
-    id: "CI-15",
-    name: "Prisma generate",
-    argv: ["npx", "prisma", "generate"],
-    required: true,
-  },
-  {
-    id: "CI-16",
-    name: "DB connectivity",
-    argv: ["npm", "run", "test:db"],
-    required: true,
-    skipIf: () => {
-      const gate = resolveParityDbGate();
-      return gate.action === "skip" ? gate.reason : null;
-    },
-  },
-  {
     id: "CI-17",
     name: "Bundle size budget",
     argv: ["npm", "run", "check-bundle-size"],
@@ -281,8 +215,6 @@ export const HELP_TEXT = `npm run verify — local–CI parity runner (#740)
 
 Documented setup (from repo root):
   npm ci
-  cd backend && npm ci
-  # optional: npx prisma generate  (usually supplied by @prisma/client postinstall)
 
 Then:
   npm run verify -- --skip-install
@@ -296,141 +228,16 @@ Skip contract:
   Known local SKIPs (named + linked):
     CI-09  spaced path → #707 Storybook Vitest
     CI-10/11/12  CYPRESS_SWA_URL unset
-    CI-14/16  TEST_DATABASE_URL unset
   NOT-LOCAL: CI-21 deploy, CI-22 prod-smoke
-  Do not fix backend pre-existing tsc / Prisma gaps here (OQ-03 residual / B5-02).
+  The Rust server and its database are checked by cargo, not here.
 
 Flags:
-  --skip-install   omit CI-01/04/07/08
+  --skip-install   omit CI-01/07/08
   --allow-skips    treat required SKIPs as non-fatal
   --only CI-0X     run a subset (comma-separated; unknown/empty IDs → exit 2)
   --inject-fail ID sabotage one step (parity-selfcheck; unknown ID → exit 2)
   --help           this text
-
-DB safety (CI-14 / CI-16):
-  Requires TEST_DATABASE_URL (never falls back to DATABASE_URL).
-  Database name must contain a test/e2e token on a boundary (e.g. brightboost_test).
-  Localhost alone is not sufficient. No override path.
 `;
-
-/**
- * Union env() connection names from root + backend Prisma schemas.
- * Zero names from either file → could-not-run (exit 2), never silent empty protection.
- * @param {string} [repoRoot]
- * @returns {{ ok: true, names: Set<string> } | { ok: false, code: 2, reason: string }}
- */
-export function loadSchemaDatasourceEnvNames(repoRoot = REPO_ROOT) {
-  const schemaPaths = [
-    path.join(repoRoot, "prisma", "schema.prisma"),
-    path.join(repoRoot, "backend", "prisma", "schema.prisma"),
-  ];
-  const union = new Set();
-  for (const schemaPath of schemaPaths) {
-    let text;
-    try {
-      text = fs.readFileSync(schemaPath, "utf8");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return {
-        ok: false,
-        code: 2,
-        reason: `could not read Prisma schema ${schemaPath}: ${msg}`,
-      };
-    }
-    const names = datasourceEnvNames(text);
-    if (names.size === 0) {
-      return {
-        ok: false,
-        code: 2,
-        reason: `Prisma schema yielded zero datasource env names: ${schemaPath}`,
-      };
-    }
-    for (const n of names) union.add(n);
-  }
-  return { ok: true, names: union };
-}
-
-/**
- * Build the full deny-by-default child env for a designated test URL.
- * @param {string} designatedUrl
- * @param {NodeJS.ProcessEnv | Record<string, string | undefined>} [baseEnv]
- * @param {Iterable<string>} [schemaEnvNames]
- * @returns {{ child: Record<string, string>, mustSet: Set<string> }}
- */
-export function buildParityDbChildEnv(
-  designatedUrl,
-  baseEnv = process.env,
-  schemaEnvNames,
-) {
-  let names = schemaEnvNames;
-  if (!names) {
-    const loaded = loadSchemaDatasourceEnvNames();
-    if (!loaded.ok) {
-      throw Object.assign(new Error(loaded.reason), { exitCode: 2 });
-    }
-    names = loaded.names;
-  }
-  return buildDbChildEnv(designatedUrl, baseEnv, names);
-}
-
-/**
- * Gate CI-14 / CI-16 on an explicitly designated test database (G-002).
- * @param {NodeJS.ProcessEnv} [env]
- * @returns {{ action: 'skip', reason: string } | { action: 'refuse', reason: string, host?: string, database?: string } | { action: 'could-not-run', code: 2, reason: string } | { action: 'run', env: Record<string, string>, mustSet: Set<string>, host: string, database: string, warning: string | null }}
- */
-export function resolveParityDbGate(env = process.env) {
-  const url = env.TEST_DATABASE_URL;
-  if (!url || !String(url).trim()) {
-    return {
-      action: "skip",
-      reason: "TEST_DATABASE_URL unset (db-check not locally runnable)",
-    };
-  }
-  const schemaNames = loadSchemaDatasourceEnvNames();
-  if (!schemaNames.ok) {
-    return {
-      action: "could-not-run",
-      code: 2,
-      reason: schemaNames.reason,
-    };
-  }
-  const designatedUrl = String(url).trim();
-  const check = isDesignatedTestDbUrl(designatedUrl);
-  if (!check.ok) {
-    if (check.code === 2) {
-      return {
-        action: "could-not-run",
-        code: 2,
-        reason: check.reason,
-      };
-    }
-    return {
-      action: "refuse",
-      reason: check.reason,
-      host: check.host,
-      database: check.database,
-    };
-  }
-  const { child, mustSet } = buildDbChildEnv(
-    designatedUrl,
-    env,
-    schemaNames.names,
-  );
-  assertNoAmbientDbLeak({
-    child,
-    mustSet,
-    designatedUrl,
-    baseEnv: env,
-  });
-  return {
-    action: "run",
-    env: child,
-    mustSet,
-    host: check.host,
-    database: check.database,
-    warning: null,
-  };
-}
 
 /**
  * @typedef {{
@@ -471,7 +278,7 @@ export function parseIdListFlag(argvCli, flag) {
 
 /**
  * @param {string[]} argv
- * @param {{ cwd?: string, env?: NodeJS.ProcessEnv | Record<string, string | undefined>, replaceEnv?: boolean }} [opts]
+ * @param {{ env?: NodeJS.ProcessEnv | Record<string, string | undefined> }} [opts]
  * @returns {Promise<{ code: number, output: string }>}
  */
 export function runCommand(argv, opts = {}) {
@@ -481,24 +288,13 @@ export function runCommand(argv, opts = {}) {
     // npm/npx/bare bash need shell resolution on Windows; an absolute BB_BASH path must not
     // go through shell:true (spaces in "Program Files" break unquoted spawn).
     const needsShell = cmd === "npm" || cmd === "npx" || cmd === "bash";
-    // DB steps pass a deny-by-default child env — never re-spread process.env (ambient leak).
     /** @type {NodeJS.ProcessEnv} */
-    let childEnv;
-    if (opts.replaceEnv) {
-      childEnv = {};
-      for (const [k, v] of Object.entries(opts.env || {})) {
-        if (v !== undefined) childEnv[k] = v;
-      }
-    } else {
-      childEnv = { ...process.env, ...(opts.env || {}) };
-      if (opts.env) {
-        for (const [k, v] of Object.entries(opts.env)) {
-          if (v === undefined) delete childEnv[k];
-        }
-      }
+    const childEnv = { ...process.env, ...(opts.env || {}) };
+    for (const [k, v] of Object.entries(opts.env || {})) {
+      if (v === undefined) delete childEnv[k];
     }
     const child = spawn(cmd, args, {
-      cwd: opts.cwd ? path.join(REPO_ROOT, opts.cwd) : REPO_ROOT,
+      cwd: REPO_ROOT,
       env: childEnv,
       shell: needsShell,
       windowsHide: true,
@@ -544,7 +340,7 @@ export function parseArgs(argvCli) {
     const raw = argvCli[injectIdx + 1];
     if (raw === undefined || raw.startsWith("--")) {
       usageError =
-        usageError ?? "--inject-fail requires a step ID (e.g. CI-06)";
+        usageError ?? "--inject-fail requires a step ID (e.g. CI-24)";
     } else if (!raw.trim()) {
       usageError = usageError ?? "--inject-fail requires a non-empty step ID";
     } else {
@@ -601,10 +397,7 @@ export function selectSteps(steps, opts) {
     if (opts.only && !opts.only.includes(step.id)) return false;
     if (
       opts.skipInstall &&
-      (step.id === "CI-01" ||
-        step.id === "CI-04" ||
-        step.id === "CI-07" ||
-        step.id === "CI-08")
+      (step.id === "CI-01" || step.id === "CI-07" || step.id === "CI-08")
     ) {
       return false;
     }
@@ -674,48 +467,6 @@ export async function runParity(steps, opts, deps = {}) {
       continue;
     }
 
-    /** @type {Record<string, string | undefined> | undefined} */
-    let stepEnv = step.env;
-    let replaceEnv = false;
-    if (step.id === "CI-14" || step.id === "CI-16") {
-      let gate;
-      try {
-        gate = resolveParityDbGate();
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.log(`[FAIL] ${step.id} ${step.name}`);
-        console.log(`command: ${cmdStr}`);
-        console.error(msg);
-        return typeof err === "object" &&
-          err &&
-          "exitCode" in err &&
-          err.exitCode === 2
-          ? 2
-          : 2;
-      }
-      if (gate.action === "could-not-run") {
-        console.log(`[FAIL] ${step.id} ${step.name}`);
-        console.log(`command: ${cmdStr}`);
-        console.error(gate.reason);
-        return gate.code;
-      }
-      if (gate.action === "refuse") {
-        console.log(`[FAIL] ${step.id} ${step.name}`);
-        console.log(`command: ${cmdStr}`);
-        console.error(gate.reason);
-        failed = true;
-        break;
-      }
-      if (gate.action === "run") {
-        if (gate.warning) {
-          console.warn(gate.warning);
-        }
-        // Full deny-by-default child — do not merge onto process.env at spawn.
-        stepEnv = gate.env;
-        replaceEnv = true;
-      }
-    }
-
     if (opts.injectFail === step.id) {
       console.log(`[FAIL] ${step.id} ${step.name}`);
       console.log(`command: ${cmdStr}`);
@@ -728,11 +479,7 @@ export async function runParity(steps, opts, deps = {}) {
 
     console.log(`[RUN] ${step.id} ${step.name}`);
     console.log(`command: ${cmdStr}`);
-    const { code, output } = await run(step.argv, {
-      cwd: step.cwd,
-      env: stepEnv,
-      replaceEnv,
-    });
+    const { code, output } = await run(step.argv, { env: step.env });
     if (code !== 0) {
       console.log(`[FAIL] ${step.id} ${step.name}`);
       console.log(`command: ${cmdStr}`);

@@ -156,24 +156,7 @@ export function guardCases(root, explicitCompiler) {
       },
     ],
     [
-      "compiler resolution prefers root over backend",
-      ({ directory }) => {
-        for (const rel of [
-          "node_modules/typescript/lib",
-          "backend/node_modules/typescript/lib",
-        ]) {
-          fs.mkdirSync(path.join(directory, rel), { recursive: true });
-          fs.writeFileSync(path.join(directory, rel, "tsc.js"), "");
-        }
-        fs.writeFileSync(path.join(directory, "backend/package.json"), "{}");
-        assert.equal(
-          selectCompiler(directory),
-          path.join(directory, "node_modules/typescript/lib/tsc.js"),
-        );
-      },
-    ],
-    [
-      "CLI returns failure for stale code before any backend launch",
+      "CLI returns failure for stale code",
       ({ directory, source }) => {
         installTooling(directory);
         fs.appendFileSync(source, "\nexport const oldEmit = 4;");
@@ -203,81 +186,7 @@ export function guardCases(root, explicitCompiler) {
     [
       "actual npm root pretest stops stale emit before tests run",
       ({ directory, source }) => {
-        lifecycle(directory, source, false);
-      },
-    ],
-    [
-      "actual npm backend predev stops stale emit before server entry",
-      ({ directory, source }) => {
-        lifecycle(directory, source, true);
-      },
-    ],
-    [
-      "backend package copy is compared, not assumed to be a symlink",
-      ({ directory }) => {
-        const installed = installBackendCopy(directory);
-        assert.equal(
-          verifySharedFreshness(directory, { compiler, requireBackend: true })
-            .ok,
-          true,
-        );
-        fs.appendFileSync(
-          path.join(installed, "dist/greatwork-engine/index.js"),
-          "\n// old copy",
-        );
-        const v = verifySharedFreshness(directory, {
-          compiler,
-          requireBackend: true,
-        });
-        assert.ok(
-          v.findings.includes("backend:stale:greatwork-engine/index.js"),
-        );
-      },
-    ],
-    [
-      "backend package declaration drift is rejected",
-      ({ directory }) => {
-        const installed = installBackendCopy(directory);
-        fs.appendFileSync(
-          path.join(installed, "dist/greatwork-engine/index.d.ts"),
-          "\nexport declare const old: boolean;",
-        );
-        assert.ok(
-          verifySharedFreshness(directory, {
-            compiler,
-            requireBackend: true,
-          }).findings.includes("backend:stale:greatwork-engine/index.d.ts"),
-        );
-      },
-    ],
-    [
-      "backend package main cannot point at another file",
-      ({ directory }) => {
-        const installed = installBackendCopy(directory);
-        fs.writeFileSync(
-          path.join(installed, "package.json"),
-          JSON.stringify({
-            name: "@brightboost/greatwork-engine",
-            main: "dist/greatwork-engine/types.js",
-          }),
-        );
-        assert.ok(
-          verifySharedFreshness(directory, {
-            compiler,
-            requireBackend: true,
-          }).findings.includes("backend:wrong-entry-point"),
-        );
-      },
-    ],
-    [
-      "backend launches require an installed package",
-      ({ directory }) => {
-        assert.ok(
-          verifySharedFreshness(directory, {
-            compiler,
-            requireBackend: true,
-          }).findings.includes("backend:package-not-installed"),
-        );
+        lifecycle(directory, source);
       },
     ],
     [
@@ -322,23 +231,6 @@ export function guardCases(root, explicitCompiler) {
       },
     ],
   ];
-  function installBackendCopy(directory) {
-    const installed = path.join(
-      directory,
-      "backend/node_modules/@brightboost/greatwork-engine",
-    );
-    fs.mkdirSync(installed, { recursive: true });
-    fs.copyFileSync(
-      path.join(directory, "shared/package.json"),
-      path.join(installed, "package.json"),
-    );
-    fs.cpSync(
-      path.join(directory, "shared/dist"),
-      path.join(installed, "dist"),
-      { recursive: true },
-    );
-    return installed;
-  }
   function installTooling(directory) {
     fs.writeFileSync(
       path.join(directory, "package.json"),
@@ -359,33 +251,18 @@ export function guardCases(root, explicitCompiler) {
       path.join(directory, "node_modules/typescript"),
       process.platform === "win32" ? "junction" : "dir",
     );
-    fs.mkdirSync(path.join(directory, "backend/node_modules/@brightboost"), {
-      recursive: true,
-    });
-    fs.symlinkSync(
-      path.join(directory, "shared"),
-      path.join(
-        directory,
-        "backend/node_modules/@brightboost/greatwork-engine",
-      ),
-      process.platform === "win32" ? "junction" : "dir",
-    );
   }
-  function lifecycle(directory, source, backend) {
+  function lifecycle(directory, source) {
     installTooling(directory);
-    const cwd = backend ? path.join(directory, "backend") : directory;
-    fs.mkdirSync(cwd, { recursive: true });
     const scripts = JSON.parse(
-      fs.readFileSync(
-        path.join(root, backend ? "backend/package.json" : "package.json"),
-      ),
+      fs.readFileSync(path.join(root, "package.json"), "utf8"),
     ).scripts;
-    const command = backend ? "dev" : "test",
-      hook = backend ? "predev" : "pretest";
+    const command = "test",
+      hook = "pretest";
     assert.equal(typeof scripts[hook], "string");
     assert.equal(typeof scripts["verify:shared"], "string");
     fs.writeFileSync(
-      path.join(cwd, "package.json"),
+      path.join(directory, "package.json"),
       JSON.stringify({
         type: "module",
         scripts: {
@@ -396,7 +273,7 @@ export function guardCases(root, explicitCompiler) {
       }),
     );
     fs.writeFileSync(
-      path.join(cwd, "marker.cjs"),
+      path.join(directory, "marker.cjs"),
       `require('node:fs').writeFileSync('started', 'yes');`,
     );
     const npm = [
@@ -413,19 +290,22 @@ export function guardCases(root, explicitCompiler) {
     assert.ok(npm, "npm CLI is needed for lifecycle verification");
     fs.appendFileSync(source, "\nexport const changed = 5;");
     const red = spawnSync(process.execPath, [npm, "run", command], {
-      cwd,
+      cwd: directory,
       encoding: "utf8",
     });
     assert.notEqual(red.status, 0);
     assert.match(red.stdout + red.stderr, /stale:/);
-    assert.equal(fs.existsSync(path.join(cwd, "started")), false);
+    assert.equal(fs.existsSync(path.join(directory, "started")), false);
     buildShared(directory, { compiler });
     const green = spawnSync(process.execPath, [npm, "run", command], {
-      cwd,
+      cwd: directory,
       encoding: "utf8",
     });
     assert.equal(green.status, 0, green.stdout + green.stderr);
-    assert.equal(fs.readFileSync(path.join(cwd, "started"), "utf8"), "yes");
+    assert.equal(
+      fs.readFileSync(path.join(directory, "started"), "utf8"),
+      "yes",
+    );
   }
   return definition.map(([name, check]) => ({
     name,

@@ -37,7 +37,11 @@ step = [
   { db = "stall" },
   { get = "/api/ready", expect = 503 },
   { get = "/api/ready", expect = 503 },
+  { get = "/health", expect = 200 },
   { db = "ok" },
+  # The probe that hung is let go of, and the next one asks again.
+  { sql = "SELECT pg_sleep(1)" },
+  { get = "/api/ready", expect = 200 },
 ]
 
 [[scenario]]
