@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, \"userId\", \"trackSlug\", \"moduleSlug\", status, score,\n                  \"completedAt\" AS \"completedAt: Date\", artifacts::text AS \"artifacts: Json\",\n                  \"createdAt\" AS \"createdAt?: Date\", \"updatedAt\" AS \"updatedAt: Date\",\n                  \"hookCompleted\", \"readingCompleted\", \"lessonCompleted\", \"practiceCompleted\",\n                  \"homeworkSubmitted\", \"homeworkResponse\", \"quizCompleted\", \"quizScore\",\n                  \"timeSpentMinutes\" AS \"timeSpentMinutes?\"\n           FROM \"PathwayMilestone\" WHERE \"userId\" = $1",
+  "query": "SELECT id, \"userId\", \"trackSlug\", \"moduleSlug\", status, score,\n                  \"completedAt\" AS \"completedAt: Date\", artifacts::text AS \"artifacts: Json\",\n                  \"createdAt\" AS \"createdAt?: Date\", \"updatedAt\" AS \"updatedAt: Date\",\n                  \"hookCompleted\", \"readingCompleted\", \"lessonCompleted\", \"practiceCompleted\",\n                  \"homeworkSubmitted\", \"homeworkResponse\", \"quizCompleted\", \"quizScore\",\n                  \"timeSpentMinutes\" AS \"timeSpentMinutes?\"\n           FROM \"PathwayMilestone\"\n           WHERE \"userId\" = $1 AND EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND ($4 OR (role = $2 AND \"sessionVersion\" = $3)))",
   "describe": {
     "columns": [
       {
@@ -210,7 +210,10 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
       ]
     },
     "nullable": [
@@ -235,5 +238,5 @@
       false
     ]
   },
-  "hash": "4fc0ecdf38fde01b2a8a66e83983e435103df13077346c79c3ef765341d3b40a"
+  "hash": "f4f86304c66a2b6f025a86ab5e19820ac8c40ebfd8fbe866fed6811d437b8f95"
 }

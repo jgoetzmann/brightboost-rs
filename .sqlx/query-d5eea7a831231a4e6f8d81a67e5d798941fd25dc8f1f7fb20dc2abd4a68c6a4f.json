@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT slug, \"earnedAt\" AS \"earnedAt: Date\" FROM \"PathwayBadge\" WHERE \"userId\" = $1",
+  "query": "SELECT b.slug AS \"slug?\", b.\"earnedAt\" AS \"earnedAt?: Date\"\n           FROM \"User\" me LEFT JOIN \"PathwayBadge\" b ON b.\"userId\" = me.id\n           WHERE me.id = $1 AND ($4 OR (me.role = $2 AND me.\"sessionVersion\" = $3))",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "slug",
+        "name": "slug?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "earnedAt: Date",
+        "name": "earnedAt?: Date",
         "type_info": "Timestamp",
         "origin": {
           "Table": {
@@ -28,13 +28,16 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
       ]
     },
     "nullable": [
-      false,
-      false
+      true,
+      true
     ]
   },
-  "hash": "99b5b6865381fb69a0bf57157395b7a4e7a834999adf698b5e7a175f0244c389"
+  "hash": "d5eea7a831231a4e6f8d81a67e5d798941fd25dc8f1f7fb20dc2abd4a68c6a4f"
 }

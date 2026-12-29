@@ -121,77 +121,127 @@ pub async fn detail(req: Req) -> Answer {
         pendingInvites: Vec<Invite>,
         unconfirmedLegacyCount: u32,
     }
-    let (db, id, me) = (&req.app.db, req.params.get("id"), &req.user()?.id);
-    // Notes and the description can be long, so only the first row has them.
+    let me = req.user()?;
+    // One statement, because the page is opened all day: the cohort in the first
+    // row, and beside it the enrollments and the invitations, each in its order.
+    // It joins the caller's account: a row is also the word that the session is
+    // live, and without one the pipeline asks.
     let rows = sqlx::query!(
-        r#"SELECT c.id, c.name, c.band, c."sitePartner", c."facilitatorId",
-                  c."startDate" AS "startDate: Date", c."endDate" AS "endDate: Date",
-                  COALESCE(c."trackIds", '{}') AS "trackIds!", c."joinCode",
-                  CASE WHEN e.n IS NULL OR e.n = 1 THEN c.description END AS description,
-                  c."maxEnrollment", c.status,
-                  CASE WHEN e.n IS NULL OR e.n = 1 THEN c.notes::text END AS "notes: Json",
-                  c."createdAt" AS "createdAt: Date", c."updatedAt" AS "updatedAt: Date",
-                  e.id AS "enrollment?", e."userId" AS "userId?", e."enrolledAt" AS "enrolledAt?: Date",
-                  e.status AS "enrolled?", e.source AS "source?", e."acceptedAt" AS "acceptedAt?: Date",
-                  e."revokedAt" AS "revokedAt?: Date", e."invitedById" AS "invitedById?",
-                  e."trackBoundaries"::text AS "trackBoundaries?: Json",
-                  u.name AS "learner?", u.email AS "email?", u."ageBand" AS "ageBand?"
-           FROM "PathwayCohort" c
-           LEFT JOIN LATERAL (
-             SELECT *, row_number() OVER () AS n FROM "PathwayEnrollment"
-             WHERE "cohortId" = $1 AND status IN ('active', 'completed') OFFSET 0) e ON true
-           LEFT JOIN LATERAL (
-             SELECT name, email, "ageBand" FROM "User"
-             WHERE id = e."userId" AND e."acceptedAt" IS NOT NULL OFFSET 0) u ON true
-           WHERE c.id = $1 AND c."facilitatorId" = $2"#,
-        id,
-        me
+        r#"WITH mine AS MATERIALIZED (
+             SELECT c.* FROM "PathwayCohort" c JOIN "User" me ON me.id = c."facilitatorId"
+             WHERE c.id = $1 AND me.id = $2
+               AND ($5 OR (me.role = $3 AND me."sessionVersion" = $4))
+           ), enrolled AS (
+             SELECT e.*, u.name, u.email, u."ageBand"
+             FROM (SELECT *, row_number() OVER () AS n FROM "PathwayEnrollment"
+                   WHERE "cohortId" = $1 AND status IN ('active', 'completed')) e
+             LEFT JOIN "User" u ON u.id = e."userId" AND e."acceptedAt" IS NOT NULL
+           ), invited AS (
+             SELECT *, row_number() OVER () AS n
+             FROM (SELECT * FROM "PathwayInvite"
+                   WHERE "cohortId" = $1 AND status IN ('pending', 'declined')
+                   ORDER BY "createdAt" DESC) i
+           )
+           SELECT c.id AS "id?", c.name AS "name?", c.band AS "band?", c."sitePartner",
+                  c."facilitatorId" AS "facilitatorId?", c."startDate" AS "startDate: Date",
+                  c."endDate" AS "endDate: Date", c."trackIds" AS "trackIds?",
+                  c."joinCode" AS "joinCode?", c.description, c."maxEnrollment",
+                  c.status AS "status?", c.notes::text AS "notes: Json",
+                  c."createdAt" AS "createdAt?: Date", c."updatedAt" AS "updatedAt?: Date",
+                  l.*
+           FROM mine
+           LEFT JOIN (
+             SELECT COALESCE(e.n, i.n) AS n,
+                    e.id AS "enrollment?", e."userId" AS "userId?",
+                    e."enrolledAt" AS "enrolledAt?: Date", e.status AS "enrolled?",
+                    e.source AS "source?", e."acceptedAt" AS "acceptedAt?: Date",
+                    e."revokedAt" AS "revokedAt?: Date", e."invitedById" AS "invitedById?",
+                    e."trackBoundaries"::text AS "trackBoundaries?: Json", e.name AS "learner?",
+                    e.email AS "email?", e."ageBand" AS "ageBand?",
+                    i.id AS "invite?", i.email AS "invitee?", i.status AS "invited?",
+                    i."expiresAt" AS "expiresAt?: Date", i."createdAt" AS "invitedAt?: Date"
+             FROM enrolled e FULL JOIN invited i ON i.n = e.n) l ON true
+           LEFT JOIN mine c ON COALESCE(l.n, 1) = 1
+           ORDER BY l.n"#,
+        req.params.get("id"),
+        me.id,
+        me.role.as_str(),
+        me.version,
+        req.session.is_settled()
     )
-    .fetch_all(db);
-    let invites = sqlx::query_as!(
-        Invite,
-        r#"SELECT id, email, status, "expiresAt" AS "expiresAt: Date",
-                  "createdAt" AS "createdAt: Date"
-           FROM "PathwayInvite"
-           WHERE "cohortId" = $1 AND status IN ('pending', 'declined')
-             AND EXISTS(SELECT 1 FROM "PathwayCohort" WHERE id = $1 AND "facilitatorId" = $2)
-           ORDER BY "createdAt" DESC"#,
-        id,
-        me
-    )
-    .fetch_all(db);
-    let both = async { tokio::try_join!(rows, invites) };
-    let (rows, mut invites) = req.read(both).await?;
-    let now = Date::now();
-    for invite in &mut invites {
-        if invite.status == "pending" && invite.expiresAt <= now {
-            "expired".clone_into(&mut invite.status);
-        }
+    .fetch_all(&req.app.db)
+    .await?;
+    if !rows.is_empty() {
+        req.session.settle();
     }
+    let now = Date::now();
     let mut detail: Option<Detail> = None;
     for row in rows {
-        let detail = detail.get_or_insert_with(|| Detail {
-            cohort: CohortRow {
-                id: row.id,
-                name: row.name,
-                band: row.band,
-                sitePartner: row.sitePartner,
-                facilitatorId: row.facilitatorId,
-                startDate: row.startDate,
-                endDate: row.endDate,
-                trackIds: row.trackIds,
-                joinCode: row.joinCode,
-                description: row.description,
-                maxEnrollment: row.maxEnrollment,
-                status: row.status,
-                notes: row.notes,
-                createdAt: row.createdAt,
-                updatedAt: row.updatedAt,
-            },
-            enrollments: Vec::new(),
-            pendingInvites: std::mem::take(&mut invites),
-            unconfirmedLegacyCount: 0,
-        });
+        if let (
+            Some(id),
+            Some(name),
+            Some(band),
+            Some(facilitatorId),
+            Some(joinCode),
+            Some(status),
+            Some(createdAt),
+            Some(updatedAt),
+        ) = (
+            row.id,
+            row.name,
+            row.band,
+            row.facilitatorId,
+            row.joinCode,
+            row.status,
+            row.createdAt,
+            row.updatedAt,
+        ) {
+            detail = Some(Detail {
+                cohort: CohortRow {
+                    id,
+                    name,
+                    band,
+                    sitePartner: row.sitePartner,
+                    facilitatorId,
+                    startDate: row.startDate,
+                    endDate: row.endDate,
+                    trackIds: row.trackIds.unwrap_or_default(),
+                    joinCode,
+                    description: row.description,
+                    maxEnrollment: row.maxEnrollment,
+                    status,
+                    notes: row.notes,
+                    createdAt,
+                    updatedAt,
+                },
+                enrollments: Vec::new(),
+                pendingInvites: Vec::new(),
+                unconfirmedLegacyCount: 0,
+            });
+        }
+        let Some(detail) = detail.as_mut() else {
+            continue;
+        };
+        if let (Some(id), Some(email), Some(status), Some(expiresAt), Some(createdAt)) = (
+            row.invite,
+            row.invitee,
+            row.invited,
+            row.expiresAt,
+            row.invitedAt,
+        ) {
+            let expired = status == "pending" && expiresAt <= now;
+            detail.pendingInvites.push(Invite {
+                id,
+                email,
+                status: if expired {
+                    "expired".to_owned()
+                } else {
+                    status
+                },
+                expiresAt,
+                createdAt,
+            });
+        }
         let (Some(id), Some(userId), Some(enrolledAt), Some(status), Some(source)) = (
             row.enrollment,
             row.userId,

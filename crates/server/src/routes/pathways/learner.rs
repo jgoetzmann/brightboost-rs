@@ -33,6 +33,19 @@ pub async fn in_time<T>(
     degrade(what, tokio::time::timeout(PATIENCE, read).await).and_then(|read| degrade(what, read))
 }
 
+/// For a list whose statement also asks whether the session is live: any row is
+/// the word that it is, and without one the pipeline asks.
+async fn listed<T>(
+    req: &Req,
+    list: impl Future<Output = Result<Vec<T>, sqlx::Error>>,
+) -> Result<Vec<T>, sqlx::Error> {
+    let rows = list.await?;
+    if !rows.is_empty() {
+        req.session.settle();
+    }
+    Ok(rows)
+}
+
 pub async fn consent_preview(req: Req) -> Answer {
     let given = |name| req.query_str(name).filter(|value| !value.is_empty());
     let (code, cohort) = (given("joinCode"), given("cohortId"));
@@ -149,7 +162,7 @@ pub async fn home(req: Req) -> Answer {
         #[serde(skip_serializing_if = "std::ops::Not::not")]
         degraded: bool,
     }
-    let (db, me) = (&req.app.db, &req.user()?.id);
+    let (db, user) = (&req.app.db, req.user()?);
     let rows = sqlx::query!(
         r#"SELECT u.name, u."ageBand", u."userType", c.id AS "cohort?", c.name AS "cohortName?",
                   c.band AS "band?", c."sitePartner" AS "sitePartner?",
@@ -162,8 +175,11 @@ pub async fn home(req: Req) -> Answer {
              WHERE "userId" = $1 AND status = 'active' OFFSET 0) e ON true
            LEFT JOIN LATERAL (
              SELECT * FROM "PathwayCohort" WHERE id = e."cohortId" OFFSET 0) c ON true
-           WHERE u.id = $1"#,
-        me
+           WHERE u.id = $1 AND ($4 OR (u.role = $2 AND u."sessionVersion" = $3))"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(db);
     let milestones = sqlx::query_as!(
@@ -176,11 +192,11 @@ pub async fn home(req: Req) -> Answer {
                   "timeSpentMinutes" AS "timeSpentMinutes?"
            FROM "PathwayMilestone" WHERE "userId" = $1
            ORDER BY "PathwayMilestone"."createdAt" DESC"#,
-        me
+        user.id
     )
     .fetch_all(db);
-    let both = async { tokio::try_join!(rows, milestones) };
-    let Some((rows, milestones)) = req.beside_session(in_time("student/home", both)).await? else {
+    let both = async { tokio::try_join!(listed(&req, rows), milestones) };
+    let Some((rows, milestones)) = in_time("student/home", both).await else {
         return Ok(Reply::ok(&Home {
             degraded: true,
             ..Home::default()
@@ -220,6 +236,7 @@ pub async fn home(req: Req) -> Answer {
 }
 
 pub async fn milestones(req: Req) -> Answer {
+    let user = req.user()?;
     let milestones = sqlx::query_as!(
         Milestone,
         r#"SELECT id, "userId", "trackSlug", "moduleSlug", status, score,
@@ -228,11 +245,15 @@ pub async fn milestones(req: Req) -> Answer {
                   "hookCompleted", "readingCompleted", "lessonCompleted", "practiceCompleted",
                   "homeworkSubmitted", "homeworkResponse", "quizCompleted", "quizScore",
                   "timeSpentMinutes" AS "timeSpentMinutes?"
-           FROM "PathwayMilestone" WHERE "userId" = $1"#,
-        req.user()?.id
+           FROM "PathwayMilestone"
+           WHERE "userId" = $1 AND EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND ($4 OR (role = $2 AND "sessionVersion" = $3)))"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    Ok(Reply::ok(&req.read(milestones).await?))
+    Ok(Reply::ok(&listed(&req, milestones).await?))
 }
 
 pub async fn labs(req: Req) -> Answer {
@@ -249,17 +270,22 @@ pub async fn labs(req: Req) -> Answer {
         completedAt: Date,
         createdAt: Date,
     }
+    let user = req.user()?;
     let attempts = sqlx::query_as!(
         Attempt,
         r#"SELECT id, "userId", "labSlug", mode, score, "hintsUsed", output::text AS "output: Json",
                   "completedAt" AS "completedAt: Date", "createdAt" AS "createdAt: Date"
-           FROM "PathwayLabAttempt" WHERE "userId" = $1
+           FROM "PathwayLabAttempt"
+           WHERE "userId" = $1 AND EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND ($5 OR (role = $3 AND "sessionVersion" = $4)))
            ORDER BY "PathwayLabAttempt"."completedAt" DESC LIMIT $2"#,
-        req.user()?.id,
-        LATEST
+        user.id,
+        LATEST,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    Ok(Reply::ok(&req.read(attempts).await?))
+    Ok(Reply::ok(&listed(&req, attempts).await?))
 }
 
 /// The whole catalog; without the database, all of it still to be earned.
@@ -273,15 +299,23 @@ pub async fn badges(req: Req) -> Answer {
         xp: i32,
         earnedAt: Option<Date>,
     }
+    // Joined to the account, so that one statement also confirms the session.
+    let user = req.user()?;
     let earned = sqlx::query!(
-        r#"SELECT slug, "earnedAt" AS "earnedAt: Date" FROM "PathwayBadge" WHERE "userId" = $1"#,
-        req.user()?.id
+        r#"SELECT b.slug AS "slug?", b."earnedAt" AS "earnedAt?: Date"
+           FROM "User" me LEFT JOIN "PathwayBadge" b ON b."userId" = me.id
+           WHERE me.id = $1 AND ($4 OR (me.role = $2 AND me."sessionVersion" = $3))"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let earned = req
-        .beside_session(in_time("gamification/me/badges", earned))
-        .await?
-        .unwrap_or_default();
+    let earned = in_time("gamification/me/badges", earned).await;
+    let earned = earned.unwrap_or_default();
+    if !earned.is_empty() {
+        req.session.settle();
+    }
     let catalog = BADGES.iter().map(|badge| Listed {
         slug: &badge.slug,
         name: &badge.name,
@@ -290,8 +324,8 @@ pub async fn badges(req: Req) -> Answer {
         xp: badge.xp,
         earnedAt: earned
             .iter()
-            .find(|row| row.slug == badge.slug)
-            .map(|row| row.earnedAt),
+            .find(|row| row.slug.as_ref() == Some(&badge.slug))
+            .and_then(|row| row.earnedAt),
     });
     Ok(Reply::ok(&catalog.collect::<Vec<_>>()))
 }
@@ -308,20 +342,23 @@ pub async fn events(req: Req) -> Answer {
         metadata: Option<Json>,
         createdAt: Date,
     }
+    let user = req.user()?;
     // One act stores several at one moment. Their ids count upwards.
     let events = sqlx::query_as!(
         Event,
         r#"SELECT id, "userId", amount, source, "sourceRefId", metadata::text AS "metadata: Json",
                   "createdAt" AS "createdAt: Date"
-           FROM "PathwayXpEvent" WHERE "userId" = $1
+           FROM "PathwayXpEvent"
+           WHERE "userId" = $1 AND EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND ($5 OR (role = $3 AND "sessionVersion" = $4)))
            ORDER BY "PathwayXpEvent"."createdAt" DESC, id DESC LIMIT $2"#,
-        req.user()?.id,
-        LATEST
+        user.id,
+        LATEST,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
     .fetch_all(&req.app.db);
-    let events = req
-        .beside_session(in_time("gamification/me/events", events))
-        .await?;
+    let events = in_time("gamification/me/events", listed(&req, events)).await;
     Ok(Reply::ok(&events.unwrap_or_default()))
 }
 

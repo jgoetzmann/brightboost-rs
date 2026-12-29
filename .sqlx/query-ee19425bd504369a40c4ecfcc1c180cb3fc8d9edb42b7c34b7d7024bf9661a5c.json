@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, \"userId\", \"labSlug\", mode, score, \"hintsUsed\", output::text AS \"output: Json\",\n                  \"completedAt\" AS \"completedAt: Date\", \"createdAt\" AS \"createdAt: Date\"\n           FROM \"PathwayLabAttempt\" WHERE \"userId\" = $1\n           ORDER BY \"PathwayLabAttempt\".\"completedAt\" DESC LIMIT $2",
+  "query": "SELECT id, \"userId\", \"labSlug\", mode, score, \"hintsUsed\", output::text AS \"output: Json\",\n                  \"completedAt\" AS \"completedAt: Date\", \"createdAt\" AS \"createdAt: Date\"\n           FROM \"PathwayLabAttempt\"\n           WHERE \"userId\" = $1 AND EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND ($5 OR (role = $3 AND \"sessionVersion\" = $4)))\n           ORDER BY \"PathwayLabAttempt\".\"completedAt\" DESC LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -101,7 +101,10 @@
     "parameters": {
       "Left": [
         "Text",
-        "Int8"
+        "Int8",
+        "Text",
+        "Int4",
+        "Bool"
       ]
     },
     "nullable": [
@@ -116,5 +119,5 @@
       false
     ]
   },
-  "hash": "159792ee8f2a7ab2d1ce5b9ed8a8d5e1f40178efa21781ddfa5169b1052f8d60"
+  "hash": "ee19425bd504369a40c4ecfcc1c180cb3fc8d9edb42b7c34b7d7024bf9661a5c"
 }

@@ -142,17 +142,23 @@ impl Scope {
         let only = cohort.map(|id| vec![id.to_owned()]);
         // Rows without an order of their own come in the order they are read, so
         // each table is read by the predicate Node reads it by, and numbered.
+        // It joins the caller's account: a row is also the word that the session
+        // is live, and without one the pipeline asks.
+        let me = req.user()?;
         let rows = sqlx::query!(
             r#"WITH mine AS MATERIALIZED (
-                 SELECT *, row_number() OVER () AS n FROM "PathwayCohort"
-                 WHERE "facilitatorId" = $1 AND ($2::text[] IS NULL OR id = ANY($2))),
+                 SELECT c.* FROM (
+                   SELECT *, row_number() OVER () AS n FROM "PathwayCohort"
+                   WHERE "facilitatorId" = $1 AND ($2::text[] IS NULL OR id = ANY($2))) c
+                 JOIN "User" me ON me.id = $1
+                   AND ($6 OR (me.role = $4 AND me."sessionVersion" = $5))),
                trusted AS MATERIALIZED (
                  SELECT *, row_number() OVER () AS n FROM "PathwayEnrollment"
                  WHERE status IN ('active', 'completed') AND "acceptedAt" IS NOT NULL
                    AND "cohortId" = ANY(COALESCE($2, ARRAY(SELECT id FROM mine))))
-               SELECT c.id, c.name, c.band, c."sitePartner", c."startDate" AS "startDate: Date",
-                      c."endDate" AS "endDate: Date", c.status,
-                      COALESCE(c."trackIds", '{}') AS "trackIds!",
+               SELECT c.id AS "id?", c.name AS "name?", c.band AS "band?", c."sitePartner",
+                      c."startDate" AS "startDate: Date", c."endDate" AS "endDate: Date",
+                      c.status AS "status?", c."trackIds" AS "trackIds?",
                       e.id AS "enrollment?", e."userId" AS "userId?", e.status AS "enrolled?",
                       e."enrolledAt" AS "enrolledAt?: Date", e."acceptedAt" AS "acceptedAt?: Date",
                       e.source AS "source?", e."trackBoundaries"::text AS "snapshot?: Json",
@@ -160,33 +166,44 @@ impl Scope {
                       CASE WHEN o."completedAt" IS NOT NULL THEN 'completed'
                            WHEN o."avatarChosen" OR o."skillsTourViewed" THEN 'in_progress'
                       END AS "onboarding?"
-               FROM mine c
-               LEFT JOIN trusted e ON e."cohortId" = c.id
+               FROM (SELECT m.n AS cohort, t.*,
+                            row_number() OVER (PARTITION BY m.n ORDER BY t.n) AS nth
+                     FROM mine m LEFT JOIN trusted t ON t."cohortId" = m.id) e
+               LEFT JOIN mine c ON c.n = e.cohort AND e.nth = 1
                LEFT JOIN "User" u ON u.id = e."userId"
                LEFT JOIN "PathwayOnboarding" o ON $3 AND o."userId" = e."userId"
-               ORDER BY c.n, e.n"#,
-            req.user()?.id,
+               ORDER BY e.cohort, e.nth"#,
+            me.id,
             only.as_deref(),
-            onboarding
+            onboarding,
+            me.role.as_str(),
+            me.version,
+            req.session.is_settled()
         )
-        .fetch_all(&req.app.db);
-        let rows = req.read(rows).await?;
+        .fetch_all(&req.app.db)
+        .await?;
+        if !rows.is_empty() {
+            req.session.settle();
+        }
         if cohort.is_some() && rows.is_empty() {
             return refuse(404, NO_COHORT);
         }
         let mut scope = Self::default();
         let mut index: HashMap<String, usize> = HashMap::new();
         for row in rows {
-            if scope.cohorts.last().is_none_or(|last| last.id != row.id) {
+            // Its columns come once, with its first enrollment.
+            if let (Some(id), Some(name), Some(band), Some(status)) =
+                (row.id, row.name, row.band, row.status)
+            {
                 scope.cohorts.push(Cohort {
-                    id: row.id,
-                    name: row.name,
-                    band: row.band,
+                    id,
+                    name,
+                    band,
                     sitePartner: row.sitePartner,
                     startDate: row.startDate,
                     endDate: row.endDate,
-                    status: row.status,
-                    trackIds: row.trackIds,
+                    status,
+                    trackIds: row.trackIds.unwrap_or_default(),
                 });
             }
             let cohort = scope.cohorts.len() - 1;

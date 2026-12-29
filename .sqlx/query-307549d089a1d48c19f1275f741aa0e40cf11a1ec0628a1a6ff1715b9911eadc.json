@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH mine AS MATERIALIZED (\n                 SELECT *, row_number() OVER () AS n FROM \"PathwayCohort\"\n                 WHERE \"facilitatorId\" = $1 AND ($2::text[] IS NULL OR id = ANY($2))),\n               trusted AS MATERIALIZED (\n                 SELECT *, row_number() OVER () AS n FROM \"PathwayEnrollment\"\n                 WHERE status IN ('active', 'completed') AND \"acceptedAt\" IS NOT NULL\n                   AND \"cohortId\" = ANY(COALESCE($2, ARRAY(SELECT id FROM mine))))\n               SELECT c.id, c.name, c.band, c.\"sitePartner\", c.\"startDate\" AS \"startDate: Date\",\n                      c.\"endDate\" AS \"endDate: Date\", c.status,\n                      COALESCE(c.\"trackIds\", '{}') AS \"trackIds!\",\n                      e.id AS \"enrollment?\", e.\"userId\" AS \"userId?\", e.status AS \"enrolled?\",\n                      e.\"enrolledAt\" AS \"enrolledAt?: Date\", e.\"acceptedAt\" AS \"acceptedAt?: Date\",\n                      e.source AS \"source?\", e.\"trackBoundaries\"::text AS \"snapshot?: Json\",\n                      u.name AS \"learner?\", u.email AS \"email?\", u.\"ageBand\" AS \"ageBand?\",\n                      CASE WHEN o.\"completedAt\" IS NOT NULL THEN 'completed'\n                           WHEN o.\"avatarChosen\" OR o.\"skillsTourViewed\" THEN 'in_progress'\n                      END AS \"onboarding?\"\n               FROM mine c\n               LEFT JOIN trusted e ON e.\"cohortId\" = c.id\n               LEFT JOIN \"User\" u ON u.id = e.\"userId\"\n               LEFT JOIN \"PathwayOnboarding\" o ON $3 AND o.\"userId\" = e.\"userId\"\n               ORDER BY c.n, e.n",
+  "query": "WITH mine AS MATERIALIZED (\n                 SELECT c.* FROM (\n                   SELECT *, row_number() OVER () AS n FROM \"PathwayCohort\"\n                   WHERE \"facilitatorId\" = $1 AND ($2::text[] IS NULL OR id = ANY($2))) c\n                 JOIN \"User\" me ON me.id = $1\n                   AND ($6 OR (me.role = $4 AND me.\"sessionVersion\" = $5))),\n               trusted AS MATERIALIZED (\n                 SELECT *, row_number() OVER () AS n FROM \"PathwayEnrollment\"\n                 WHERE status IN ('active', 'completed') AND \"acceptedAt\" IS NOT NULL\n                   AND \"cohortId\" = ANY(COALESCE($2, ARRAY(SELECT id FROM mine))))\n               SELECT c.id AS \"id?\", c.name AS \"name?\", c.band AS \"band?\", c.\"sitePartner\",\n                      c.\"startDate\" AS \"startDate: Date\", c.\"endDate\" AS \"endDate: Date\",\n                      c.status AS \"status?\", c.\"trackIds\" AS \"trackIds?\",\n                      e.id AS \"enrollment?\", e.\"userId\" AS \"userId?\", e.status AS \"enrolled?\",\n                      e.\"enrolledAt\" AS \"enrolledAt?: Date\", e.\"acceptedAt\" AS \"acceptedAt?: Date\",\n                      e.source AS \"source?\", e.\"trackBoundaries\"::text AS \"snapshot?: Json\",\n                      u.name AS \"learner?\", u.email AS \"email?\", u.\"ageBand\" AS \"ageBand?\",\n                      CASE WHEN o.\"completedAt\" IS NOT NULL THEN 'completed'\n                           WHEN o.\"avatarChosen\" OR o.\"skillsTourViewed\" THEN 'in_progress'\n                      END AS \"onboarding?\"\n               FROM (SELECT m.n AS cohort, t.*,\n                            row_number() OVER (PARTITION BY m.n ORDER BY t.n) AS nth\n                     FROM mine m LEFT JOIN trusted t ON t.\"cohortId\" = m.id) e\n               LEFT JOIN mine c ON c.n = e.cohort AND e.nth = 1\n               LEFT JOIN \"User\" u ON u.id = e.\"userId\"\n               LEFT JOIN \"PathwayOnboarding\" o ON $3 AND o.\"userId\" = e.\"userId\"\n               ORDER BY e.cohort, e.nth",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "name",
+        "name": "name?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "band",
+        "name": "band?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -71,7 +71,7 @@
       },
       {
         "ordinal": 6,
-        "name": "status",
+        "name": "status?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,9 +82,14 @@
       },
       {
         "ordinal": 7,
-        "name": "trackIds!",
+        "name": "trackIds?",
         "type_info": "TextArray",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "trackIds"
+          }
+        }
       },
       {
         "ordinal": 8,
@@ -202,6 +207,9 @@
       "Left": [
         "Text",
         "TextArray",
+        "Bool",
+        "Text",
+        "Int4",
         "Bool"
       ]
     },
@@ -213,7 +221,7 @@
       true,
       true,
       false,
-      null,
+      true,
       false,
       false,
       false,
@@ -227,5 +235,5 @@
       null
     ]
   },
-  "hash": "2843ab1fb8a1901cdbb069b02b28d6c055b24a9d8877fd57db0f06c3d15fa68b"
+  "hash": "307549d089a1d48c19f1275f741aa0e40cf11a1ec0628a1a6ff1715b9911eadc"
 }
