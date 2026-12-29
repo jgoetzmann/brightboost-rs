@@ -141,17 +141,15 @@ seeded stack.
 
 Every job defined in `.github/workflows/ci-cd.yml` now has entries. No job is exempt.
 
-**`build-only`** — `npm run build`.
-Protects the independent "does the production bundle compile" signal from being emptied out.
+**`web`** — lint, format, both typechecks, Prisma drift, step presence, type-program membership, docs.
+Protects the static checks and the guard wiring.
 
-**`build-and-test`** — `npm run lint`, `npm run format:check`, `npm run typecheck`,
-`cd backend && npm run typecheck`, `bash scripts/check-prisma-drift.sh`,
-`bash scripts/verify-ci-step-presence.sh`, `node scripts/verify-type-program-membership.mjs`,
-`npm run docs:check`, `npx playwright install --with-deps chromium`,
-`npm test -- --watch=false`,
-`npm run verify:storybook-empty-suite`, `npm run verify:ci-gate`, `npm run test:e2e:ci`,
-`npm run build`.
-Protects the static checks, guard wiring, unit/Storybook tests, shell smoke, and the build.
+**`web-tests`** — Chromium for the browser suites, then `npm test -- --watch=false`.
+Protects the unit, engine and Storybook suites.
+
+**`web-browser`** — Chromium, `npm run build`, bundle size, built routes, the Storybook empty-suite guard,
+`npm run verify:ci-gate`, `npm run test:e2e:ci`.
+Protects the production build and the shell smoke.
 
 **`db-check`** — `npx prisma migrate deploy`, `npx prisma generate`, `npm run test:db`.
 Protects migrate/generate/connectivity as the job's actual work; the job has been green since #646.

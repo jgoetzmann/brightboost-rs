@@ -87,7 +87,7 @@ describe("verify-ci-step-presence.sh (U1-04 + review Bug A + round 3)", () => {
     expect(core.checkRequiredPresent(workflow, required).ok).toBe(true);
     const command = "npx playwright install --with-deps chromium";
     const sabotaged = core.removeStepsMatching(workflow, {
-      job: "build-and-test",
+      job: "web-tests",
       run: command,
     });
     expect(sabotaged.removedCount).toBe(1);
@@ -105,7 +105,7 @@ describe("verify-ci-step-presence.sh (U1-04 + review Bug A + round 3)", () => {
     });
     expect(status, output).toBe(1);
     expect(output).toContain(
-      `MISSING required step: build-and-test run: ${command}`,
+      `MISSING required step: web-tests run: ${command}`,
     );
   });
 

@@ -1,49 +1,115 @@
 {
-  "description": "Required CI step invocations in .github/workflows/ci-cd.yml (W-11 / G-205). Covers all four jobs: build-only, build-and-test, db-check, e2e-flows (#782).",
+  "description": "Required CI step invocations in .github/workflows/ci-cd.yml (W-11 / G-205). Covers every job that proves something: web, web-tests, web-browser, db-check, e2e-flows (#782). Installs live in .github/actions/node-deps: without them every step below fails.",
   "workflow": ".github/workflows/ci-cd.yml",
   "requiredSteps": [
-    { "job": "build-only", "run": "npm run build" },
-    { "job": "build-and-test", "run": "npm run lint" },
-    { "job": "build-and-test", "run": "npm run format:check" },
-    { "job": "build-and-test", "run": "npm run typecheck" },
-    { "job": "build-and-test", "run": "cd backend && npm run typecheck" },
-    { "job": "build-and-test", "run": "bash scripts/check-prisma-drift.sh" },
     {
-      "job": "build-and-test",
+      "job": "web",
+      "run": "npm run lint"
+    },
+    {
+      "job": "web",
+      "run": "npm run format:check"
+    },
+    {
+      "job": "web",
+      "run": "npm run typecheck"
+    },
+    {
+      "job": "web",
+      "run": "cd backend && npm run typecheck"
+    },
+    {
+      "job": "web",
+      "run": "bash scripts/check-prisma-drift.sh"
+    },
+    {
+      "job": "web",
       "run": "bash scripts/verify-ci-step-presence.sh"
     },
     {
-      "job": "build-and-test",
+      "job": "web",
       "run": "node scripts/verify-type-program-membership.mjs"
     },
-    { "job": "build-and-test", "run": "npm run docs:check" },
     {
-      "job": "build-and-test",
+      "job": "web",
+      "run": "npm run docs:check"
+    },
+    {
+      "job": "web-tests",
       "run": "npx playwright install --with-deps chromium"
     },
-    { "job": "build-and-test", "run": "npm test -- --watch=false" },
-    { "job": "build-and-test", "run": "npm run verify:storybook-empty-suite" },
-    { "job": "build-and-test", "run": "npm run verify:ci-gate" },
-    { "job": "build-and-test", "run": "npm run test:e2e:ci" },
-    { "job": "build-and-test", "run": "npm run build" },
-    { "job": "build-and-test", "run": "node scripts/verify-built-routes.mjs" },
-    { "job": "db-check", "run": "npx prisma migrate deploy" },
-    { "job": "db-check", "run": "npx prisma generate" },
-    { "job": "db-check", "run": "npm run test:db" },
+    {
+      "job": "web-browser",
+      "run": "npx playwright install --with-deps chromium"
+    },
+    {
+      "job": "web-tests",
+      "run": "npm test -- --watch=false"
+    },
+    {
+      "job": "web-browser",
+      "run": "npm run verify:storybook-empty-suite"
+    },
+    {
+      "job": "web-browser",
+      "run": "npm run verify:ci-gate"
+    },
+    {
+      "job": "web-browser",
+      "run": "npm run test:e2e:ci"
+    },
+    {
+      "job": "web-browser",
+      "run": "npm run build"
+    },
+    {
+      "job": "web-browser",
+      "run": "node scripts/check-bundle-size.js"
+    },
+    {
+      "job": "web-browser",
+      "run": "node scripts/verify-built-routes.mjs"
+    },
+    {
+      "job": "db-check",
+      "run": "npx prisma migrate deploy"
+    },
+    {
+      "job": "db-check",
+      "run": "npx prisma generate"
+    },
+    {
+      "job": "db-check",
+      "run": "npm run test:db"
+    },
     {
       "job": "db-check",
       "run": "diff -r prisma/migrations backend/prisma/migrations"
     },
-    { "job": "db-check", "run": "cd backend && npm ci" },
-    { "job": "db-check", "run": "cd backend && npm run db:generate" },
+    {
+      "job": "db-check",
+      "run": "cd backend && npm run db:generate"
+    },
     {
       "job": "db-check",
       "run": "cd backend && REQUIRE_TEST_DATABASE=1 npx vitest run db.test"
     },
-    { "job": "e2e-flows", "run": "cd backend && npm run db:generate" },
-    { "job": "e2e-flows", "run": "npx prisma generate" },
-    { "job": "e2e-flows", "run": "npx prisma migrate deploy" },
-    { "job": "e2e-flows", "run": "npm run e2e:seed | tee e2e-seed-out.txt" },
+    {
+      "job": "e2e-flows",
+      "run": "cd backend && npm run db:generate"
+    },
+    {
+      "job": "e2e-flows",
+      "run": "npx prisma generate"
+    },
+    {
+      "job": "e2e-flows",
+      "run": "npx prisma migrate deploy"
+    },
+    {
+      "job": "e2e-flows",
+      "run": "npm run e2e:seed | tee e2e-seed-out.txt"
+    },
     {
       "job": "e2e-flows",
       "run": "nohup npm run start:dev > \"$GITHUB_WORKSPACE/backend.log\" 2>&1 &"
@@ -56,6 +122,9 @@
       "job": "e2e-flows",
       "run": "npx wait-on \"$CYPRESS_SWA_URL\" \"$BACKEND_ORIGIN/api/ready\" --timeout 120000"
     },
-    { "job": "e2e-flows", "run": "npm run test:e2e:ci:flows" }
+    {
+      "job": "e2e-flows",
+      "run": "npm run test:e2e:ci:flows"
+    }
   ]
 }

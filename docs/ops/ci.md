@@ -1,4 +1,4 @@
-> **Canonical for:** CI jobs and parity. Last verified against code: 2026-12-17 (database readiness).
+> **Canonical for:** CI jobs and parity. Last verified against code: 2026-12-29.
 
 # CI jobs and Cypress gates
 
@@ -8,18 +8,21 @@ What each GitHub Actions job in `.github/workflows/ci-cd.yml` proves, how the th
 
 ## What each job proves
 
-| Job                | What it proves                                                                                                                                                                            | What it does **not** do                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| **build-only**     | `npm run build` succeeds                                                                                                                                                                  | No lint, typecheck, unit tests, or Cypress                                              |
-| **build-and-test** | Lint, diff-scoped format, FE/BE typecheck, Prisma drift, wiring/type guards, docs checks, unit + Storybook tests, shell gate/smoke, Waterworks mobile test, and production build artifact | No Postgres service and no backend process for the shell smoke. Does not hit `/api`     |
-| **db-check**       | Prisma migrate + `npm run test:db` against its own Postgres service (`brightboost_test`)                                                                                                  | Does not run Cypress                                                                    |
-| **e2e-flows**      | Seeded real flow: Postgres + migrate + `e2e:seed` + backend + frontend, then `npm run test:e2e:ci:flows` (login → student completion → teacher dashboard)                                 | Not the full Cypress suite; does not replace the shell smoke or the shell sabotage gate |
+| Job           | What it proves                                                                         | Runs when    |
+| ------------- | -------------------------------------------------------------------------------------- | ------------ |
+| `changes`     | Which jobs this change can affect (`scripts/ci-changes.sh`)                            | always       |
+| `install`     | Dependencies install from the lockfiles; fills the cache the others restore            | code changed |
+| `web`         | Lint, format, both typechecks, Prisma drift, CI and type guards, docs                  | always       |
+| `web-tests`   | Unit, engine and Storybook suites                                                      | code changed |
+| `web-browser` | Production build and its size, cold routes, shell gate and smoke, Waterworks on mobile | code changed |
+| `db-check`    | Migrations on an empty Postgres and the database-backed authorization tests            | code changed |
+| `e2e-flows`   | Login, a completed activity and the teacher's view of it, on a seeded stack            | code changed |
+| `ci-ok`       | Every job above passed, or was skipped because the change cannot affect it             | always       |
 
-Per #774, `e2e-flows` is required on every pull request. The full required-check
-table, what each non-required check reports, and the policy for adding a new job to
-that set are in [Required checks on `main`](#required-checks-on-main) below.
+Documentation and Rust crates alone do not count as code here; `rust.yml` and `parity.yml` check the crates. A new
+push to a pull request cancels its running checks. **`ci-ok` is the one check to wait for before merging.**
 
-`build-and-test` starts `npm run dev` (Vite; port from product `vite.config.ts` / OQ-12), waits with `wait-on "$CYPRESS_SWA_URL"`, then runs the shell spec. Workflow env sets `CYPRESS_SWA_URL` (not `CYPRESS_BASE_URL`).
+`web-browser` starts `npm run dev`, waits with `wait-on "$CYPRESS_SWA_URL"`, then runs the shell spec. Workflow env sets `CYPRESS_SWA_URL` (not `CYPRESS_BASE_URL`).
 
 ### Which signal to read when something is red
 
@@ -32,7 +35,7 @@ that set are in [Required checks on `main`](#required-checks-on-main) below.
 ## Deployment footprint check
 
 `scripts/check-bundle-size.js` is the shared executable for local CI-17 and
-`.github/workflows/bundle-size-check.yml` (#816). `npm run check-bundle-size`
+the `web-browser` job (#816). `npm run check-bundle-size`
 builds first; the workflow invokes the same script after its build step.
 
 The budget remains the currently enforced CI limit of **400 MiB** for the entire
@@ -49,48 +52,8 @@ checkout's `dist/`, regardless of the caller's working directory.
 
 ## Required checks on `main`
 
-Three jobs from `.github/workflows/ci-cd.yml` are required. A red result on any of them means **merging is blocked** — the PR button greys out until the check goes green or the required entry is removed by an admin. The one-review requirement from #648 stays in force alongside them. A fourth name, `review` from the PR Review Bot, was historically claimed as required by `docs/ops/branch-protection.md`; the admin readback below shows it is **not** in the required set — see the reconciliation note.
-
-| Check            | Tier                 | Required since              | Red blocks merge |
-| ---------------- | -------------------- | --------------------------- | ---------------- |
-| `build-and-test` | Essential (every PR) | #648, closed 2026-08-12     | Yes              |
-| `db-check`       | Essential (every PR) | #648, closed 2026-08-12     | Yes              |
-| `e2e-flows`      | Essential (every PR) | #774, owner call 2026-08-14 | Yes              |
-
-**Everything else that reports on a PR.** A PR into `main` shows more checks than those three. None of the following is in the required set as this document understands it:
-
-| Check                  | Workflow                   | Trigger                                                           | Status here                                 |
-| ---------------------- | -------------------------- | ----------------------------------------------------------------- | ------------------------------------------- |
-| `build-only`           | BrightBoost CI/CD Pipeline | `push` + `pull_request`, `branches: [main]`                       | Reports, not required                       |
-| `check-bundle-size`    | Bundle Size Check          | `on: [push, pull_request]`, no branch filter — reports **twice**  | Reports, not required                       |
-| `review`               | PR Review Bot              | `pull_request` only, `branches: [main]`                           | Reports, not required — settled by readback |
-| `comment`              | PR Review Bot              | `pull_request` only, `branches: [main]`                           | Reporting only; cannot gate                 |
-| `teacher-dashboard-ci` | Teacher Dashboard CI       | `pull_request` with a `paths:` filter on TeacherDashboard sources | Conditional, so it cannot be required       |
-
-A red on a reporting check is a real signal worth reading, but it does not block the merge — do not treat their green as a gate, and do not silence them either.
-
-**`comment` cannot function as a gate whatever the board says.** It is `needs: review` with `if: always() && github.event.pull_request.head.repo.full_name == github.repository`, so it goes green after a red `review`, and it is skipped outright on fork PRs. Requiring it would gate on whether a comment got posted, not on whether anything passed. `review` is the opposite: it runs commitlint, prettier, lint, tests, and a security scan and ends in `exit "$failed"`, so it is gate-capable. The board simply does not use it as a gate — read the readback below, not the job's capability, before calling it required.
-
-**`e2e-flows` is Essential by an explicit ruling, not by drift.** #648 deliberately omitted it and said so; #774 then put the question to the owner, who ruled on 2026-08-14 that the job stays every-PR **and** joins the required set, accepting the ~3.6-minute Postgres + migrate + seed + two-servers cost as the price of protecting the login → student completion → teacher-dashboard path. The Phase 1 recommendation on #709 had been label-or-on-demand; the owner overrode it. Anyone re-tiering `e2e-flows` is reopening a decided question, not filling a gap.
-
-**How this list was verified (#775).** An admin readback on **2026-08-25T23:40:10Z**, against `main` at `7c19d20bab3b5f350bf17ef17a22661251df14a7`, returned `required_status_checks.contexts` = `["build-and-test","db-check","e2e-flows"]` with `strict: false`; `required_approving_review_count: 1`; `dismiss_stale_reviews: true`; `required_conversation_resolution.enabled: false`; `enforce_admins.enabled: false`. `GET /rulesets` returned `[]` (classic branch protection, not a ruleset). Full values, including the settings this table does not cover, are recorded in [`docs/ops/branch-protection.md`](branch-protection.md#verified-state-admin-readback). Reading that endpoint needs a token with admin (`Administration: read`) access, so most contributors cannot repeat it — treat this as a dated snapshot and re-read at admin level rather than assuming it is still current. This section previously claimed the endpoint returns `404` for a non-admin token; that specific code is **unverified** (an unauthenticated request returns `401`, not `404`), so do not rely on it as a diagnostic.
-
-For the check **names**, read a PR rollup — not the check-runs on a `main` commit:
-
-```bash
-gh pr view <n> --repo Bright-Bots-Initiative/brightboost --json statusCheckRollup
-```
-
-`GET /repos/:owner/:repo/commits/<sha>/check-runs` against a `main` commit returns five names (`build-and-test`, `build-only`, `check-bundle-size`, `db-check`, `e2e-flows`), and that answer is **structurally incomplete, not merely short**: `pr-review-bot.yml` and `teacher-dashboard-ci.yml` declare `on: pull_request` with no `push` trigger, so their checks can never appear on a commit on `main`. The surface this section governs is a PR targeting `main`, so derive it from a PR. On #756 the rollup carries **seven distinct names** — the five above plus `review` and `comment`.
-
-The three-row table above is both the policy — sourced from the closing evidence on #648 and the owner decision on #774 — and, as of that readback, a match for the board. If a later readback disagrees, the board is the fact and this table is the bug.
-
-**Reconciliation: `docs/ops/branch-protection.md` also names a required set.** Read this note before trusting it.
-
-- It listed `build-and-test`, `db-check`, and **`review`**, including a `gh api … "contexts":["build-and-test","db-check","review"]` snippet. It predated both `e2e-flows` and #774, so it was **stale on `e2e-flows`** — corrected by #762. Its `review` claim is now **refuted**: the readback shows `contexts[]` holds only `build-and-test`, `db-check`, and `e2e-flows`, so that claim was aspirational and never applied to the board. Both documents now agree, and `docs/ops/branch-protection.md` carries the full readback.
-- `docs/github-branch-protection-setup.md`, a manual UI checklist that named `Bundle Size Check`, was **deleted by #759** and is registered in `DELETED_PATHS` in `scripts/docs-check.mjs`. Do not resurrect it as policy.
-
-On the required set, **this section supersedes both** as of #774.
+In this fork: `ci-ok`, `rust` and `parity`. `review` from the PR Review Bot adds commitlint and a basic secret
+scan. Upstream requires `build-and-test`, `db-check` and `e2e-flows`, the names its own workflow uses.
 
 ### When a new job joins the required set (#775)
 
@@ -110,7 +73,7 @@ Bounded job (`timeout-minutes: 15`) that:
 
 1. Provisions Postgres with database name **`brightboost_test`** (must match the #742 test-token name rule)
 2. Sets **`TEST_DATABASE_URL`**, **`DATABASE_URL`**, and **`DIRECT_URL`** to the same designated URL
-3. Runs **two** Prisma generates (no npm workspaces — root and `backend/` each have their own `@prisma/client`): `cd backend && npm run db:generate` after backend `npm ci`, then root `npx prisma generate` before migrate
+3. Runs **two** Prisma generates (no npm workspaces — root and `backend/` each have their own `@prisma/client`): `cd backend && npm run db:generate`, then root `npx prisma generate` before migrate
 4. Runs `prisma migrate deploy` and `npm run e2e:seed` (`shell: bash` so `seed | tee` has `pipefail` and a failed seed fails the step)
 5. Starts backend (`nohup … start:dev` → `backend.log`) and frontend (`nohup … dev` → `frontend.log`)
 6. Waits on `$CYPRESS_SWA_URL` and `$BACKEND_ORIGIN/api/ready` (bounded database check)

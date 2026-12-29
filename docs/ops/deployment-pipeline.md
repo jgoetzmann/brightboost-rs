@@ -14,9 +14,7 @@ Typical workflows in `.github/workflows/`:
 
 1. **ci-cd.yml**: Lint, typecheck, unit tests, drift, docs checks, SPA shell Cypress gate.
 2. **prod-smoke.yml**: Smoke tests against production (legacy Azure SWA path may still appear).
-3. **bundle-size-check.yml**: Bundle size.
-4. **teacher-dashboard-ci.yml**: Teacher dashboard CI.
-5. **deploy-stem1.yml**: Marked legacy — removal is a separate follow-up, not part of docs consolidation.
+3. **deploy-stem1.yml**: Marked legacy — removal is a separate follow-up, not part of docs consolidation.
 
 Job semantics: [`docs/ops/ci.md`](ci.md). Local–CI parity: `npm run verify`.
 
