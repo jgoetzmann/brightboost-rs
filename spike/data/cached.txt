@@ -1,4 +1,0 @@
-node c=1 modules RES rps=516 p50=1.865 p99=5.067 err=0 n=1549 cpu_ms=1.9496
-cached c=1 modules RES rps=15937 p50=0.053 p99=0.220 err=0 n=47813 cpu_ms=0.0370
-node c=64 modules RES rps=1663 p50=34.716 p99=86.785 err=0 n=5016 cpu_ms=1.2899
-cached c=64 modules RES rps=74976 p50=0.622 p99=2.498 err=0 n=227296 cpu_ms=0.0270

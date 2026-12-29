@@ -185,13 +185,13 @@ about twice the latency.
 16,796 lines in 222 files, with 22.9 KB of agent rules across 13 of them. The rule is one page per topic, and a fact
 a test can hold is a test.
 
-| Now                                                              | Becomes                                                          |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `docs/agents/**`, `CLAUDE.md`, `AGENTS.md`, adapters and stubs   | One `CLAUDE.md` ([draft](CONTRACT.md)); `AGENTS.md` points to it |
-| `prompts/` (79 files), `docs/{audits,spikes,repro,azure}`        | Deleted; git keeps them                                          |
-| `docs/api-endpoints.md`, architecture notes                      | Generated from `routes.toml`; each crate's `README.md`           |
-| `docs/{staging,staging-smoke,pre-launch-smoke-test,ci,ops}`      | One runbook                                                      |
-| Pilot, facilitator, i18n, accessibility, internship, game design | Kept: people outside engineering use them                        |
+| Now                                                              | Becomes                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------ |
+| `docs/agents/**`, `CLAUDE.md`, `AGENTS.md`, adapters and stubs   | One `CLAUDE.md`; `AGENTS.md` points to it              |
+| `prompts/` (79 files), `docs/{audits,spikes,repro,azure}`        | Deleted; git keeps them                                |
+| `docs/api-endpoints.md`, architecture notes                      | Generated from `routes.toml`; each crate's `README.md` |
+| `docs/{staging,staging-smoke,pre-launch-smoke-test,ci,ops}`      | One runbook                                            |
+| Pilot, facilitator, i18n, accessibility, internship, game design | Kept: people outside engineering use them              |
 
 ## Upstream while this runs
 

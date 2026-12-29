@@ -7,53 +7,63 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A new push makes the running checks of a pull request worthless. Runs on main
+# are kept: each one is the record of a merge.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 env:
-  NODE_VERSION: "20"
   # CI Vite still binds :5173 (vite.config.ts / OQ-12). Resolve wait-on + Cypress
   # via CYPRESS_SWA_URL — never inline a port in the wait-on step (A4-08 / CI-11).
   CYPRESS_SWA_URL: http://localhost:5173
 
 jobs:
-  # Independent build verification. Runs in parallel with build-and-test so an
-  # unrelated red check (e.g., a flaky Cypress install, a schema-drift hiccup,
-  # a single broken unit test) can never again silently hide whether the
-  # production bundle actually compiles. This is the "does it compile" signal
-  # that interns rely on — they should always be able to read it directly.
-  build-only:
-    runs-on: ubuntu-latest
+  # Skips the jobs a change cannot affect. Only pure documentation and the Rust
+  # crates are skippable; anything unrecognised counts as code. `ci-ok` turns a
+  # broken decision here into a red check, never a silent skip.
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.decide.outputs.code }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
+      - id: decide
+        name: Decide which jobs this change can affect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/ci-changes.sh "$BASE_SHA" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build application
-        run: npm run build
-
-  build-and-test:
-    # Playwright 1.57 supports Ubuntu 24.04; ubuntu-latest can select 26.04.
+  install:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install dependencies
+        uses: ./.github/actions/node-deps
+        with:
+          cypress: "true"
+
+  # Static checks and guard wiring. Docs are checked here, so it always runs.
+  web:
+    needs: [changes, install]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.install.result != 'failure' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
       - name: Install dependencies
-        run: npm ci
+        uses: ./.github/actions/node-deps
 
       - name: Lint code
         run: npm run lint
@@ -63,9 +73,6 @@ jobs:
 
       - name: Typecheck frontend
         run: npm run typecheck
-
-      - name: Install backend dependencies
-        run: cd backend && npm ci
 
       - name: Typecheck backend
         run: cd backend && npm run typecheck
@@ -81,23 +88,55 @@ jobs:
       - name: Verify type-program membership
         run: node scripts/verify-type-program-membership.mjs
 
-      - name: Agent context check
-        run: npm run agent:check
-
       - name: Docs integrity check
         run: npm run docs:check
 
-      - name: Install Cypress dependencies
-        run: sudo apt-get update && sudo apt-get install -y libxss1
+  # Unit, engine and Storybook suites.
+  web-tests:
+    needs: [changes, install]
+    if: needs.changes.outputs.code == 'true'
+    # Playwright 1.57 supports Ubuntu 24.04; ubuntu-latest can select 26.04.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
 
-      - name: Install Cypress binary
-        run: npx cypress install
+      - name: Install dependencies
+        uses: ./.github/actions/node-deps
+        with:
+          cypress: "true"
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
       - name: Run tests
         run: npm test -- --watch=false
+
+  # Everything that needs the built site or a dev server in a browser.
+  web-browser:
+    needs: [changes, install]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install dependencies
+        uses: ./.github/actions/node-deps
+        with:
+          cypress: "true"
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Build application
+        run: npm run build
+
+      - name: Check bundle size
+        run: node scripts/check-bundle-size.js
+
+      - name: Check built routes on a constrained connection
+        run: node scripts/verify-built-routes.mjs
 
       - name: Verify Storybook empty-suite guard
         run: npm run verify:storybook-empty-suite
@@ -121,20 +160,10 @@ jobs:
       - name: Run Waterworks mobile tests
         run: npx cypress run --spec "cypress/e2e/waterworks-mobile.cy.ts"
 
-      - name: Build application
-        run: npm run build
-
-      - name: Check built routes on a constrained connection
-        run: node scripts/verify-built-routes.mjs
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-files
-          path: dist/
-
   db-check:
-    runs-on: ubuntu-latest
+    needs: [changes, install]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:15
@@ -151,18 +180,10 @@ jobs:
           --health-retries 5
 
     steps:
-      - uses: actions/checkout@v3
-        with:
-          fetch-depth: 0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Install dependencies
-        run: npm ci
+        uses: ./.github/actions/node-deps
 
       - name: Run Prisma migrations
         run: npx prisma migrate deploy
@@ -195,10 +216,7 @@ jobs:
       # They bind to TEST_DATABASE_URL (name must carry a test/e2e token).
       # REQUIRE_TEST_DATABASE turns a missing URL into a failure rather than a
       # skip, so a green step means the suites executed.
-      - name: Install backend dependencies
-        run: cd backend && npm ci
-
-      # OQ-03: npm ci replaces backend/node_modules, so regenerate its client.
+      # OQ-03: backend/node_modules has its own client.
       - name: Generate Prisma client (backend)
         run: cd backend && npm run db:generate
 
@@ -214,7 +232,9 @@ jobs:
   # Provisions Postgres, migrates, seeds, boots backend + frontend, runs login →
   # student completion → teacher dashboard evidence. Does not replace the fast gates.
   e2e-flows:
-    runs-on: ubuntu-latest
+    needs: [changes, install]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       postgres:
@@ -246,32 +266,17 @@ jobs:
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/brightboost_test
       POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/brightboost_test
     steps:
-      - uses: actions/checkout@v3
-        with:
-          fetch-depth: 0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Install dependencies
-        run: npm ci
-
-      - name: Install backend dependencies
-        run: cd backend && npm ci
+        uses: ./.github/actions/node-deps
+        with:
+          cypress: "true"
 
       # OQ-03: backend has its own @prisma/client (no workspaces). Root generate
       # does not populate backend/node_modules — generate both installs.
       - name: Generate Prisma client (backend)
         run: cd backend && npm run db:generate
-
-      - name: Install Cypress dependencies
-        run: sudo apt-get update && sudo apt-get install -y libxss1
-
-      - name: Install Cypress binary
-        run: npx cypress install
 
       - name: Generate Prisma client
         run: npx prisma generate
@@ -326,7 +331,7 @@ jobs:
 
       - name: Upload Cypress artifacts on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-flows-cypress
           path: |
@@ -336,8 +341,19 @@ jobs:
             frontend.log
           if-no-files-found: ignore
 
-  # ─────────────────────────────────────────────────────────────────────────
-  # LEGACY: The build-docker-image and deploy-to-azure jobs below have been
-  # removed. Production now deploys to Railway via auto-deploy from main.
-  # See DEPLOYMENT.md for the current production path.
-  # ─────────────────────────────────────────────────────────────────────────
+  # The one check to require: green only when every job above passed or was
+  # skipped on purpose. A failed or cancelled job, or a broken `changes`, is red.
+  ci-ok:
+    needs: [changes, install, web, web-tests, web-browser, db-check, e2e-flows]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every job passed or was skipped on purpose
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e '
+            .changes.result == "success" and .web.result == "success" and
+            (.changes.outputs.code as $code | all(.[]; .result == "success" or
+              ($code == "false" and .result == "skipped")))' > /dev/null

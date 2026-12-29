@@ -168,7 +168,7 @@ Rules for the adopting ticket:
    infrastructure failures are errors. Never translate a failed save into `ok`.
 3. **Localize what you pass in.** `baseline.label`, every `summary`, and every
    `reason` are host strings: pass `t(...)` values
-   (`docs/agents/rules/20-i18n.md`). Everything the component itself says lives
+   (`docs/i18n.md`). Everything the component itself says lives
    under `safeExploration.*` in `src/locales/{en,es,vi,zh-CN}/common.json`.
 4. **Keep the route back.** Pass `onExit`; the controls never navigate.
 5. **Attach the proof.** Rerun this component's suite for the states you use and

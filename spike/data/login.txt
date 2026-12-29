@@ -1,4 +1,0 @@
-node c=1 login RES rps=10.3 p50=95.706 p99=112.958 err=0 n=31 cpu_ms=96.45
-straight c=1 login RES rps=12.3 p50=80.441 p99=84.593 err=0 n=37 cpu_ms=79.46
-node c=8 login RES rps=9.6 p50=732.545 p99=1224.915 err=0 n=29 cpu_ms=106.55
-straight c=8 login RES rps=47.2 p50=167.419 p99=235.236 err=0 n=142 cpu_ms=81.13

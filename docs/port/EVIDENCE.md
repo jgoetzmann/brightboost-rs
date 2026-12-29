@@ -123,4 +123,4 @@ prerequisite gates that would have paid students for locked activities.
 
 ## Reproduce
 
-`spike/README.md` has the commands; `spike/data/` holds every raw result behind this page.
+Commit `5b809ce` has the spike: `spike/README.md` the commands, `spike/data/` every raw result behind this page.

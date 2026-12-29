@@ -17,9 +17,8 @@ include production secrets or real student data in the report body if you can av
 
 - Do **not** commit `.env`, `.env.*`, credentials, API keys, tokens, or session secrets.
 - Prefer `*.example` templates with placeholder values only.
-- A mechanical guard (`npm run agent:check`, code `AC-018`) fails the build if a newly
-  tracked `.env*` file is not allowlisted. Known tracked exceptions are allowlisted under
-  issue **#754** (rotate and untrack — not remediated in this PR).
+- A test in `crates/scans` fails the build if any `.env*` file other than an `*.example`
+  template is tracked. There are no exceptions (**#754**).
 - Never paste real `.env` values into docs, fixtures, tests, commits, or PR descriptions.
 
 See also [CONTRIBUTING.md](CONTRIBUTING.md) and [SETUP.md](SETUP.md).

@@ -8,7 +8,6 @@ Start at the repo [`README.md`](../README.md). From there, every canonical topic
 
 | Directory                                    | What lives here                                                    |
 | -------------------------------------------- | ------------------------------------------------------------------ |
-| [`agents/`](agents/)                         | Agent bootstrap, always-on rules, skills, learned notes, MCP notes |
 | [`guides/`](guides/)                         | Human deep-dives: local-dev, parallel clones, AI coding practices  |
 | [`internship-program/`](internship-program/) | Canonical cohort standard, plan template, anonymized lessons       |
 | [`ops/`](ops/)                               | CI jobs, branch protection, deployment pipeline, staff capability  |
@@ -24,17 +23,17 @@ Start at the repo [`README.md`](../README.md). From there, every canonical topic
 
 ## Canonical documents
 
-| Topic                          | Canonical                                                                                                            |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| What the project is            | [`README.md`](../README.md)                                                                                          |
-| Zero-to-running setup          | [`SETUP.md`](../SETUP.md)                                                                                            |
-| Human contribution workflow    | [`CONTRIBUTING.md`](../CONTRIBUTING.md)                                                                              |
-| Agent context                  | [`docs/agents/agent.md`](agents/agent.md) → overview                                                                 |
-| Internship and cohort planning | [`docs/internship-program/OPERATING_STANDARD.md`](internship-program/OPERATING_STANDARD.md)                          |
-| Deployment                     | [`DEPLOYMENT.md`](../DEPLOYMENT.md)                                                                                  |
-| CI jobs & parity               | [`docs/ops/ci.md`](ops/ci.md) (parity table in [`agents/rules/60-verification.md`](agents/rules/60-verification.md)) |
-| Security policy                | [`SECURITY.md`](../SECURITY.md)                                                                                      |
-| This map                       | [`docs/README.md`](README.md)                                                                                        |
+| Topic                          | Canonical                                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| What the project is            | [`README.md`](../README.md)                                                                 |
+| Zero-to-running setup          | [`SETUP.md`](../SETUP.md)                                                                   |
+| Human contribution workflow    | [`CONTRIBUTING.md`](../CONTRIBUTING.md)                                                     |
+| Agent and contributor rules    | [`CLAUDE.md`](../CLAUDE.md)                                                                 |
+| Internship and cohort planning | [`docs/internship-program/OPERATING_STANDARD.md`](internship-program/OPERATING_STANDARD.md) |
+| Deployment                     | [`DEPLOYMENT.md`](../DEPLOYMENT.md)                                                         |
+| CI jobs & parity               | [`docs/ops/ci.md`](ops/ci.md)                                                               |
+| Security policy                | [`SECURITY.md`](../SECURITY.md)                                                             |
+| This map                       | [`docs/README.md`](README.md)                                                               |
 
 ## Guides
 
@@ -50,4 +49,4 @@ Start at the repo [`README.md`](../README.md). From there, every canonical topic
 npm run docs:check
 ```
 
-See also `npm run agent:check` and `npm run verify`.
+See also `npm run verify`.

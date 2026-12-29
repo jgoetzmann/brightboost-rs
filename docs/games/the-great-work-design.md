@@ -1202,7 +1202,7 @@ Reroll draws a new seed on every press and never repeats the previous seed twice
 
 ### 13.6 Copy conventions
 
-All user-facing strings go through i18next under `games.greatWork.*`, in the single `translation` namespace, landing in `en` and `es` at minimum and mirrored into `vi` and `zh-CN` with the English value plus a translate marker, per `docs/i18n.md` and `docs/agents/rules/20-i18n.md`. Non-UI content data such as element names and level titles uses the localized-content helper rather than `t()`.
+All user-facing strings go through i18next under `games.greatWork.*`, in the single `translation` namespace, landing in `en` and `es` at minimum and mirrored into `vi` and `zh-CN` with the English value plus a translate marker, per `docs/i18n.md`. Non-UI content data such as element names and level titles uses the localized-content helper rather than `t()`.
 
 Existing keys are reused, not duplicated. `creations.status.*` already maps one to one onto `CreationStatus`, and `gallery.*` already covers by-line, boosts, empty state and untitled, so the gallery needs almost no new copy.
 

@@ -36,7 +36,6 @@
     "test:watch": "vitest",
     "test:db": "node scripts/dbHealth.js",
     "verify:ci-gate": "bash scripts/verify-ci-shell-gate.sh",
-    "agent:check": "node scripts/agent-check.mjs",
     "docs:check": "node scripts/docs-check.mjs",
     "verify": "node scripts/verify-parity.mjs",
     "verify:parity-selfcheck": "node scripts/verify-parity-selfcheck.mjs",

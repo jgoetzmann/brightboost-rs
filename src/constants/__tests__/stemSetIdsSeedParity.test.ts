@@ -17,7 +17,7 @@ import {
   STEM_SET_3_IDS,
 } from "@shared/progression/stemSetIds";
 
-// Dual seed trees (docs/agents/rules/30-database.md) — both must agree.
+// Dual seed trees — both must agree.
 const SEED_FILES = [
   path.resolve(process.cwd(), "prisma/seed.cjs"),
   path.resolve(process.cwd(), "backend/prisma/seed.cjs"),

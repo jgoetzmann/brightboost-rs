@@ -63,9 +63,9 @@ function resolveCmd(cmd) {
  */
 
 /**
- * CI order mirrors ci-cd.yml: build-and-test (drift → CI-24/25 → agent/docs →
- * installs → tests → CI-23 → smoke → build), then db-check, then extras
- * (bundle / format).
+ * CI runs these in parallel jobs (web, web-tests, web-browser, db-check); locally
+ * they run in this order: static checks and guards, tests, browser, build,
+ * database, then the extras (bundle / format).
  * @type {Step[]}
  */
 export const STEPS = [
@@ -117,12 +117,6 @@ export const STEPS = [
     id: "CI-25",
     name: "Type-program membership",
     argv: ["node", "scripts/verify-type-program-membership.mjs"],
-    required: true,
-  },
-  {
-    id: "CI-28",
-    name: "Agent context check",
-    argv: ["npm", "run", "agent:check"],
     required: true,
   },
   {

@@ -65,4 +65,3 @@ Tracked defaults: frontend **5173**, backend **3000**, Docker Postgres host **54
 - [`SETUP.md`](../../SETUP.md) — zero-to-running
 - [`DEPLOYMENT.md`](../../DEPLOYMENT.md) — production
 - [`docs/guides/parallel-agents.md`](parallel-agents.md) — multiple local clones
-- [`docs/agents/rules/30-database.md`](../agents/rules/30-database.md) — schema / migrate rules for agents
