@@ -160,12 +160,19 @@ async fn serve(client: TcpStream, upstream: &str, state: &Shared) -> Result<()> 
 }
 
 /// Reads the client half of the Postgres protocol far enough to see what is executed.
+///
+/// A statement counts from its first preparation. One that cannot be prepared, because its table is
+/// gone, is never executed on a connection that has not run it before, but it is on one that has. So
+/// a count of executions would depend on the connection the pool happened to give.
 #[derive(Default)]
 struct Frames {
     started: bool,
     pending: Vec<u8>,
+    /// Prepared and counted, and not executed yet.
+    fresh: std::collections::HashSet<Vec<u8>>,
     prepared: std::collections::HashMap<Vec<u8>, String>,
-    bound: std::collections::HashMap<Vec<u8>, String>,
+    /// The prepared statement behind each portal.
+    bound: std::collections::HashMap<Vec<u8>, Vec<u8>>,
 }
 
 impl Frames {
@@ -193,14 +200,20 @@ impl Frames {
             let second = strings.next().unwrap_or_default().to_vec();
             match message[0] {
                 b'P' => {
-                    self.prepared
-                        .insert(first, String::from_utf8_lossy(&second).into_owned());
+                    let text = String::from_utf8_lossy(&second).into_owned();
+                    executed.push(text.clone());
+                    self.fresh.insert(first.clone());
+                    self.prepared.insert(first, text);
                 }
                 b'B' => {
-                    let text = self.prepared.get(&second).cloned().unwrap_or_default();
-                    self.bound.insert(first, text);
+                    self.bound.insert(first, second);
                 }
-                b'E' => executed.push(self.bound.get(&first).cloned().unwrap_or_default()),
+                b'E' => {
+                    let name = self.bound.get(&first).cloned().unwrap_or_default();
+                    if !self.fresh.remove(&name) {
+                        executed.push(self.prepared.get(&name).cloned().unwrap_or_default());
+                    }
+                }
                 b'Q' => executed.push(String::from_utf8_lossy(&first).into_owned()),
                 _ => {}
             }
@@ -220,21 +233,47 @@ mod tests {
         m
     }
 
-    #[test]
-    fn executions_are_counted_and_not_preparations() {
+    /// What a client sent, seen one byte at a time.
+    fn seen(messages: &[Vec<u8>]) -> Vec<String> {
         let mut frames = Frames::default();
-        let mut wire = vec![0, 0, 0, 8, 0, 3, 0, 0];
-        wire.extend(message(b'P', b"s1\0SELECT 1\0\0\0"));
-        wire.extend(message(b'B', b"\0s1\0\0\0\0\0\0\0"));
-        wire.extend(message(b'E', b"\0\0\0\0\0"));
-        wire.extend(message(b'B', b"\0s1\0\0\0\0\0\0\0"));
-        wire.extend(message(b'E', b"\0\0\0\0\0"));
-        wire.extend(message(b'S', b""));
-        wire.extend(message(b'Q', b"COMMIT\0"));
-        let mut seen = Vec::new();
-        for byte in wire {
-            seen.extend(frames.feed(&[byte]));
-        }
-        assert_eq!(seen, ["SELECT 1", "SELECT 1", "COMMIT"]);
+        [0, 0, 0, 8, 0, 3, 0, 0]
+            .iter()
+            .chain(messages.iter().flatten())
+            .flat_map(|byte| frames.feed(&[*byte]))
+            .collect()
+    }
+
+    #[test]
+    fn every_execution_counts_once() {
+        let (bind, execute) = (
+            message(b'B', b"\0s1\0\0\0\0\0\0\0"),
+            message(b'E', b"\0\0\0\0\0"),
+        );
+        let sent = [
+            message(b'P', b"s1\0SELECT 1\0\0\0"),
+            bind.clone(),
+            execute.clone(),
+            bind,
+            execute,
+            message(b'S', b""),
+            message(b'Q', b"COMMIT\0"),
+        ];
+        assert_eq!(seen(&sent), ["SELECT 1", "SELECT 1", "COMMIT"]);
+    }
+
+    #[test]
+    fn a_statement_that_cannot_be_prepared_counts_like_one_that_fails_later() {
+        let prepare = message(b'P', b"s1\0INSERT\0\0\0");
+        let sync = message(b'S', b"");
+        // The table is gone before the connection knows the statement: there is nothing to execute.
+        assert_eq!(seen(&[prepare.clone(), sync.clone()]), ["INSERT"]);
+        // It was there the first time.
+        let run = [
+            message(b'B', b"\0s1\0\0\0\0\0\0\0"),
+            message(b'E', b"\0\0\0\0\0"),
+            sync,
+        ]
+        .concat();
+        assert_eq!(seen(&[prepare, run.clone(), run]), ["INSERT", "INSERT"]);
     }
 }
