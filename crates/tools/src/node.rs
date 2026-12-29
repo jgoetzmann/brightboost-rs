@@ -115,6 +115,11 @@ fn built(repository: &Path, name: &str) -> Result<PathBuf> {
         .current_dir(&folder))?;
     fs::remove_file(archive)?;
 
+    // The schema and the scripts of the root use the packages of `backend`. This has to be there
+    // before the build: a Prisma that finds no client beside its schema installs everything the root
+    // package.json names, in whatever version is the latest.
+    std::os::unix::fs::symlink("backend/node_modules", folder.join("node_modules"))?;
+
     // npm runs whichever `node` comes first on the path.
     let mut path = node_binary()?
         .parent()
@@ -133,8 +138,6 @@ fn built(repository: &Path, name: &str) -> Result<PathBuf> {
             .current_dir(folder.join("backend"))
             .env("PATH", &path))?;
     }
-    // The scripts of the root, which a test records from, use the same packages.
-    std::os::unix::fs::symlink("backend/node_modules", folder.join("node_modules"))?;
     fs::write(folder.join(BUILT), commit)?;
     Ok(folder)
 }
