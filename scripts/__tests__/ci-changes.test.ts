@@ -46,10 +46,18 @@ describe("ci-changes.sh", () => {
   it.each([
     [["docs/port/PLAN.md"]],
     [["CLAUDE.md", "README.md"]],
+    [[".github/workflows/rust.yml", "deny.toml"]],
+  ])("skips everything for %j", (files) => {
+    expect(decide(files)).toBe("code=false\ne2e=false");
+  });
+
+  it.each([
     [["crates/engine/src/lib.rs", "Cargo.lock", "port/routes.toml"]],
-    [[".github/workflows/rust.yml", "deny.toml", ".sqlx/query-1.json"]],
-  ])("skips the Node jobs for %j", (files) => {
-    expect(decide(files)).toBe("code=false");
+    [["docs/README.md", ".sqlx/query-1.json"]],
+    [["migrations/1_x.sql"]],
+    [["seed/demo.json"]],
+  ])("runs only the browser tests of the server for %j", (files) => {
+    expect(decide(files)).toBe("code=false\ne2e=true");
   });
 
   it.each([
@@ -60,12 +68,14 @@ describe("ci-changes.sh", () => {
     [".github/workflows/ci-cd.yml"],
     ["src/docs/page.ts"],
     ["something-new.txt"],
-  ])("runs them when %s is among the changes", (file) => {
-    expect(decide(["docs/README.md", "crates/a.rs", file])).toBe("code=true");
+  ])("runs everything when %s is among the changes", (file) => {
+    expect(decide(["docs/README.md", "crates/a.rs", file])).toBe(
+      "code=true\ne2e=true",
+    );
   });
 
-  it("runs them when there is no base or no change to judge", () => {
-    expect(decide(["docs/README.md"], false)).toBe("code=true");
-    expect(decide([])).toBe("code=true");
+  it("runs everything when there is no base or no change to judge", () => {
+    expect(decide(["docs/README.md"], false)).toBe("code=true\ne2e=true");
+    expect(decide([])).toBe("code=true\ne2e=true");
   });
 });

@@ -105,20 +105,9 @@ function answerInstantQuiz(): void {
 describe("P-09 student completes a quiz activity", () => {
   beforeEach(() => {
     loginAsSeededStudent();
-    // Clear prior completions so RED/GREEN assertions are independent of suite order.
-    cy.then(() => {
-      const studentId = Cypress.env("STUDENT_ID") as string;
-      expect(studentId, "STUDENT_ID for progress reset").to.be.a("string");
-      // Avoid a literal "$disconnect" in the shell command — bash expands $vars
-      // inside double quotes on Linux CI (G-011 / runner shell).
-      return cy.exec(
-        `node -e "const {PrismaClient}=require('@prisma/client'); const p=new PrismaClient(); p.progress.deleteMany({where:{studentId:process.env.SID}}).then(async (r)=>{console.log('progressDeleted='+r.count); await p[String.fromCharCode(36)+'disconnect']();})"`,
-        {
-          env: { SID: studentId },
-          failOnNonZeroExit: true,
-        },
-      );
-    });
+    // Clear prior completions so RED/GREEN assertions are independent of suite
+    // order. Not `e2e:reset`: the server keeps the old module in memory.
+    cy.exec("npm run e2e:forget");
   });
 
   it("RED: leaving mid-quiz does not mark the activity Done on ModuleDetail", () => {

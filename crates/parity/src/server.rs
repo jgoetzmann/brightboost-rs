@@ -47,8 +47,7 @@ pub struct Stopped {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     Node,
-    /// The Rust server. Routes it does not own yet go to a Node started beside it, on the same
-    /// database, whose address it gets as `NODE_UPSTREAM`.
+    /// The Rust server, alone: what it does not answer is an unknown path.
     Rust(PathBuf),
     /// A server somebody else runs. It cannot be given a database, so only the shared read-only
     /// scenarios are compared and rows are not.
@@ -71,11 +70,6 @@ impl From<&Scenario> for Env {
     }
 }
 
-struct Process {
-    child: Child,
-    port: u16,
-}
-
 pub struct Side {
     world: Arc<World>,
     address: String,
@@ -93,7 +87,8 @@ pub struct Side {
     pub canon: Canon,
     pub saved: BTreeMap<String, String>,
     pub ip: String,
-    processes: Vec<Process>,
+    /// Absent where somebody else runs it.
+    process: Option<Child>,
     ports: Vec<u16>,
     pub log: PathBuf,
 }
@@ -195,7 +190,7 @@ impl Side {
                 canon,
                 saved: BTreeMap::new(),
                 ip: String::new(),
-                processes: Vec::new(),
+                process: None,
                 ports: Vec::new(),
                 log,
             });
@@ -231,23 +226,11 @@ impl Side {
         vars.retain(|k, _| !env.unset.contains(k));
         let greets = vars.contains_key("SLACK_WEBHOOK_URL")
             && vars.get("NODE_ENV").is_some_and(|v| v == "production");
-        let mut processes = Vec::new();
-        match target {
-            Target::Node => {
-                processes.push(node(world, vars, own, coverage, &log)?);
-            }
-            Target::Rust(binary) => {
-                let beside = port().await?;
-                let mut node_vars = vars.clone();
-                node_vars.insert("PORT".into(), beside.to_string());
-                // The recorder must hear about one deployment, not two.
-                node_vars.remove("SLACK_WEBHOOK_URL");
-                processes.push(node(world, node_vars, beside, None, &log)?);
-                vars.insert("NODE_UPSTREAM".into(), format!("http://127.0.0.1:{beside}"));
-                processes.push(spawn(Command::new(binary), vars, own, &log)?);
-            }
-            Target::Url(_) => {}
-        }
+        let process = match target {
+            Target::Node => Some(node(world, vars, coverage, &log)?),
+            Target::Rust(binary) => Some(spawn(Command::new(binary), vars, &log)?),
+            Target::Url(_) => None,
+        };
         let address = format!("127.0.0.1:{own}");
         let mut side = Self {
             world: world.clone(),
@@ -263,7 +246,7 @@ impl Side {
             canon,
             saved: BTreeMap::new(),
             ip: String::new(),
-            processes,
+            process,
             ports,
             log,
         };
@@ -284,28 +267,24 @@ impl Side {
             headers: vec![("Host".into(), "parity.test".into())],
             body: None,
         };
-        for i in 0..self.processes.len() {
-            let address = format!("127.0.0.1:{}", self.processes[i].port);
-            loop {
-                if Client::new(&address)
-                    .send(&probe)
-                    .await
-                    .is_ok_and(|r| r.status == 200)
-                {
-                    break;
-                }
-                if let Some(status) = self.processes[i].child.try_wait()? {
-                    return Err(format!(
-                        "the server stopped while starting ({status}); see {}",
-                        self.log.display()
-                    )
-                    .into());
-                }
-                if started.elapsed() > START_LIMIT {
-                    return Err(format!("not ready in time; see {}", self.log.display()).into());
-                }
-                tokio::time::sleep(POLL).await;
+        while !Client::new(&self.address)
+            .send(&probe)
+            .await
+            .is_ok_and(|r| r.status == 200)
+        {
+            if let Some(process) = &mut self.process
+                && let Some(status) = process.try_wait()?
+            {
+                return Err(format!(
+                    "the server stopped while starting ({status}); see {}",
+                    self.log.display()
+                )
+                .into());
             }
+            if started.elapsed() > START_LIMIT {
+                return Err(format!("not ready in time; see {}", self.log.display()).into());
+            }
+            tokio::time::sleep(POLL).await;
         }
         Ok(())
     }
@@ -622,22 +601,21 @@ impl Side {
         if let Some(proxy) = &self.proxy {
             proxy.set("ok")?;
         }
-        let mut ended = Vec::new();
-        for process in self.processes.iter_mut().rev() {
-            if let Some(pid) = process.child.id() {
+        let mut status = String::new();
+        if let Some(process) = &mut self.process {
+            if let Some(pid) = process.id() {
                 Command::new("kill")
                     .args(["-TERM", &pid.to_string()])
                     .status()
                     .await?;
             }
-            let status = tokio::time::timeout(STOP_LIMIT, process.child.wait()).await;
-            ended.push(match status {
-                Ok(status) => status?.to_string(),
-                Err(_) => {
-                    process.child.kill().await?;
-                    "still running".into()
-                }
-            });
+            let ended = tokio::time::timeout(STOP_LIMIT, process.wait()).await;
+            status = if let Ok(ended) = ended {
+                ended?.to_string()
+            } else {
+                process.kill().await?;
+                "still running".into()
+            };
         }
         self.hear();
         let sent = std::mem::take(&mut self.heard);
@@ -654,9 +632,8 @@ impl Side {
         for port in &self.ports {
             self.world.release(*port);
         }
-        // Only the server under test; a Node beside it is scaffolding.
         Ok(Stopped {
-            status: ended.first().cloned().unwrap_or_default(),
+            status,
             rows,
             sent,
             canon: self.canon,
@@ -667,10 +644,9 @@ impl Side {
 fn node(
     world: &World,
     mut vars: BTreeMap<String, String>,
-    port: u16,
     coverage: Option<&PathBuf>,
     log: &PathBuf,
-) -> Result<Process> {
+) -> Result<Child> {
     let backend = world.settings.node_root.join("backend");
     let mut command = Command::new(&world.node);
     if let Some(dir) = coverage {
@@ -685,20 +661,15 @@ fn node(
         command.arg("-r").arg(hook);
     }
     command.arg("dist/src/server.js").current_dir(backend);
-    spawn(command, vars, port, log)
+    spawn(command, vars, log)
 }
 
-fn spawn(
-    mut command: Command,
-    vars: BTreeMap<String, String>,
-    port: u16,
-    log: &PathBuf,
-) -> Result<Process> {
+fn spawn(mut command: Command, vars: BTreeMap<String, String>, log: &PathBuf) -> Result<Child> {
     let file = std::fs::File::options()
         .create(true)
         .append(true)
         .open(log)?;
-    let child = command
+    Ok(command
         .env_clear()
         .env("PATH", std::env::var("PATH").unwrap_or_default())
         .env("HOME", std::env::var("HOME").unwrap_or_default())
@@ -707,6 +678,5 @@ fn spawn(
         .stdout(file.try_clone()?)
         .stderr(file)
         .kill_on_drop(true)
-        .spawn()?;
-    Ok(Process { child, port })
+        .spawn()?)
 }

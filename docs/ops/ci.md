@@ -8,21 +8,22 @@ What each GitHub Actions job in `.github/workflows/ci-cd.yml` proves, how the th
 
 ## What each job proves
 
-| Job           | What it proves                                                                         | Runs when    |
-| ------------- | -------------------------------------------------------------------------------------- | ------------ |
-| `changes`     | Which jobs this change can affect (`scripts/ci-changes.sh`)                            | always       |
-| `install`     | Dependencies install from the lockfiles; fills the cache the others restore            | code changed |
-| `web`         | Lint, format, both typechecks, Prisma drift, CI and type guards, docs                  | always       |
-| `web-tests`   | Unit, engine and Storybook suites                                                      | code changed |
-| `web-browser` | Production build and its size, cold routes, shell gate and smoke, Waterworks on mobile | code changed |
-| `db-check`    | Migrations on an empty Postgres and the database-backed authorization tests            | code changed |
-| `e2e-flows`   | Login, a completed activity and the teacher's view of it, on a seeded stack            | code changed |
-| `ci-ok`       | Every job above passed, or was skipped because the change cannot affect it             | always       |
+| Job           | What it proves                                                                        | Runs when            |
+| ------------- | ------------------------------------------------------------------------------------- | -------------------- |
+| `changes`     | Which jobs this change can affect (`scripts/ci-changes.sh`)                           | always               |
+| `install`     | Dependencies install from the lockfiles; fills the cache the others restore           | code changed         |
+| `web`         | Lint, format, both typechecks, Prisma drift, CI and type guards, docs                 | always               |
+| `web-tests`   | Unit, engine and Storybook suites                                                     | code changed         |
+| `web-browser` | Production build and its size, cold routes, shell gate                                | code changed         |
+| `db-check`    | Migrations on an empty Postgres and the database-backed authorization tests           | code changed         |
+| `e2e`         | Every browser spec, on the release server with the built client and a seeded database | code or Rust changed |
+| `ci-ok`       | Every job above passed, or was skipped because the change cannot affect it            | always               |
 
 Documentation and Rust crates alone do not count as code here; `rust.yml` and `parity.yml` check the crates. A new
 push to a pull request cancels its running checks. **`ci-ok` is the one check to wait for before merging.**
 
-`web-browser` starts `npm run dev`, waits with `wait-on "$CYPRESS_SWA_URL"`, then runs the shell spec. Workflow env sets `CYPRESS_SWA_URL` (not `CYPRESS_BASE_URL`).
+`e2e` builds the release server and the client, starts one on the other, waits with `wait-on "$CYPRESS_SWA_URL/api/ready"`,
+seeds, then runs the specs. Workflow env sets `CYPRESS_SWA_URL` (not `CYPRESS_BASE_URL`).
 
 ### Which signal to read when something is red
 
@@ -30,7 +31,7 @@ push to a pull request cancels its running checks. **`ci-ok` is the one check to
 | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `npm run test:e2e:ci` / shell smoke step | Frontend shell failed to mount (no backend required)                                          |
 | `verify:ci-gate`                         | Two-phase sabotage proof failed (healthy shell did not pass, or sabotaged shell did not fail) |
-| `e2e-flows`                              | Seeded stack or real product flow failed (auth, persistence, or teacher-visible evidence)     |
+| `e2e`                                    | Seeded stack or real product flow failed (auth, persistence, or teacher-visible evidence)     |
 
 ## Deployment footprint check
 
@@ -67,19 +68,17 @@ The standing contract, so a new job never becomes a gate by accident:
 
 `e2e-flows` is the worked example: introduced by #750, tiered by a named decider on #774 rather than by default, and documented here. It is also the example of the waiver in rule 3 — the decision landed before the stability window, deliberately and on the record.
 
-## `e2e-flows` (ticket #671)
+## `e2e` (ticket #671)
 
-Bounded job (`timeout-minutes: 15`) that:
+Bounded job (`timeout-minutes: 20`) that runs what production runs:
 
 1. Provisions Postgres with database name **`brightboost_test`** (must match the #742 test-token name rule)
-2. Sets **`TEST_DATABASE_URL`**, **`DATABASE_URL`**, and **`DIRECT_URL`** to the same designated URL
-3. Runs **two** Prisma generates (no npm workspaces — root and `backend/` each have their own `@prisma/client`): `cd backend && npm run db:generate`, then root `npx prisma generate` before migrate
-4. Runs `prisma migrate deploy` and `npm run e2e:seed` (`shell: bash` so `seed | tee` has `pipefail` and a failed seed fails the step)
-5. Starts backend (`nohup … start:dev` → `backend.log`) and frontend (`nohup … dev` → `frontend.log`)
-6. Waits on `$CYPRESS_SWA_URL` and `$BACKEND_ORIGIN/api/ready` (bounded database check)
-7. Runs `npm run test:e2e:ci:flows` — `auth-login.cy.ts`, `activity-complete.cy.ts`, `dashboard-progress.cy.ts`
+2. Builds `brightboost-server` for release, and the client with `VITE_API_BASE=/api`
+3. Starts `brightboost-server release` with `SERVE_FRONTEND=true`: it migrates the empty database, then serves both
+4. Runs `npm run e2e:seed` (`shell: bash` so `seed | tee` has `pipefail` and a failed seed fails the step)
+5. Runs `test:e2e:ci` (the first page), `test:e2e:ci:waterworks` and `test:e2e:ci:flows`
 
-That subset covers login → student completion → teacher-visible progress. `dashboard-progress` is self-contained (reseeds + API setup); it does not depend on `activity-complete` having run earlier in the same session. The job promotes `CYPRESS_LESSON_ID` / `CYPRESS_STUDENT_ID` from seed stdout into the job env so `activity-complete` can read them at spec start. On failure, artifacts include Cypress screenshots/videos plus `backend.log` / `frontend.log`.
+The flows cover login → student completion → teacher-visible progress, and consent in Pathways. `dashboard-progress` is self-contained (reseeds + API setup); it does not depend on `activity-complete` having run earlier in the same session. On failure, artifacts include Cypress screenshots/videos and `server.log`.
 
 **Shell-gate note (XF-01):** `cypress.config.ts` requires `CYPRESS_SWA_URL` (A4-03). `scripts/verify-ci-shell-gate.sh` therefore defaults it to the Vite port the gate itself spawns, and `ciWiring` sets the same for the unit proof. This is intentional coupling, not a silent Cypress baseUrl fallback.
 
@@ -110,14 +109,14 @@ DATABASE_URL=postgresql://…/brightboost npm run e2e:seed
 
 ## Environment variables (staging + per-PR)
 
-| Name                                                | Scope                              | Example                                            | Required by                              |
-| --------------------------------------------------- | ---------------------------------- | -------------------------------------------------- | ---------------------------------------- |
-| `CYPRESS_SWA_URL`                                   | per-PR shell, `e2e-flows`, staging | `http://localhost:5173` (CI) / remapped FE locally | `cypress.config.ts` — no silent fallback |
-| `VITE_API_BASE`                                     | `e2e-flows`, staging               | `http://localhost:3000/api` (CI) / remapped BE     | form login + API calls                   |
-| `TEST_DATABASE_URL` / `DATABASE_URL` / `DIRECT_URL` | `e2e-flows`, local seed/parity     | `…/brightboost_test`                               | migrate, seed, #742 DB designation       |
-| `E2E_TEACHER_EMAIL` / `E2E_TEACHER_PASSWORD`        | `e2e-flows`, local seeded specs    | `teacher@e2e.invalid` + gitignored password        | seed + auth specs                        |
-| `CYPRESS_ALLOW_DEV_HEADERS`                         | staging, optional                  | `1`                                                | optional checkpoint test                 |
-| `CYPRESS_STUDENT_ID` / `CYPRESS_LESSON_ID`          | staging, optional                  | seeded ids                                         | optional checkpoint test                 |
+| Name                                                | Scope                     | Example                                            | Required by                              |
+| --------------------------------------------------- | ------------------------- | -------------------------------------------------- | ---------------------------------------- |
+| `CYPRESS_SWA_URL`                                   | `e2e`, staging            | `http://localhost:3000` (CI) / remapped FE locally | `cypress.config.ts` — no silent fallback |
+| `VITE_API_BASE`                                     | `e2e`, staging            | `/api` (CI) / remapped BE                          | form login + API calls                   |
+| `TEST_DATABASE_URL` / `DATABASE_URL` / `DIRECT_URL` | `e2e`, local seed/parity  | `…/brightboost_test`                               | migrate, seed, #742 DB designation       |
+| `E2E_TEACHER_EMAIL` / `E2E_TEACHER_PASSWORD`        | `e2e`, local seeded specs | `teacher@e2e.invalid` + gitignored password        | seed + auth specs                        |
+| `CYPRESS_ALLOW_DEV_HEADERS`                         | staging, optional         | `1`                                                | optional checkpoint test                 |
+| `CYPRESS_STUDENT_ID` / `CYPRESS_LESSON_ID`          | staging, optional         | seeded ids                                         | optional checkpoint test                 |
 
 Run staging with `npm run test:e2e:staging` (`cypress/e2e/staging/*.cy.ts`). Also see `docs/staging-smoke.md`.
 
@@ -215,7 +214,7 @@ The production Vite build measures deduplicated JavaScript and CSS at gzip level
 | Script                                 | Purpose                                                                    |
 | -------------------------------------- | -------------------------------------------------------------------------- |
 | `npm run test:e2e:ci`                  | Per-PR shell smoke only (`smoke.cy.ts`)                                    |
-| `npm run test:e2e:ci:flows`            | Bounded real-flow subset used by the `e2e-flows` job                       |
+| `npm run test:e2e:ci:flows`            | Bounded real-flow subset used by the `e2e` job                             |
 | `npm run test:e2e:legacy`              | Quarantined fossils under `cypress/e2e/legacy/`                            |
 | `npm run test:e2e:staging`             | Staging smokes (need env)                                                  |
 | `npm run test:e2e`                     | Default `specPattern` suite (rebuilt specs; not fossils)                   |

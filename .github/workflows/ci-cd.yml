@@ -16,19 +16,16 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
-env:
-  # CI Vite still binds :5173 (vite.config.ts / OQ-12). Resolve wait-on + Cypress
-  # via CYPRESS_SWA_URL — never inline a port in the wait-on step (A4-08 / CI-11).
-  CYPRESS_SWA_URL: http://localhost:5173
-
 jobs:
-  # Skips the jobs a change cannot affect. Only pure documentation and the Rust
-  # crates are skippable; anything unrecognised counts as code. `ci-ok` turns a
-  # broken decision here into a red check, never a silent skip.
+  # Skips the jobs a change cannot affect. Pure documentation and the Rust crates
+  # are skippable, the crates not for `e2e`, which runs the server; anything
+  # unrecognised counts as code. `ci-ok` turns a broken decision here into a red
+  # check, never a silent skip.
   changes:
     runs-on: ubuntu-24.04
     outputs:
       code: ${{ steps.decide.outputs.code }}
+      e2e: ${{ steps.decide.outputs.e2e }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -42,7 +39,7 @@ jobs:
 
   install:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -147,19 +144,6 @@ jobs:
       - name: Verify CI shell gate
         run: npm run verify:ci-gate
 
-      - name: Start development server
-        run: npm run dev &
-
-      - name: Wait for server to be ready
-        # CI-11: env-resolved URL (G-007). Do not hardcode a port in this command.
-        run: npx wait-on "$CYPRESS_SWA_URL" --timeout 60000
-
-      - name: Run Cypress shell smoke (no backend; see issue #677)
-        run: npm run test:e2e:ci
-
-      - name: Run Waterworks mobile tests
-        run: npx cypress run --spec "cypress/e2e/waterworks-mobile.cy.ts"
-
   db-check:
     needs: [changes, install]
     if: needs.changes.outputs.code == 'true'
@@ -228,43 +212,40 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/brightboost_test
           DIRECT_URL: postgresql://postgres:postgres@localhost:5432/brightboost_test
 
-  # #671: bounded real-flow E2E (complements test:e2e:ci shell smoke + verify:ci-gate).
-  # Provisions Postgres, migrates, seeds, boots backend + frontend, runs login →
-  # student completion → teacher dashboard evidence. Does not replace the fast gates.
-  e2e-flows:
+  # Every browser spec CI has, against what production runs: the release binary, serving the built
+  # client, on a database it migrated itself.
+  e2e:
     needs: [changes, install]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
-        image: postgres:15
+        image: postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          # #742 DB-safety: name must match test-token regex (not default "postgres").
+          # The seed of the browser tests writes only to a database whose name says test (#742).
           POSTGRES_DB: brightboost_test
         ports:
           - 5432:5432
         options: >-
           --health-cmd pg_isready
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
     env:
-      # Resolve ports from env in wait-on / Cypress (G-007). Values match CI Vite
-      # (OQ-12 :5173) and backend PORT; do not inline ports in run steps.
       PORT: "3000"
-      BACKEND_ORIGIN: http://localhost:3000
-      VITE_API_BASE: http://localhost:3000/api
-      FRONTEND_ORIGINS: http://localhost:5173
+      CYPRESS_SWA_URL: http://localhost:3000
       CYPRESS_LIVE_STACK: "1"
       E2E_TEACHER_EMAIL: teacher@e2e.invalid
       E2E_TEACHER_PASSWORD: e2e-ci-only-not-production
-      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/brightboost_test
+      SESSION_SECRET: ci-only-session-secret-not-production
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/brightboost_test
-      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/brightboost_test
-      POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/brightboost_test
+      SQLX_OFFLINE: "true"
+      CARGO_INCREMENTAL: "0"
+      # `cargo bright` from the crates that were built for the server, not once more for debugging.
+      CARGO_ALIAS_BRIGHT: run --quiet --release --package brightboost-tools --
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
@@ -273,78 +254,68 @@ jobs:
         with:
           cypress: "true"
 
-      # OQ-03: backend has its own @prisma/client (no workspaces). Root generate
-      # does not populate backend/node_modules — generate both installs.
-      - name: Generate Prisma client (backend)
-        run: cd backend && npm run db:generate
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target/release
+          key: e2e-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ hashFiles('crates/**/*.rs', 'crates/**/Cargo.toml') }}
+          restore-keys: |
+            e2e-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
 
-      - name: Generate Prisma client
-        run: npx prisma generate
+      - name: Build the server
+        run: cargo build --release --package brightboost-server --package brightboost-tools
 
-      - name: Run Prisma migrations
-        run: npx prisma migrate deploy
+      - name: Build the client
+        env:
+          VITE_API_BASE: /api
+        run: npm run build
 
-      - name: Seed E2E fixtures
-        # activity-complete reads Cypress.env("LESSON_ID") from CYPRESS_LESSON_ID
-        # at spec start (seed logs the exports; CI must promote them into the job env).
-        # shell: bash → -eo pipefail so a failing seed is not swallowed by tee.
+      - name: Start the server
+        env:
+          NODE_ENV: production
+          SERVE_FRONTEND: "true"
+        run: |
+          target/release/brightboost-server pack
+          nohup target/release/brightboost-server release > server.log 2>&1 &
+
+      - name: Wait until it can answer
+        run: npx wait-on "$CYPRESS_SWA_URL/api/ready" --timeout 60000
+
+      # activity-complete reads the lesson from CYPRESS_LESSON_ID when it starts.
+      - name: Seed the accounts of the browser tests
         shell: bash
         run: |
-          npm run e2e:seed | tee e2e-seed-out.txt
-          node <<'NODE'
-          const fs = require("fs");
-          const text = fs.readFileSync("e2e-seed-out.txt", "utf8");
-          const pick = (key) => {
-            const m = text.match(new RegExp(`${key}=(\\S+)`));
-            if (!m) {
-              console.error(`[e2e-flows] seed output missing ${key}`);
-              process.exit(1);
-            }
-            return m[1];
-          };
-          const lessonId = pick("CYPRESS_LESSON_ID");
-          const studentId = pick("CYPRESS_STUDENT_ID");
-          fs.appendFileSync(
-            process.env.GITHUB_ENV,
-            `CYPRESS_LESSON_ID=${lessonId}\n`,
-          );
-          fs.appendFileSync(
-            process.env.GITHUB_ENV,
-            `CYPRESS_STUDENT_ID=${studentId}\n`,
-          );
-          console.log(`[e2e-flows] exported CYPRESS_LESSON_ID=${lessonId}`);
-          console.log(`[e2e-flows] exported CYPRESS_STUDENT_ID=${studentId}`);
-          NODE
+          npm run --silent e2e:seed | tee e2e-seed-out.txt
+          for name in CYPRESS_LESSON_ID CYPRESS_STUDENT_ID; do
+            grep --only-matching "$name=.*" e2e-seed-out.txt >> "$GITHUB_ENV"
+          done
 
-      - name: Start backend
-        run: nohup npm run start:dev > "$GITHUB_WORKSPACE/backend.log" 2>&1 &
-        working-directory: backend
+      - name: The first page
+        run: npm run test:e2e:ci
 
-      - name: Start frontend
-        run: nohup npm run dev > "$GITHUB_WORKSPACE/frontend.log" 2>&1 &
+      - name: Waterworks on a phone
+        run: npm run test:e2e:ci:waterworks
 
-      - name: Wait for frontend and database readiness
-        run: npx wait-on "$CYPRESS_SWA_URL" "$BACKEND_ORIGIN/api/ready" --timeout 120000
-
-      - name: Run Cypress real-flow subset
+      - name: Signing in, a finished activity, the teacher's view, and consent
         run: npm run test:e2e:ci:flows
 
-      - name: Upload Cypress artifacts on failure
+      - name: Keep what a failure left
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: e2e-flows-cypress
+          name: e2e-cypress
           path: |
             cypress/screenshots
             cypress/videos
-            backend.log
-            frontend.log
+            server.log
           if-no-files-found: ignore
 
   # The one check to require: green only when every job above passed or was
   # skipped on purpose. A failed or cancelled job, or a broken `changes`, is red.
   ci-ok:
-    needs: [changes, install, web, web-tests, web-browser, db-check, e2e-flows]
+    needs: [changes, install, web, web-tests, web-browser, db-check, e2e]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -355,5 +326,6 @@ jobs:
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$RESULTS" | jq -e '
             .changes.result == "success" and .web.result == "success" and
-            (.changes.outputs.code as $code | all(.[]; .result == "success" or
-              ($code == "false" and .result == "skipped")))' > /dev/null
+            (.changes.outputs as $may | to_entries | all(.[]; .value.result == "success" or
+              (.value.result == "skipped" and
+                $may[if .key == "e2e" or .key == "install" then "e2e" else "code" end] == "false")))' > /dev/null

@@ -8,7 +8,7 @@
 | Command               | What it does                                                                                                                      | Fails when                                                          |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `check [--since REF]` | Runs the checks that the files changed since `origin/main` can break; `--list` names them                                         | One of them fails                                                   |
-| `local`               | Starts the servers on a seeded database, with a new key; mail and analytics are printed                                           | A server ends by itself                                             |
+| `local`               | Builds the server and starts it on a seeded database, with a new key; mail and analytics are printed                              | It does not compile, or ends by itself                              |
 | `parity [text]`       | Replays the scenarios and requests whose name has the text ([parity](../parity/README.md))                                        | Anything differs, or Rust asks Postgres more                        |
 | `planted`             | Plants differences and expects a report for each                                                                                  | One goes unnoticed                                                  |
 | `bench [name]`        | Times the same requests on both servers: CPU of the server alone, requests a second, latency                                      | With `--gate N`: under N times, or a slower median                  |
@@ -21,6 +21,8 @@
 | `seed --e2e`          | Writes the accounts of the browser tests and prints their ids; `--reset` removes them first                                       | It is not a local test database, or they are there                  |
 | `backfill`            | Pays for work in Pathways from before there was XP; again, it pays nothing                                                        | A learner could not be paid                                         |
 | `ledger check`        | Compares what each learner has with what their work earned; `--repair` puts it right                                              | Somebody differs, or a game is missing                              |
+| `seed --e2e --forget` | Takes back what those accounts finished. A running server keeps a module in memory, so a reset would confuse it                   | It is not a local test database                                     |
+| `node [--commit]`     | Builds the Node server that ours is compared with, once, and prints where it is                                                   | The commit is nowhere, or does not build                            |
 | `verify URL`          | Signs in to a running server as each role, reads, finishes an activity, ends the session                                          | A step fails; it says which                                         |
 | `sync`                | Compares the hash of every Node source with the one its routes were recorded from                                                 | A source changed; it names the routes                               |
 
@@ -33,17 +35,19 @@ run of `parity.yml` does both.
 
 ## What a command needs
 
-- **The Node build**: `npm ci` here and in `backend/`, then `npm run build:railway` in `backend/`. `--node-root`
-  (`BB_NODE_ROOT`) uses a build in another checkout.
+- **The Node server**, for all that compare with it: none. The last commit that has it is tagged `node-final`; the
+  command builds that commit in `target/node-final` when it is not there, and fetches the tag if the clone lacks it.
+  `--node-ref` (`BB_NODE_REF`) names another tag or commit, `--node-root` (`BB_NODE_ROOT`) a build in another checkout.
 - **Node 20**: `node` on the path, or `BB_NODE`.
 - **Postgres**: none. Without `--pg URL` (`BB_PG_URL`) the command starts one of its own from the installed programs, in
   the temporary folder, and stops it when it ends. Commands that run at the same time share it, and the one that
   started it stops it for all.
-- **The template database**: none. It is built from the migrations and the seed and named after their hash.
+- **The template database**: none. It is what `brightboost-server release` and `seed` make of an empty one, and named
+  after the hash of the migrations and the seed.
   `--template` (`BB_TEMPLATE`) uses an existing one, which is only ever cloned.
-- **The Rust server**, for `--right rust`, `bench` and `finishes`: `target/release/brightboost-server`, or `--rust-bin` (`BB_RUST_BIN`). It
-  gets the settings of `docs/repository-secrets.md` and, in `NODE_UPSTREAM`, a Node on the same database for the
-  routes it does not own yet. `local` puts it in front of Node as soon as the binary exists.
+- **The Rust server**, for `--right rust`, `bench` and `finishes`: `target/release/brightboost-server`, or `--rust-bin`
+  (`BB_RUST_BIN`). It runs alone, so what it does not answer is an unknown path. `local` compiles a development build
+  itself.
 
 `--prefix` (`BB_DB_PREFIX`) and `--ports FROM-TO` (`BB_PORTS`) keep two checkouts on one machine apart.
 

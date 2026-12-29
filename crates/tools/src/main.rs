@@ -13,6 +13,7 @@ mod e2e;
 mod finishes;
 mod jobs;
 mod local;
+mod node;
 mod parity;
 mod postgres;
 mod traffic;
@@ -44,9 +45,12 @@ cargo bright coverage           which branches of the endpoints the corpus never
 cargo bright ledger [--write]   compare port/routes.toml with the live router, or write it
 cargo bright seed               write the curriculum and the demo accounts to DATABASE_URL
     --reset, empty its tables first   --e2e, the accounts of the browser tests instead
+    --e2e --forget, only take back what those accounts finished
 cargo bright backfill           pay for work in Pathways from before there was XP
 cargo bright ledger check       whether every learner on DATABASE_URL has what their work earned
     --repair, put right what is not
+cargo bright node               build the Node server of the tag node-final, once, and print where it is
+    --node-ref TAG|COMMIT, another one   --commit, print only which one it is
 cargo bright verify URL         sign in to a running server as each role, read, finish an activity
     --admin, --teacher, --student, --learner EMAIL:PASSWORD, test accounts
 cargo bright sync               name the routes whose Node source changed since they were recorded
@@ -56,20 +60,12 @@ Everything that needs a database takes --pg URL, or starts a Postgres of its own
 
 fn root() -> Result<PathBuf> {
     let mut dir = std::env::current_dir()?;
-    while !dir.join("port").is_dir() || !dir.join("backend").is_dir() {
+    while !dir.join("port").is_dir() || !dir.join("crates").is_dir() {
         if !dir.pop() {
             return Err("run this inside the repository".into());
         }
     }
     Ok(dir)
-}
-
-/// Where `backend/dist` is. It is this repository, unless a pristine build lives elsewhere.
-fn node_root(args: &Args) -> Result<PathBuf> {
-    match args.or_env("node-root", "BB_NODE_ROOT", "").as_str() {
-        "" => root(),
-        other => Ok(std::fs::canonicalize(other).map_err(|e| format!("{other}: {e}"))?),
-    }
 }
 
 /// Prints each problem and says whether there were none.
@@ -85,7 +81,7 @@ fn verdict(problems: &[String], good: &str) -> bool {
 
 fn ledger(args: &Args) -> Result<bool> {
     let root = root()?;
-    let live = live_router(&root, &node_root(args)?)?;
+    let live = live_router(&root, &node::root(args)?)?;
     if args.has("write") {
         let old = Ledger::load(&root).ok();
         let new = Ledger::from_live(&live, old.as_ref(), &root)?;
@@ -131,7 +127,8 @@ fn run() -> Result<bool> {
     let mut raw = std::env::args().skip(1);
     let command = raw.next().unwrap_or_default();
     match command.as_str() {
-        "ledger" => ledger(&Args::parse(raw, &["write", "node-root"])?),
+        "ledger" => ledger(&Args::parse(raw, &["write", "node-root", "node-ref"])?),
+        "node" => node::node(&Args::parse(raw, node::OPTIONS)?),
         "sync" => {
             Args::parse(raw, &[])?;
             sync()

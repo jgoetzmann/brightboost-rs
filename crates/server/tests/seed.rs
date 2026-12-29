@@ -49,7 +49,7 @@ async fn seeded_for_the_record(database: &Database, reset: Option<&str>) {
         .map(|reset| ("SEED_RESET", reset))
         .into_iter()
         .collect();
-    run_script(&root, "", &["prisma/seed.cjs"], database, &reset).expect("seeded");
+    run_script(&root, "backend", &["prisma/seed.cjs"], database, &reset).expect("seeded");
 }
 
 fn passwords() -> HashMap<String, String> {

@@ -28,12 +28,11 @@ const PROVIDED: [&str; 14] = [
 ];
 
 /// Read from the environment, but not settings anybody chooses.
-const NOT_SETTINGS: [(&str, &str); 5] = [
+const NOT_SETTINGS: [(&str, &str); 4] = [
     (
         "PARITY_COVERAGE_ROOT",
         "the harness passes it to the server it starts",
     ),
-    ("SID", "a browser spec passes it to its own child process"),
     (
         "CYPRESS_E3_STUDENT_TOKEN",
         "a browser spec stores it for its next step",

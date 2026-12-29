@@ -1,15 +1,19 @@
 //! The Postgres of a command, and the migrated, seeded database every other one is cloned from.
-use std::{path::Path, process::Command};
+use std::path::Path;
 
 use brightboost_parity::{
     Result,
-    ledger::{blob_hash, node_binary},
-    postgres::{Cluster, run},
+    ledger::{blob_hash, blob_hash_of},
+    postgres::Cluster,
     world::Postgres,
+};
+use brightboost_server::{
+    jobs::{seed::seed, target},
+    release::{Mode, release},
 };
 use sqlx::Connection as _;
 
-use crate::args::Args;
+use crate::{args::Args, root};
 
 /// `--pg`, `BB_PG_URL`, or a Postgres started for this command.
 pub fn ensure(args: &Args) -> Result<(Postgres, Option<Cluster>)> {
@@ -18,20 +22,12 @@ pub fn ensure(args: &Args) -> Result<(Postgres, Option<Cluster>)> {
 
 /// `--template`, `BB_TEMPLATE`, or one built here from the migrations and the seed. Its name holds
 /// their hash, so a change to either makes a new one.
-pub async fn template(
-    args: &Args,
-    pg: &Postgres,
-    prefix: &str,
-    node_root: &Path,
-) -> Result<String> {
+pub async fn template(args: &Args, pg: &Postgres, prefix: &str) -> Result<String> {
     let given = args.or_env("template", "BB_TEMPLATE", "");
     if !given.is_empty() {
         return Ok(given);
     }
-    let name = format!(
-        "{prefix}bb_template_{}_test",
-        seed_version(&node_root.join("prisma"))?
-    );
+    let name = format!("{prefix}bb_template_{}_test", version(&root()?)?);
     let mut db = sqlx::PgConnection::connect(&pg.url("postgres")).await?;
     let exists: bool =
         sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)")
@@ -46,7 +42,7 @@ pub async fn template(
     let building = format!("{prefix}bb_building_{}_test", std::process::id());
     pg.admin(&format!(r#"CREATE DATABASE "{building}""#))
         .await?;
-    let filled = fill(&pg.url(&building), node_root);
+    let filled = fill(&pg.url(&building)).await;
     if let Err(e) = filled {
         pg.admin(&format!(r#"DROP DATABASE "{building}" WITH (FORCE)"#))
             .await?;
@@ -59,44 +55,30 @@ pub async fn template(
     Ok(name)
 }
 
-fn fill(url: &str, node_root: &Path) -> Result<()> {
-    let node = node_binary()?;
-    let scripts: [&[&str]; 2] = [
-        &[
-            "node_modules/prisma/build/index.js",
-            "migrate",
-            "deploy",
-            "--schema",
-            "prisma/schema.prisma",
-        ],
-        &["prisma/seed.cjs"],
-    ];
-    for script in scripts {
-        run(Command::new(&node)
-            .args(script)
-            .current_dir(node_root)
-            .envs([
-                ("DATABASE_URL", url),
-                ("DIRECT_URL", url),
-                ("CHECKPOINT_DISABLE", "1"),
-            ]))?;
-    }
+/// What a deploy does to an empty database.
+async fn fill(url: &str) -> Result<()> {
+    release(url, Mode::Apply).await?;
+    let settings = target::Settings {
+        database_url: Some(url.to_owned()),
+        ..target::Settings::default()
+    };
+    seed(&settings, |_| ()).await.map_err(|e| e.reason)?;
     Ok(())
 }
 
 /// Long enough that two versions do not meet, short enough for a database name.
 const VERSION_LENGTH: usize = 12;
+/// What decides the rows of the template.
+const MADE_FROM: [&str; 3] = ["migrations", "seed", "crates/server/src/jobs/seed"];
 
-fn seed_version(prisma: &Path) -> Result<String> {
+fn version(root: &Path) -> Result<String> {
     let mut files = Vec::new();
-    let mut folders = vec![prisma.to_owned()];
-    while let Some(folder) = folders.pop() {
+    for folder in MADE_FROM {
+        let folder = root.join(folder);
         for entry in std::fs::read_dir(&folder).map_err(|e| format!("{}: {e}", folder.display()))? {
             let path = entry?.path();
             let kind = path.extension().and_then(|e| e.to_str());
-            if path.is_dir() && !path.ends_with("__tests__") {
-                folders.push(path);
-            } else if matches!(kind, Some("sql" | "cjs" | "prisma")) {
+            if matches!(kind, Some("sql" | "json" | "rs")) {
                 files.push(path);
             }
         }
@@ -107,12 +89,12 @@ fn seed_version(prisma: &Path) -> Result<String> {
         .map(|f| {
             Ok(format!(
                 "{} {}\n",
-                f.strip_prefix(prisma)?.display(),
+                f.strip_prefix(root)?.display(),
                 blob_hash(f)?
             ))
         })
         .collect::<Result<_>>()?;
-    Ok(brightboost_parity::ledger::blob_hash_of(listing.as_bytes())[..VERSION_LENGTH].to_owned())
+    Ok(blob_hash_of(listing.as_bytes())[..VERSION_LENGTH].to_owned())
 }
 
 #[cfg(test)]
@@ -121,18 +103,22 @@ mod tests {
 
     #[test]
     fn a_changed_seed_or_migration_makes_another_template() {
-        let dir = std::env::temp_dir().join(format!("seed-version-{}", std::process::id()));
-        let migration = dir.join("migrations/1/migration.sql");
-        std::fs::create_dir_all(migration.parent().unwrap()).unwrap();
-        std::fs::write(&migration, "SELECT 1;").unwrap();
-        std::fs::write(dir.join("seed.cjs"), "seed()").unwrap();
-        let first = seed_version(&dir).unwrap();
-        assert_eq!(seed_version(&dir).unwrap(), first);
-        std::fs::write(&migration, "SELECT 2;").unwrap();
-        let second = seed_version(&dir).unwrap();
-        std::fs::write(dir.join("seed.cjs"), "seed(2)").unwrap();
-        let third = seed_version(&dir).unwrap();
+        let dir = std::env::temp_dir().join(format!("template-version-{}", std::process::id()));
+        for folder in MADE_FROM {
+            std::fs::create_dir_all(dir.join(folder)).unwrap();
+        }
+        let mut seen = std::collections::BTreeSet::from([version(&dir).unwrap()]);
+        for file in [
+            "migrations/1.sql",
+            "seed/a.json",
+            "crates/server/src/jobs/seed/mod.rs",
+        ] {
+            for text in ["one", "two"] {
+                std::fs::write(dir.join(file), text).unwrap();
+                assert!(seen.insert(version(&dir).unwrap()), "{file}: {text}");
+            }
+        }
+        assert!(!seen.insert(version(&dir).unwrap()), "it is the same twice");
         std::fs::remove_dir_all(&dir).unwrap();
-        assert!(first != second && second != third);
     }
 }

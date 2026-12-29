@@ -86,14 +86,17 @@ fn covered_by(
 }
 
 #[test]
-#[ignore = "needs Node 20 and the installed packages; parity.yml runs it"]
+#[ignore = "needs Node 20 and the Node server's packages (`cargo bright node`); parity.yml runs it"]
 fn a_branch_is_missed_until_a_request_takes_it() -> Result<()> {
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let dir = std::env::temp_dir().join(format!("parity-coverage-{}", std::process::id()));
     fs::create_dir_all(&dir)?;
     let dir = dir.canonicalize()?;
+    // The report takes its parser from the packages of the server that it measures.
+    let node = std::env::var_os("BB_NODE_ROOT")
+        .map_or_else(|| repository.join("target/node-final"), PathBuf::from);
     std::os::unix::fs::symlink(
-        repository.join("node_modules").canonicalize()?,
+        node.join("node_modules").canonicalize()?,
         dir.join("node_modules"),
     )?;
 

@@ -189,6 +189,29 @@ pub async fn seed(
     written.or_else(|e: sqlx::Error| refused(format!("the seed failed: {e}. Nothing was changed.")))
 }
 
+/// Takes back what our students finished, and leaves the rest: a running server keeps a module in memory
+/// for minutes, so a test that wants a fresh start on it cannot have a new one from [`seed`].
+pub async fn forget(settings: &Settings, mut say: impl FnMut(&str)) -> Result<(), Refusal> {
+    let url = settings.database()?;
+    let mut db = connect(url).await.or_else(could_not)?;
+    let done = sqlx::query!(
+        r#"DELETE FROM "Progress" p USING "Enrollment" e, "Course" c, "User" t
+           WHERE e."studentId" = p."studentId" AND c.id = e."courseId" AND t.id = c."teacherId"
+             AND c."joinCode" = $1 AND t.email LIKE '%' || $2"#,
+        JOIN_CODE,
+        DOMAIN
+    )
+    .execute(&mut db)
+    .await;
+    match done {
+        Ok(done) => {
+            say(&format!("progressDeleted={}", done.rows_affected()));
+            Ok(())
+        }
+        Err(e) => refused(format!("{e}. Nothing was changed.")),
+    }
+}
+
 /// Runs each statement with the same list of ids.
 macro_rules! delete {
     ($tx:ident, $ids:expr, $($statement:literal)+) => {{

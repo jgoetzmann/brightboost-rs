@@ -55,7 +55,11 @@ For upstream, by someone with access. Rehearse it locally first, start to finish
 **During**
 
 1. Note the time, both image digests, and the error rate and p99 of the last hour.
-2. Set `NODE_UPSTREAM` empty. A route still depending on Node now answers 502 and names itself in the log.
+2. See that no route depends on Node: at the deployed commit `grep -c 'state = "node"' port/routes.toml` prints 0, and
+   the service has no `NODE_ROUTES`. Then set `NODE_UPSTREAM` empty. The server does not warn about a route that is
+   still handed back: it answers it as an unknown path, with 404 and nothing in the log, and `/health` and `/context`
+   with 200 and the client's page where it serves the client. A 502 means only that `NODE_UPSTREAM` is set and does
+   not answer.
 3. Run `cargo bright verify <url>`: sign in as each role, read, complete an activity on a test account, check
    the reward, end the session with a new PIN, and confirm the old token is refused
    ([the accounts it needs](../../crates/tools/README.md)).
@@ -68,7 +72,8 @@ For upstream, by someone with access. Rehearse it locally first, start to finish
 - sign-ins failing above the hour before;
 - p99 above Node's for 10 minutes.
 
-**To undo:** restore `NODE_UPSTREAM`, set `NODE_ROUTES=*`, confirm `/api/ready`, then run
+**To undo:** in one deploy, restore `NODE_UPSTREAM` and set `NODE_ROUTES=*`; the second without the first answers
+everything with 404. Confirm that `/api/ready` says `ready`, then run
 `cargo bright verify` again. `cargo bright undo` rehearses it on this machine while learners finish activities. Tokens stay valid and rows need no conversion. Reward errors are repaired from
 `Progress`, which holds the truth, with `cargo bright ledger check`, never by hand.
 

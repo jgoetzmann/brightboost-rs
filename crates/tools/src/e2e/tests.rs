@@ -251,3 +251,30 @@ async fn somebody_elses_class_with_our_code_survives() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn only_what_our_students_finished_is_forgotten() {
+    on_a_database(async |database| {
+        migrated(&database).await;
+        seeded(&database, false).await.expect("seeded");
+        database
+            .run(
+                r#"INSERT INTO "User" (id, name, role, "updatedAt") VALUES ('other', 'Other', 'student', now());
+                   INSERT INTO "Progress" (id, "studentId", "activityId", "moduleSlug", status, "updatedAt")
+                   SELECT id, id, 'x', 'x', 'COMPLETED', now() FROM "User"
+                   WHERE name = 'E2E Student One' OR id = 'other'"#,
+            )
+            .await;
+        let mut said = Vec::new();
+        let done = forget(&settings(&database.url()), |line| said.push(line.to_owned())).await;
+        done.expect("forgotten");
+        assert_eq!(said, ["progressDeleted=1"]);
+        let left = r#"SELECT count(*) FROM "Progress" WHERE "studentId" = 'other'"#;
+        assert_eq!(database.count(left).await, 1);
+        let kept = r#"SELECT count(*) FROM "Activity""#;
+        assert_eq!(database.count(kept).await, 1);
+        let refused = forget(&settings("postgresql://u@db.example.com/x_test"), |_| ()).await;
+        assert_eq!(refused.expect_err("refused").code, REFUSED);
+    })
+    .await;
+}

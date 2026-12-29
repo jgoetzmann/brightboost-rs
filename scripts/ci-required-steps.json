@@ -1,5 +1,5 @@
 {
-  "description": "Required CI step invocations in .github/workflows/ci-cd.yml (W-11 / G-205). Covers every job that proves something: web, web-tests, web-browser, db-check, e2e-flows (#782). Installs live in .github/actions/node-deps: without them every step below fails.",
+  "description": "Required CI step invocations in .github/workflows/ci-cd.yml (W-11 / G-205). Covers every job that proves something: web, web-tests, web-browser, db-check, e2e (#782). Installs live in .github/actions/node-deps: without them every step below fails.",
   "workflow": ".github/workflows/ci-cd.yml",
   "requiredSteps": [
     {
@@ -56,10 +56,6 @@
     },
     {
       "job": "web-browser",
-      "run": "npm run test:e2e:ci"
-    },
-    {
-      "job": "web-browser",
       "run": "npm run build"
     },
     {
@@ -95,35 +91,35 @@
       "run": "cd backend && REQUIRE_TEST_DATABASE=1 npx vitest run db.test"
     },
     {
-      "job": "e2e-flows",
-      "run": "cd backend && npm run db:generate"
+      "job": "e2e",
+      "run": "cargo build --release --package brightboost-server --package brightboost-tools"
     },
     {
-      "job": "e2e-flows",
-      "run": "npx prisma generate"
+      "job": "e2e",
+      "run": "npm run build"
     },
     {
-      "job": "e2e-flows",
-      "run": "npx prisma migrate deploy"
+      "job": "e2e",
+      "run": "nohup target/release/brightboost-server release > server.log 2>&1 &"
     },
     {
-      "job": "e2e-flows",
-      "run": "npm run e2e:seed | tee e2e-seed-out.txt"
+      "job": "e2e",
+      "run": "npx wait-on \"$CYPRESS_SWA_URL/api/ready\" --timeout 60000"
     },
     {
-      "job": "e2e-flows",
-      "run": "nohup npm run start:dev > \"$GITHUB_WORKSPACE/backend.log\" 2>&1 &"
+      "job": "e2e",
+      "run": "npm run --silent e2e:seed | tee e2e-seed-out.txt"
     },
     {
-      "job": "e2e-flows",
-      "run": "nohup npm run dev > \"$GITHUB_WORKSPACE/frontend.log\" 2>&1 &"
+      "job": "e2e",
+      "run": "npm run test:e2e:ci"
     },
     {
-      "job": "e2e-flows",
-      "run": "npx wait-on \"$CYPRESS_SWA_URL\" \"$BACKEND_ORIGIN/api/ready\" --timeout 120000"
+      "job": "e2e",
+      "run": "npm run test:e2e:ci:waterworks"
     },
     {
-      "job": "e2e-flows",
+      "job": "e2e",
       "run": "npm run test:e2e:ci:flows"
     }
   ]

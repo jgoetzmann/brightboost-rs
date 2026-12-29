@@ -143,6 +143,7 @@ function walkMarkdown(root, dirRel, visit) {
       name === "node_modules" ||
       name === ".git" ||
       name === "dist" ||
+      name === "target" ||
       name === "coverage" ||
       name === "unity-build"
     ) {

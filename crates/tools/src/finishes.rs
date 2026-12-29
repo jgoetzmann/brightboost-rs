@@ -33,6 +33,7 @@ pub const OPTIONS: &[&str] = &[
     "delay-ms",
     "gate",
     "node-root",
+    "node-ref",
     "pg",
     "template",
     "prefix",
