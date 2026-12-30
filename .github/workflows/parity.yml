@@ -105,7 +105,7 @@ jobs:
 
       - name: The sources are the ones the ledger recorded
         if: matrix.run == 'corpus'
-        run: cargo bright sync
+        run: cargo bright sync "$(cargo bright node --commit)"
 
       - name: Harness and repository rules, with the tests that need the build
         if: matrix.run == 'corpus'

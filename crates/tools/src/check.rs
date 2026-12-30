@@ -3,7 +3,7 @@ use std::{collections::BTreeSet, path::Path, process::Command};
 
 use brightboost_parity::Result;
 
-use crate::{args::Args, root};
+use crate::{args::Args, node, root};
 
 pub const OPTIONS: &[&str] = &["since", "list"];
 
@@ -75,7 +75,8 @@ fn plan(root: &Path, changed: &[String]) -> Vec<Vec<String>> {
         step(&test.iter().map(String::as_str).collect::<Vec<_>>());
     }
     if under("port/") {
-        step(&["cargo", "bright", "sync"]);
+        // The recorded hashes are those of the server that ours is compared with.
+        step(&["cargo", "bright", "sync", node::last()]);
         step(&["cargo", "bright", "ledger"]);
     }
     if under("src/shared/") {
@@ -185,7 +186,11 @@ mod tests {
         );
         assert_eq!(
             lines(&["port/routes.toml"]),
-            [scans, "cargo bright sync", "cargo bright ledger"]
+            [
+                scans,
+                &format!("cargo bright sync {}", node::last()),
+                "cargo bright ledger"
+            ]
         );
         assert_eq!(
             lines(&["src/shared/progression/lagoon.ts"]),

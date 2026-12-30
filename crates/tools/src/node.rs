@@ -31,22 +31,23 @@ pub fn root(args: &Args) -> Result<PathBuf> {
     }
 }
 
-/// The hash of every file of a commit: the one the first word names, or the last with Node.
-pub fn tree(args: &Args) -> Result<(String, BTreeMap<String, String>)> {
-    let name = args
-        .words
-        .first()
-        .map_or_else(|| reference(args), String::clone);
+/// The last commit with Node.
+pub fn last() -> &'static str {
+    NODE_FINAL
+}
+
+/// The hash of every file of a commit.
+pub fn tree(name: &str) -> Result<BTreeMap<String, String>> {
     let root = crate::root()?;
     let list = git(
         &root,
-        &["ls-tree", "-r", "-z", "--full-tree", &commit(&root, &name)?],
+        &["ls-tree", "-r", "-z", "--full-tree", &commit(&root, name)?],
     )?;
     let files = list.split('\0').filter_map(|line| {
         let (about, file) = line.split_once('\t')?;
         Some((file.to_owned(), about.split(' ').nth(2)?.to_owned()))
     });
-    Ok((name, files.collect()))
+    Ok(files.collect())
 }
 
 fn reference(args: &Args) -> String {

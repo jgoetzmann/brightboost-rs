@@ -56,7 +56,7 @@ cargo bright node               build the last Node server, once, and print wher
     --node-ref TAG|COMMIT, another one   --commit, print only which one it is
 cargo bright verify URL         sign in to a running server as each role, read, finish an activity
     --admin, --teacher, --student, --learner EMAIL:PASSWORD, test accounts
-cargo bright sync [COMMIT]      name the routes whose source in a Node tree is not the one they were ported from
+cargo bright sync COMMIT        name the routes whose source in a commit is not the one they were ported from
 
 Everything that needs a database takes --pg URL, or starts a Postgres of its own.
 ";
@@ -103,10 +103,27 @@ fn ledger(args: &Args) -> Result<bool> {
     ))
 }
 
+/// Where the Node server comes from.
+const UPSTREAM: &str = "https://github.com/Bright-Bots-Initiative/brightboost";
+
+/// The commit that `sync` looks at. There is no default: the last Node server of this repository has the
+/// recorded sources, so with that one it would find nothing, whatever upstream did.
+fn of_upstream(args: &Args) -> Result<&str> {
+    match args.words.as_slice() {
+        [commit] => Ok(commit),
+        _ => Err(format!(
+            "name one commit to compare with. For upstream's newest: `git fetch {UPSTREAM} main`, \
+             then `cargo bright sync FETCH_HEAD`"
+        )
+        .into()),
+    }
+}
+
 /// Fails when a source file of a commit is not the one a route was recorded from.
 fn sync(args: &Args) -> Result<bool> {
+    let name = of_upstream(args)?;
     let ledger = Ledger::load(&root()?)?;
-    let (name, tree) = node::tree(args)?;
+    let tree = node::tree(name)?;
     let mut problems = Vec::new();
     for (file, routes) in ledger.stale(&tree) {
         problems.push(format!(
@@ -135,7 +152,7 @@ fn run() -> Result<bool> {
     match command.as_str() {
         "ledger" => ledger(&Args::parse(raw, &["write", "node-root", "node-ref"])?),
         "node" => node::node(&Args::parse(raw, node::OPTIONS)?),
-        "sync" => sync(&Args::parse(raw, &["node-ref"])?),
+        "sync" => sync(&Args::parse(raw, &[])?),
         "check" => check::check(&Args::parse(raw, check::OPTIONS)?),
         "local" => local::local(&Args::parse(raw, local::OPTIONS)?),
         "parity" => parity::parity(&Args::parse(raw, parity::OPTIONS)?),
@@ -169,6 +186,22 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("{e}");
             ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sync_has_to_be_told_what_to_compare_with() {
+        let args =
+            |words: &[&str]| Args::parse(words.iter().map(|w| (*w).to_owned()), &[]).unwrap();
+        assert_eq!(of_upstream(&args(&["FETCH_HEAD"])).unwrap(), "FETCH_HEAD");
+        for wrong in [&[][..], &["main", "FETCH_HEAD"]] {
+            let why = of_upstream(&args(wrong)).unwrap_err().to_string();
+            assert!(why.contains("cargo bright sync FETCH_HEAD"), "{why}");
         }
     }
 }
