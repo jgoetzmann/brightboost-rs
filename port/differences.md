@@ -1,5 +1,5 @@
 > **Canonical for:** what the port changes on purpose, and the Node behaviour it keeps although it looks wrong.
-> Last verified against code: 2026-12-29.
+> Last verified against code: 2026-12-30.
 
 # Differences
 
@@ -27,15 +27,15 @@ A case of the corpus names the entry that explains what it expects of Rust, so a
   together. Rust counts each by its IPv4 address (upstream
   [#882](https://github.com/Bright-Bots-Initiative/brightboost/issues/882)). Held by
   `limiters/a client by its mapped address`.
-- **The client's pages come as nginx sent them, with a policy that lets them work.** Upstream can serve the client in two
-  ways: nginx, from `Dockerfile.frontend`, or Node with `SERVE_FRONTEND`. Of 265 addresses, 137 get another answer from
-  one than from the other. The build is made for nginx, so Rust follows that: `app-shell.html` for sign-in and the app, where
-  Node sends the front page; 404 for a wrong address, where Node says 200; `/teachers` goes to `/for-teachers`; and a file
-  in `assets/` is kept, where Node has the browser ask again each time. nginx kept every script and picture for ten years.
-  Rust keeps only those whose name changes with their content. The headers are Node's, and nginx sent none. Node's
-  `Content-Security-Policy` stops the four Unity games, a photo before it is sent, `/qubitgame`, the font and PostHog, so
-  the pages have one that allows these. The API keeps Node's. Held by `crates/server/tests/files.rs` and, in Chromium, by
-  `scripts/verify-served-pages.mjs`.
+- **The client's pages come as nginx sent them, with a policy that lets them work.** Upstream can serve the client in
+  two ways: nginx, from `Dockerfile.frontend`, or Node with `SERVE_FRONTEND`. Of 265 addresses, 137 get another answer
+  from one than from the other. The build is made for nginx, so Rust follows that: `app-shell.html` for sign-in and the
+  app, where Node sends the front page; 404 for a wrong address, where Node says 200; `/teachers` goes to
+  `/for-teachers`; and a file in `assets/` is kept, where Node has the browser ask again each time. nginx kept every
+  script and picture for ten years. Rust keeps only those whose name changes with their content. The headers are Node's,
+  and nginx sent none. Node's `Content-Security-Policy` stops the four Unity games, `/qubitgame`, the font, PostHog and
+  the preview of a photo (which no page offers yet), so the pages have one that allows these. The API keeps Node's. Held
+  by `crates/server/tests/files.rs` and, in Chromium, by `scripts/verify-served-pages.mjs`.
 
 ## Different on Rust
 
@@ -55,6 +55,7 @@ No client of ours can tell these apart. Everything else that differs is a bug, a
 | The development sign-in, in a release build                   | With `NODE_ENV` development or test           | Is not in the program                             | `only_a_debug_build_signs_a_developer_in`, the `e2e` job     |
 | A role that does not exist, in the development sign-in        | A user without rights: 403                    | Nobody: 401                                       | No case: only a development build has it                     |
 | The database refuses connections                              | The error at once                             | The same error after up to 5 s of trying          | `server/the database refuses connections`                    |
+| A server whose own time zone is not UTC                       | A week begins at its midnight                 | A week begins at midnight UTC                     | No case: the containers run in UTC                           |
 | A class or a training session goes while it is being changed  | 500                                           | 404, as a moment later                            | No case: chance decides                                      |
 | A training session given as an object, for a reflection       | 404 if none of the teacher's fits, else 500   | 500, unless the object is empty                   | `pd/a reflection`                                            |
 | Two notes on one lab at the same moment                       | One can overwrite the other                   | Both are kept                                     | `pathways_play/at once: a section finished twice, and a lab` |
