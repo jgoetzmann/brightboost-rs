@@ -65,7 +65,7 @@ crates/tools     `cargo bright`: seed, backfill, sync, verify
 migrations       the schema: released files, and schema.txt, what they add up to
 seed             the curriculum and the demo accounts, as JSON
 src/shared       the client's own copy of the engine and the progression rules
-port/routes.toml every endpoint: step, state, statement count, upstream file and its blob hash
+port/routes.toml every endpoint: step, statement count, upstream file and its blob hash
 ```
 
 `src/` stays where it is. Moving it to `apps/web` would match JackiOh, but upstream lands about 17 commits a
@@ -101,8 +101,8 @@ corpus green Node against Node (which proves the corpus is deterministic).
 **Lands:** `crates/server` with the whole middleware stack and the 77 GET endpoints that only read.
 **Users see:** the same pages, somewhat faster.
 
-- Rust takes the public port and passes every request it does not own to Node untouched. A route moves by
-  changing one line in `routes.toml`, and moves back the same way.
+- Rust takes the public port and passes every request it does not own to Node untouched. A route goes
+  back to Node by naming it in the setting `NODE_ROUTES`.
 - 8 GET routes write on first use, so they wait for Step 3: `/user/xp`, `/avatar/me`,
   `/experiments/:slug/variant`, `/pathways/gamification/me` with its `/daily-goals` and `/level`,
   `/pathways/onboarding/me`, `/pathways/facilitator/learners/:userId/gamification`.
@@ -112,7 +112,7 @@ corpus green Node against Node (which proves the corpus is deterministic).
 
 **Gate:** corpus identical in status, headers and bytes. Then an hour of generated classroom traffic
 sent to both servers and compared, with no unexplained difference.
-**Undo:** set the routes back to `node`. No data changed.
+**Undo:** name the routes in `NODE_ROUTES`. No data changed.
 
 ## Step 3: writes, sign-in, jobs
 
@@ -132,7 +132,7 @@ sent to both servers and compared, with no unexplained difference.
 **Gate:** corpus and row comparison identical, 100,000 concurrent completions with no wrong ledger, and
 the migration check accepting a database Prisma built, adopting one with no ledger, and refusing one drifted on
 purpose.
-**Undo:** set the group back to `node`. Both servers write the same rows, so there is nothing to convert.
+**Undo:** name the group in `NODE_ROUTES`. Both servers write the same rows, so there is nothing to convert.
 
 ## Step 4: cutover
 
@@ -144,7 +144,7 @@ purpose.
 - Move the last tests, trim the docs, sign the completion record in [HANDBOOK.md](HANDBOOK.md).
 
 **Gate:** the definition of done in HANDBOOK.md, every line with a link.
-**Undo:** until Node is removed, one line. Afterward, commit `78ffae6`, the last with Node. The schema only
+**Undo:** until Node is removed, one setting. Afterward, commit `78ffae6`, the last with Node. The schema only
 gains columns, so that commit keeps working.
 
 ## Behavior that is easy to get wrong
@@ -204,7 +204,7 @@ fact a test can hold is a test.
 
 ## Upstream while this runs
 
-Merge upstream every week. `cargo bright sync` compares each ported route's source with the hash in
+Merge upstream every week. `cargo bright sync <commit>` compares each ported route's source with the hash in
 `routes.toml` and fails when upstream changed it, naming the route to port again.
 
 ## Needs a person
