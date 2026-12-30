@@ -12,7 +12,8 @@ agents.
 3. **Check** what you changed: `cargo bright check`.
 4. **Commit** in the conventional form, the subject in lower case: `fix: cap Maze Maps score at 100%`. The kinds are
    `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf` and `ci`. A hook refuses files that Prettier
-   would change (`npx prettier --write <file>`), and before a push another one runs `npm run verify`.
+   would change (`npx prettier --write <file>`), and before a push another one runs `npm run verify`: the
+   client only, up to the first failure, with port 5173 free.
 5. **Open a pull request** with one change. Say what changed, the commands you ran with their output, and what could
    break. A change to what people see comes with a picture.
 6. **One review** from a pod lead or Nathaniel, and every check green. [What a red one means](docs/ops/runbook.md#checks-on-a-pull-request).

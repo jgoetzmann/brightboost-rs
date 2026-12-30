@@ -37,7 +37,7 @@ npm ci
 cargo bright local
 ```
 
-The first time, this compiles the server for some minutes. Then it makes a database, fills it with the curriculum
+The first time, this compiles the server for some minutes and prints nothing until it is done. Then it makes a database, fills it with the curriculum
 and the demo accounts, and prints:
 
 ```text
@@ -65,7 +65,8 @@ Mail, Slack messages and analytics go nowhere: they are printed where `cargo bri
 password is there too.
 
 - **The database stays** until `cargo bright local --reset`. Its address is printed at the start, for `psql`.
-- **After a change in Rust,** press Ctrl-C and start it again. The client reloads by itself.
+- **After a change in Rust,** press Ctrl-C and start it again. The client reloads by itself. If you changed a query,
+  [do this first](crates/server/README.md#queries), while it still runs.
 - **An `.env` file is not needed.** `.env.example` lists what the client can be built with. The server reads none.
 
 ## 3. Test
@@ -92,6 +93,7 @@ says which kind of test goes where and how to run the browser suites.
 | Vitest asks for a browser                             | You ran `npm test`. Run `npm run test:unit`, or `npx playwright install chromium` once |
 | `Unsupported engine`, or odd errors from `npm ci`     | `node --version` must print 20                                                         |
 | `ciWiring.test.ts` fails                              | Port 5173 is taken, or Cypress is not installed: `npx cypress install`                 |
+| `EAFNOSUPPORT … :::5173`                              | The machine has no IPv6: `npm run dev -- --host 127.0.0.1`                             |
 | A test of the client fails after five seconds         | The machine is busy: run that file alone, `npm run test:unit -- path/to/file`          |
 
 ## Two checkouts on one machine
