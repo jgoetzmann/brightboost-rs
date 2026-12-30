@@ -98,10 +98,11 @@ jobs:
         with:
           cypress: "true"
 
-      # A minute at most. A download that stalls ends here, not after six hours.
+      # A minute at most. A download that stalls ends here, not after six hours. The runner has every library
+      # that Chromium needs; --with-deps would only add fonts, from a mirror that can take longer than that.
       - name: Install Playwright browsers
         timeout-minutes: 5
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Run tests
         run: npm test -- --watch=false
@@ -119,10 +120,11 @@ jobs:
         with:
           cypress: "true"
 
-      # A minute at most. A download that stalls ends here, not after six hours.
+      # A minute at most. A download that stalls ends here, not after six hours. The runner has every library
+      # that Chromium needs; --with-deps would only add fonts, from a mirror that can take longer than that.
       - name: Install Playwright browsers
         timeout-minutes: 5
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Build application
         run: npm run build
@@ -222,10 +224,11 @@ jobs:
       - name: Wait until it can answer
         run: npx wait-on "$CYPRESS_SWA_URL/api/ready" --timeout 60000
 
-      # A minute at most. A download that stalls ends here, not after six hours.
+      # A minute at most. A download that stalls ends here, not after six hours. The runner has every library
+      # that Chromium needs; --with-deps would only add fonts, from a mirror that can take longer than that.
       - name: Install Playwright browsers
         timeout-minutes: 5
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       # Cypress takes the Content-Security-Policy off every page, so only this sees what it stops.
       - name: The browser allows what the pages use, and the Unity games start

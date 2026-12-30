@@ -28,11 +28,11 @@
     },
     {
       "job": "web-tests",
-      "run": "npx playwright install --with-deps chromium"
+      "run": "npx playwright install chromium"
     },
     {
       "job": "web-browser",
-      "run": "npx playwright install --with-deps chromium"
+      "run": "npx playwright install chromium"
     },
     {
       "job": "web-tests",
