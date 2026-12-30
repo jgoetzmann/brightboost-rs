@@ -86,6 +86,9 @@ pub struct Canon {
     unseen: Unseen,
 }
 
+/// Values that have a name, and how many of each kind.
+pub type Names = (HashMap<String, String>, BTreeMap<&'static str, usize>);
+
 /// Whether unseen values get a number or only a class name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Unseen {
@@ -120,6 +123,18 @@ impl Canon {
             counts: BTreeMap::new(),
             unseen: Unseen::ClassOnly,
         }
+    }
+
+    /// The names given so far, to go [`back`](Self::back) to.
+    pub fn mark(&self) -> Names {
+        (self.names.clone(), self.counts.clone())
+    }
+
+    /// Forgets the names given since. The windows stay: what was made in them can still turn up in an
+    /// event that is sent late.
+    pub fn back(&mut self, (names, counts): &Names) {
+        self.names.clone_from(names);
+        self.counts.clone_from(counts);
     }
 
     pub fn sent(&mut self, text: &str) {

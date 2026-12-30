@@ -10,6 +10,7 @@ cloned from one template, and its own mail server and HTTP recorder. Run it with
 cargo bright parity                     # Node against Node: the harness itself must be quiet
 cargo bright parity --right rust pulse/ # one corpus file against the Rust server
 cargo bright planted                    # 32 planted differences, each of which must be reported
+cargo bright fuzz --right rust          # requests of the corpus with something changed
 cargo bright coverage                   # branches of the endpoints that no case takes
 ```
 
@@ -74,6 +75,26 @@ order, are named in `UNSORTED` (`src/order.rs`), and are counted in the summary.
 the run, and the report says where it is. `--shuffle` stores the rows of the right database in a new order again and
 again on the way, so that such a list shows itself in every run and not by chance. `--plant` puts a bug in the right
 server that only shows when somebody plays a game twice.
+
+## Requests nobody wrote down
+
+`cargo bright fuzz` takes requests of the corpus, with their user and all that their scenario does before them, and
+changes one or two things in each: a field or a query key left out, another, twice or nearly right; the body, its type,
+framing or encoding; the path, an id, the caller, the method, a header (`src/mutate.rs`). `--seed` and the number of a
+case decide everything, so `--seed 7 --case 1234` sends one request of a run again, and the report prints that command.
+Endpoints are drawn alike, however many cases they have in the corpus.
+
+After a case, what it changed is undone on both sides, so that one difference is reported once. Differences of one kind
+are shown twice and then counted. What differs on purpose is known by a rule for the entry of `port/differences.md`, which
+looks at what was sent and at both answers (`on_purpose` in `src/fuzz.rs`); no endpoint and no field is left out. The
+table at the end says how often each kind of change was answered, was refused only after a handler had asked the database,
+or failed: a kind that is never answered tests little.
+
+`--plant` lets the first of two fields with one name count on the right server, and fails unless differences come from
+there and from nowhere else. A difference that is found belongs in the corpus, as the smallest request that shows it.
+
+A case never runs after its scenario renamed a table away, and the server must allow the sign-in for development (a build
+with debug assertions), or all of `development/` differs.
 
 ## Limits
 

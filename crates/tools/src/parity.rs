@@ -129,7 +129,7 @@ pub fn setup(args: &Args, coverage: Option<PathBuf>) -> Result<Setup> {
 }
 
 /// Keeps scenarios whose name, or one of whose requests, contains the text.
-fn chosen(scenarios: Vec<Scenario>, words: &[String]) -> Vec<Scenario> {
+pub fn chosen(scenarios: Vec<Scenario>, words: &[String]) -> Vec<Scenario> {
     let wanted = |s: &Scenario| {
         words.iter().all(|w| {
             s.name.contains(w) || s.actions.iter().any(|a| a.labels().any(|l| l.contains(w)))
