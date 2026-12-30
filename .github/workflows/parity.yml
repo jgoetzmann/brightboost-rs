@@ -113,7 +113,7 @@ jobs:
 
       - name: Node against Node
         if: matrix.run == 'corpus'
-        run: cargo bright parity
+        run: cargo bright parity --right node
 
       - name: Every planted difference is reported
         if: matrix.run == 'corpus'

@@ -11,7 +11,7 @@ use brightboost_parity::{
 
 use crate::{
     args::Args,
-    parity::{block_on, chosen, setup},
+    parity::{OURS, block_on, chosen, setup},
 };
 
 pub const OPTIONS: &[&str] = &[
@@ -45,7 +45,7 @@ const FACTS: usize = 4;
 
 pub fn fuzz(args: &Args) -> Result<bool> {
     let number = |name: &str, otherwise: u64| args.get(name).map_or(Ok(otherwise), str::parse);
-    let mut setup = setup(args, None)?;
+    let mut setup = setup(args, None, OURS)?;
     if args.get("jobs").is_none() {
         setup.options.jobs = DEFAULT_JOBS;
     }

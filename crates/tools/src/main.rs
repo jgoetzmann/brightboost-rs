@@ -27,8 +27,8 @@ const USAGE: &str = "\
 cargo bright check              run the checks your changes can fail   --since REF   --list
 cargo bright local              start the servers on a seeded database, with generated keys
     --port N   --reset   --fixtures
-cargo bright parity [text]      replay the corpus on two servers; only scenarios whose name has the text
-    --left node|URL   --right node|rust|URL   --rust-bin FILE   --jobs N   --list   --all
+cargo bright parity [text]      replay the corpus on Node and on our server; only scenarios whose name has the text
+    --left node|URL   --right rust|node|URL   --rust-bin FILE   --jobs N   --list   --all
     --shuffle   --pooler   --write-statements   --show
 cargo bright planted            prove that the harness reports each planted difference
 cargo bright fuzz [text]        requests of the corpus with something changed, on both servers
@@ -41,7 +41,7 @@ cargo bright finishes           many learners finish activities at once, and eve
     --count N   --node-count N, to compare   --clients N   --delay-ms N   --gate N
 cargo bright traffic            a made-up school, its answers and rows compared on both servers
     --seed N   --minutes N   --pace N times the clock, without it as fast as they answer
-    --clients N at once   --right node|rust   --plant, a bug it must report
+    --clients N at once   --right rust|node   --plant, a bug it must report
 cargo bright undo               puts Node in our place while learners finish activities, and us in its place again
     --count N   --clients N   --plant, an undo that never puts Node there
 cargo bright coverage           which branches of the endpoints the corpus never takes

@@ -9,7 +9,7 @@
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `check [--since REF]` | Runs the checks that the files changed since `origin/main` can break; `--list` names them                                                           | One of them fails                                                   |
 | `local`               | Builds the server and starts it on a seeded database, with a new key; mail and analytics are printed                                                | It does not compile, or ends by itself                              |
-| `parity [text]`       | Replays the scenarios and requests whose name has the text ([parity](../parity/README.md))                                                          | Anything differs, or Rust asks Postgres more                        |
+| `parity [text]`       | Replays the scenarios and requests whose name has the text on Node and on our server ([parity](../parity/README.md))                                                          | Anything differs, or Rust asks Postgres more                        |
 | `planted`             | Plants differences and expects a report for each                                                                                                    | One goes unnoticed                                                  |
 | `bench [name]`        | Times the same requests on both servers: CPU of the server alone, requests a second, latency                                                        | With `--gate N`: under N times, or a slower median                  |
 | `finishes`            | Lets many learners finish activities at once, some twice, then adds up every ledger                                                                 | A ledger is wrong, or `--gate N` is not met                         |
@@ -46,8 +46,9 @@ run of `parity.yml` does both.
 - **The template database**: none. It is what `brightboost-server release` and `seed` make of an empty one, and named
   after the hash of the migrations and the seed.
   `--template` (`BB_TEMPLATE`) uses an existing one, which is only ever cloned.
-- **The Rust server**, for `--right rust`, `bench` and `finishes`: `target/release/brightboost-server`, or `--rust-bin`
-  (`BB_RUST_BIN`). `local` compiles a development build itself.
+- **The Rust server**: none for `local`, `parity`, `coverage`, `fuzz` and `traffic`, which compile a development build of
+  the sources as they are. `bench`, `finishes` and `undo` take `target/release/brightboost-server`, which you build.
+  `--rust-bin` (`BB_RUST_BIN`) names another for any of them.
 
 `--prefix` (`BB_DB_PREFIX`) and `--ports FROM-TO` (`BB_PORTS`) keep two checkouts on one machine apart.
 
