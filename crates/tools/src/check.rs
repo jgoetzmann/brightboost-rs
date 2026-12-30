@@ -26,6 +26,9 @@ const WHOLE_CORPUS: [&str; 3] = [
 
 const SERVER: &str = "crates/server/src/";
 
+/// What a test of the server writes.
+const WRITTEN: &str = "src/types/api.ts";
+
 /// The corpus file of a route file, such as `teacherPrep` of `routes/teacher_prep.rs`; all of Pathways'
 /// begin alike. `None` for what several routes use.
 fn cases_of(root: &Path, source: &str) -> Option<String> {
@@ -81,6 +84,16 @@ fn plan(root: &Path, changed: &[String]) -> Vec<Vec<String>> {
     }
     if under("src/shared/") {
         step(&["node", "crates/engine/oracle/run.mjs"]);
+    }
+    if under(WRITTEN) && !everything && !crates.contains("server") {
+        step(&[
+            "cargo",
+            "test",
+            "-p",
+            "brightboost-server",
+            "--lib",
+            "types",
+        ]);
     }
     if under("src/") {
         step(&["npm", "run", "typecheck"]);
@@ -240,6 +253,9 @@ mod tests {
             ])[3..],
             ["cargo bright parity"]
         );
+        let types = "cargo test -p brightboost-server --lib types".to_owned();
+        assert!(lines(&["src/types/api.ts"]).contains(&types));
+        assert!(!lines(&["src/types/api.ts", "crates/server/src/db.rs"]).contains(&types));
         assert!(lines(&["Cargo.lock"]).contains(&"cargo test".to_owned()));
         assert!(lines(&["src/App.tsx"]).contains(&"npm run lint".to_owned()));
     }

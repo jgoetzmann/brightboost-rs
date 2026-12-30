@@ -8,7 +8,7 @@ use serde::Serialize;
 use super::schemas::{self, name, safe_string};
 use crate::auth;
 use crate::db::Date;
-use crate::http::reply::{Answer, OrFail, Reply, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Typed, refuse};
 use crate::http::route::{By, Req, Route, get, post};
 use crate::js::{Js, Obj};
 use crate::services::audit;
@@ -29,21 +29,26 @@ fn present(text: Option<String>) -> Option<String> {
     text.filter(|t| !t.is_empty())
 }
 
-async fn own(req: Req) -> Answer {
+async fn own(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OwnProfile"))]
     struct Profile {
         id: String,
         name: String,
         email: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
         school: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
         subject: Option<String>,
         role: String,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
         avatar: Option<String>,
         created_at: Date,
         homeAccessEnabled: bool,
+        #[cfg_attr(test, ts(type = "AccountMode"))]
         accountMode: String,
     }
     let user = req.user()?;
@@ -76,8 +81,9 @@ async fn own(req: Req) -> Answer {
     }))
 }
 
-async fn of_user(req: Req) -> Answer {
+async fn of_user(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "UserProfile"))]
     struct Profile {
         id: String,
         name: String,
@@ -138,22 +144,27 @@ static EDIT: LazyLock<Schema> = LazyLock::new(|| {
     ])
 });
 
-async fn edit(req: Req) -> Answer {
+async fn edit(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "EditedProfile"))]
     struct Profile<'a> {
         id: &'a str,
         name: String,
         email: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
         school: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
         subject: Option<String>,
         role: String,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
         avatar: Option<String>,
         created_at: Date,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ProfileEdited"))]
     struct Body<'a> {
         success: bool,
         user: Profile<'a>,

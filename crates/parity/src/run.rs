@@ -25,6 +25,8 @@ use crate::{
 const REQUEST_LIMIT: Duration = Duration::from_secs(40);
 /// Answers from this status on are refusals or failures.
 const REFUSED: u16 = 400;
+/// What an answer without a redirect or a refusal has.
+const GRANTED: std::ops::Range<u16> = 200..300;
 /// A refusal can overtake a read that was started beside the check. The bytes of that read are
 /// already on their way to the proxy, and must not count for the next request.
 const OVERTAKEN: Duration = Duration::from_millis(1);
@@ -48,6 +50,8 @@ pub struct Options {
     pub coverage: Option<PathBuf>,
     /// Keep what the left server answers, for whoever writes a case.
     pub show: bool,
+    /// Keep the JSON that the right server answers, for the client's types.
+    pub json: bool,
 }
 
 #[derive(Default)]
@@ -62,6 +66,9 @@ pub struct Report {
     pub elapsed: Duration,
     /// Each request with its answer, if `Options::show` asks for them.
     pub answers: Vec<String>,
+    /// Each JSON of a 2xx of the right server with its route, and a request that got it, if
+    /// `Options::json` asks for them.
+    pub json: BTreeMap<(String, String), String>,
     /// Seconds per scenario, for finding the slow ones.
     pub times: Vec<(Duration, String)>,
 }
@@ -74,6 +81,7 @@ impl Report {
         self.dearer.extend(other.dearer);
         self.times.extend(other.times);
         self.answers.extend(other.answers);
+        self.json.extend(other.json);
         for (route, (n, by)) in other.statements {
             let most = self.statements.entry(route).or_insert((n, by.clone()));
             // The name breaks ties, so the ledger does not depend on the order of the run.
@@ -159,6 +167,7 @@ impl Pair {
 pub(crate) struct Run<'a> {
     ledger: &'a Ledger,
     show: bool,
+    json: bool,
     /// The left server is Node and the right one is not, so what is declared to differ must.
     pub ours: bool,
     /// A list that no query sorts may come in another order.
@@ -172,6 +181,7 @@ impl<'a> Run<'a> {
         Self {
             ledger,
             show: false,
+            json: false,
             ours: false,
             loose: false,
             scenario,
@@ -196,6 +206,22 @@ impl<'a> Run<'a> {
             self.report
                 .answers
                 .push(format!("{name}, {at}\n    {status} {answer}"));
+        }
+        Ok(())
+    }
+
+    fn keep_json(&mut self, at: &str, spec: &Spec, exchange: &Exchange) -> Result<()> {
+        let response = &exchange.response;
+        let is_json = response
+            .header("content-type")
+            .is_some_and(|kind| kind.starts_with("application/json"));
+        if !self.json || !is_json || !GRANTED.contains(&response.status) || spec.method == "HEAD" {
+            return Ok(());
+        }
+        if let Some(route) = self.ledger.find(&spec.method, &spec.path) {
+            let text = String::from_utf8(response.decoded()?)?;
+            let at = format!("{}, {at}", self.scenario.name);
+            self.report.json.entry((route.key(), text)).or_insert(at);
         }
         Ok(())
     }
@@ -332,6 +358,7 @@ impl<'a> Run<'a> {
             &format!("{at} ({} and {} statements)", took[0], took[1]),
             &l,
         )?;
+        self.keep_json(at, spec, &r)?;
         // A query that Node gave up on while its table was locked runs later, among another request's.
         let countable = !self
             .scenario
@@ -455,6 +482,9 @@ impl<'a> Run<'a> {
         self.report.requests += specs.len();
         for (spec, answer) in specs.iter().zip(&l) {
             self.show(&format!("{at}: {}", spec.label), answer)?;
+        }
+        for (spec, answer) in specs.iter().zip(&r) {
+            self.keep_json(&format!("{at}: {}", spec.label), spec, answer)?;
         }
         let declared = self.declared(all.differs.as_ref());
         for (side, answers) in [("left", &l), ("right", &r)] {
@@ -623,6 +653,7 @@ async fn scenario(
     let mut run = Run {
         ledger,
         show: options.show,
+        json: options.json,
         ours: ours && options.left == Target::Node,
         loose: false,
         scenario,
@@ -679,6 +710,7 @@ async fn own_pair(
             let mut run = Run {
                 ledger: &ledger,
                 show: false,
+                json: false,
                 ours: false,
                 loose: false,
                 scenario: &one,
@@ -710,6 +742,7 @@ async fn lane(
     let mut run = Run {
         ledger: &ledger,
         show: false,
+        json: false,
         ours: false,
         loose: false,
         scenario: &whole,

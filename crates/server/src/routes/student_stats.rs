@@ -52,6 +52,7 @@ fn week_start(today: i64) -> i64 {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct SetProgress {
     current: usize,
     target: usize,
@@ -59,6 +60,7 @@ struct SetProgress {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SpecialtyProgress"))]
 struct Specialty {
     set1: SetProgress,
     set2: SetProgress,
@@ -66,6 +68,7 @@ struct Specialty {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StudentStats"))]
 struct Stats {
     heartPower: usize,
     brainJuice: usize,
@@ -79,7 +82,7 @@ struct Stats {
     level: u8,
 }
 
-async fn stats(req: Req) -> Answer {
+async fn stats(req: Req) -> Answer<Stats> {
     let (db, student) = (&req.app.db, &req.user()?.id);
     let completed = sqlx::query!(
         r#"SELECT p."activityId", p."moduleSlug", p."timeSpentS", p."updatedAt" AS "updatedAt: Date",

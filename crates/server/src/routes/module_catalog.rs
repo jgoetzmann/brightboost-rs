@@ -9,7 +9,7 @@ use super::schemas::{BANDS, parsed};
 use crate::auth::Role;
 use crate::db::{Date, Json, cuid, in_time, transaction};
 use crate::http::encode::Shared;
-use crate::http::reply::{Answer, Reply, Stop, refuse};
+use crate::http::reply::{Answer, Reply, Stop, Typed, refuse};
 use crate::http::route::{Req, Route, delete, get, post, put};
 use crate::js::Js;
 use crate::zod::{Schema, boolean, enumeration, number, object, string};
@@ -113,14 +113,17 @@ pub fn routes() -> Vec<Route> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ModuleFamilyName"))]
 struct FamilyName {
     key: String,
     title: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     iconEmoji: Option<String>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ModuleVariant"))]
 struct Variant {
     id: String,
     familyId: String,
@@ -134,8 +137,9 @@ struct Variant {
     family: FamilyName,
 }
 
-async fn families(req: Req) -> Answer {
+async fn families(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ListedModuleVariant"))]
     struct Listed {
         id: String,
         band: String,
@@ -145,6 +149,7 @@ async fn families(req: Req) -> Answer {
         status: String,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ModuleFamily"))]
     struct Family {
         id: String,
         key: String,
@@ -201,11 +206,12 @@ async fn families(req: Req) -> Answer {
     Ok(Reply::stored(&ANSWERS.json(&families)))
 }
 
-async fn variants(req: Req) -> Answer {
+async fn variants(req: Req) -> Answer<impl Typed> {
     let user = req.user()?;
     let band = req.query_str("band").filter(|band| !band.is_empty());
     if req.query_str("playable") == Some("true") {
         #[derive(Serialize)]
+        #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PlayableModuleVariant"))]
         struct Playable {
             id: String,
             title: String,
@@ -229,7 +235,8 @@ async fn variants(req: Req) -> Answer {
             req.session.is_settled()
         )
         .fetch_all(&req.app.db);
-        return Ok(Reply::stored(&ANSWERS.json(&req.proven(playable).await?)));
+        let playable = ANSWERS.json(&req.proven(playable).await?);
+        return Ok(Reply::stored(&playable).first_of());
     }
     let rows = sqlx::query!(
         r#"SELECT v.id, v."familyId", v.band, v.version, v.title, v.subtitle, v.status,
@@ -263,10 +270,12 @@ async fn variants(req: Req) -> Answer {
             iconEmoji: Some(row.iconEmoji),
         },
     });
-    Ok(Reply::stored(&ANSWERS.json(&variants.collect::<Vec<_>>())))
+    let variants = ANSWERS.json(&variants.collect::<Vec<_>>());
+    Ok(Reply::stored(&variants).second_of())
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ModuleAssignment"))]
 struct Assignment {
     id: String,
     courseId: String,
@@ -276,11 +285,13 @@ struct Assignment {
     dueAt: Option<Date>,
     assignedAt: Date,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     moduleVariant: Option<Variant>,
 }
 
-async fn of_course(req: Req) -> Answer {
+async fn of_course(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CourseModuleAssignments"))]
     struct Assignments {
         gradeBand: String,
         assignments: Vec<Assignment>,
@@ -348,8 +359,9 @@ async fn of_course(req: Req) -> Answer {
 }
 
 /// What each of a learner's classes was assigned, for the class's grade band.
-async fn of_student(req: Req) -> Answer {
+async fn of_student(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AssignedModule"))]
     struct Assigned {
         assignmentId: String,
         variantId: String,
@@ -365,6 +377,7 @@ async fn of_student(req: Req) -> Answer {
         dueAt: Option<Date>,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ClassModules"))]
     struct Class {
         classId: String,
         className: String,
@@ -431,8 +444,9 @@ async fn of_student(req: Req) -> Answer {
     Ok(Reply::ok(&classes))
 }
 
-async fn set_band(req: Req) -> Answer {
+async fn set_band(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CourseBand"))]
     struct Course {
         id: String,
         gradeBand: String,
@@ -479,7 +493,7 @@ async fn lock_class(req: &Req, tx: &mut PgConnection) -> Result<Option<String>, 
 }
 
 /// Assigns a module, or changes how it is assigned already.
-async fn assign(req: Req) -> Answer {
+async fn assign(req: Req) -> Answer<Assignment> {
     let body = parsed(&ASSIGN, &req.body)?;
     let options = Options::new(&body);
     let course = req.params.get("courseId");
@@ -575,8 +589,9 @@ async fn assign(req: Req) -> Answer {
 
 /// Moves a module one place up or down. All get the number of their place, which
 /// also parts those that had the same number.
-async fn reorder(req: Req) -> Answer {
+async fn reorder(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS))]
     struct Moved {
         moved: bool,
     }
@@ -633,7 +648,7 @@ fn gone<T>() -> Result<T, Stop> {
     Err(Stop::Unexpected("the assignment has just gone".to_owned()))
 }
 
-async fn change(req: Req) -> Answer {
+async fn change(req: Req) -> Answer<Assignment> {
     let body = parsed(&OPTIONS, &req.body)?;
     let options = Options::new(&body);
     let user = req.user()?;
@@ -686,8 +701,9 @@ async fn change(req: Req) -> Answer {
     }
 }
 
-async fn remove(req: Req) -> Answer {
+async fn remove(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS))]
     struct Deleted {
         deleted: bool,
     }

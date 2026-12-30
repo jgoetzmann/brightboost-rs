@@ -83,7 +83,7 @@ pub async fn picture(req: &Req, field: &str) -> Result<Option<Picture>, Stop> {
             if let Some(code) = code {
                 body.set("code", code);
             }
-            Err(Reply::json(400, &body).into())
+            Err(Reply::refusal(400, &body).into())
         }
     }
 }

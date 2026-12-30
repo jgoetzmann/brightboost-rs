@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use super::learner::FAILED;
 use crate::db::{Date, Json};
-use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Stop, Typed, refuse};
 use crate::http::route::Req;
 use crate::js::{self, Js};
 use crate::services::enrollment::{
@@ -100,8 +100,9 @@ async fn find(
 /// nothing, so sending it twice is harmless; otherwise it must name the preview
 /// of what is true now. Removed by the facilitator is final here: the code that
 /// everybody has is no new invitation.
-pub async fn enroll(req: Req) -> Answer {
+pub async fn enroll(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "EnrollmentConfirmed"))]
     struct Confirmed<'a> {
         enrolled: bool,
         changed: bool,
@@ -188,8 +189,9 @@ pub async fn enroll(req: Req) -> Answer {
 
 /// Exactly once: by the account the invitation is for, while it is open. The
 /// same account may repeat it. For everyone else it does not exist.
-pub async fn accept_invitation(req: Req) -> Answer {
+pub async fn accept_invitation(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "InvitationAccepted"))]
     struct Accepted {
         accepted: bool,
         alreadyAccepted: bool,
@@ -269,8 +271,9 @@ pub async fn accept_invitation(req: Req) -> Answer {
     too_busy()
 }
 
-pub async fn decline_invitation(req: Req) -> Answer {
+pub async fn decline_invitation(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "InvitationDeclined"))]
     struct Declined {
         declined: bool,
     }
@@ -298,7 +301,7 @@ pub async fn decline_invitation(req: Req) -> Answer {
 
 /// There is no such invitation to the caller. With an id that Postgres refuses to look for that is an
 /// error, but only for somebody who has an address to be invited at.
-async fn no_invite(req: &Req, invite: &str) -> Answer {
+async fn no_invite<T>(req: &Req, invite: &str) -> Answer<T> {
     if js::is_storable(invite) {
         return refuse(404, NO_INVITE);
     }

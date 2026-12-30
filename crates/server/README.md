@@ -21,6 +21,7 @@ Answers as the Express app did, byte for byte where a client can tell. The parit
 | `db`            | The pool, `Date` (prints as `toISOString`), `cuid()`, `rows!` for lists and the time limit of a transaction |
 | `routes/*`      | One file per file of `backend/src/routes`, with its queries; a folder for Pathways, the largest             |
 | `services/*`    | What several routes use. Mail, Slack and analytics leave through here, never inside a transaction           |
+| `types`         | Only in tests: the answers of all routes as TypeScript                                                      |
 | `release`       | What a deploy does first: the migrations, then `schema` compares the database with `migrations/schema.txt`  |
 
 ## Rules
@@ -29,6 +30,9 @@ Answers as the Express app did, byte for byte where a client can tell. The parit
   are refused by every guarded route. An unguarded one belongs in `routes::public` or carries its reason.
 - **Identity is `req.user()?`.** Never a body, a path or a header.
 - **Numbers are `f64` or integers, never text.** Use `js::round` for `Math.round` and `js::utf16_len` for `.length`.
+- **A handler's type is its answer.** `Answer<Name>` or `Answer<impl Typed>` for the JSON of a 2xx, `Answer` for none;
+  a refusal is `Reply::refusal`. From these a test writes the client's types, `src/types/api.ts`
+  (`BB_WRITE_GOLDEN=1 cargo test -p brightboost-server --lib types`). A struct derives `ts_rs::TS` for tests only.
 - **Statements stay within `port/routes.toml`.** Independent reads run together with `tokio::try_join!`.
 - **Student data never goes to a log.** Log what failed, not for whom.
 - **Nothing one person's answer holds is kept.** `Shared` and `Opening` are for what everybody gets; the statement is

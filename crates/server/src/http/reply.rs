@@ -1,11 +1,12 @@
 //! What a handler answers with, before the pipeline adds headers and encodes it.
 
+use std::marker::PhantomData;
 use std::sync::Arc;
 
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use serde::Serialize;
 
-use super::encode::{Opening, Stored};
+use super::encode::{Opening, Stored, StoredAs};
 use super::files::Sent;
 use crate::js::{self, Js};
 
@@ -28,13 +29,32 @@ pub enum Content {
     File(Sent),
 }
 
+/// What a handler may say it answers with: anything. Only the tests ask for more, that `ts-rs` can
+/// describe it, and so a type without a description does not pass `cargo test` (`crate::types`).
+#[cfg(not(test))]
+pub trait Typed {}
+#[cfg(not(test))]
+impl<T: ?Sized> Typed for T {}
+#[cfg(test)]
+pub trait Typed: ts_rs::TS {}
+#[cfg(test)]
+impl<T: ts_rs::TS + ?Sized> Typed for T {}
+
+/// An answer. `T` is the value whose JSON a 2xx has, and `()` stands for no JSON. Nothing reads it
+/// when the server runs: `src/types/api.ts` is made of it.
 #[derive(Debug)]
-pub struct Reply {
+pub struct Reply<T: ?Sized = ()> {
     pub status: StatusCode,
     /// Applied in order; `None` removes a header an earlier stage set.
     pub headers: Vec<(HeaderName, Option<HeaderValue>)>,
     pub content: Content,
+    /// `fn(&T)`, so that an answer made of borrowed text also counts as one of `'static` text.
+    says: PhantomData<fn(&T)>,
 }
+
+/// The type of an answer that is one of two.
+#[derive(Debug)]
+pub struct Either<A: ?Sized, B: ?Sized>(PhantomData<fn(&A, &B)>);
 
 impl Reply {
     pub fn new(status: u16, content: Content) -> Self {
@@ -42,11 +62,12 @@ impl Reply {
             status: StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
             headers: Vec::new(),
             content,
+            says: PhantomData,
         }
     }
 
     /// `res.status(status).json(value)`.
-    pub fn json<T: Serialize + ?Sized>(status: u16, value: &T) -> Self {
+    pub fn json<V: Serialize + ?Sized>(status: u16, value: &V) -> Reply<V> {
         let body = js::stringify(value);
         // Only a refusal quotes a text that Postgres would not have stored.
         let refused = status >= StatusCode::BAD_REQUEST.as_u16();
@@ -55,7 +76,7 @@ impl Reply {
         } else {
             body
         };
-        Self::json_bytes(status, body)
+        Self::json_bytes(status, body).saying()
     }
 
     /// JSON that is already text, spelled as `JSON.stringify` spells it.
@@ -64,29 +85,23 @@ impl Reply {
     }
 
     /// 200 with a body kept in memory.
-    pub fn stored(body: &Arc<Stored>) -> Self {
-        Self::new(200, Content::Stored(body.clone()))
+    pub fn stored<V: ?Sized>(body: &StoredAs<V>) -> Reply<V> {
+        Self::new(200, Content::Stored(body.stored().clone())).saying()
     }
 
-    /// 200 with JSON whose start everybody gets.
-    pub fn opened<T: Serialize + ?Sized>(start: &'static Opening, rest: &T) -> Self {
+    /// 200 with JSON whose start everybody gets. The caller says what both make together.
+    pub fn opened<V: ?Sized>(
+        start: &'static Opening,
+        rest: &(impl Serialize + ?Sized),
+    ) -> Reply<V> {
         let mut body = start.text.clone();
         body.extend_from_slice(&js::stringify(rest));
         body.push(b'}');
-        Self::new(200, Content::Opened(start, body))
+        Self::new(200, Content::Opened(start, body)).saying()
     }
 
-    pub fn ok<T: Serialize + ?Sized>(value: &T) -> Self {
+    pub fn ok<V: Serialize + ?Sized>(value: &V) -> Reply<V> {
         Self::json(200, value)
-    }
-
-    /// `res.status(status).json({ error })`.
-    pub fn error(status: u16, error: &str) -> Self {
-        #[derive(Serialize)]
-        struct Body<'a> {
-            error: &'a str,
-        }
-        Self::json(status, &Body { error })
     }
 
     /// `res.status(status).send(text)`, typed as HTML unless `kind` says otherwise.
@@ -120,6 +135,49 @@ impl Reply {
         Self::new(301, Content::Page("Redirecting", message))
             .header(header::CONTENT_TYPE, "text/html; charset=UTF-8")
             .header(header::LOCATION, &target)
+    }
+}
+
+impl<T: ?Sized> Reply<T> {
+    /// The same answer under another type. Private: a handler's type is what it wrote.
+    fn saying<U: ?Sized>(self) -> Reply<U> {
+        Reply {
+            status: self.status,
+            headers: self.headers,
+            content: self.content,
+            says: PhantomData,
+        }
+    }
+
+    /// For the pipeline, which only sends it.
+    pub fn untyped(self) -> Reply {
+        self.saying()
+    }
+
+    /// For a handler that has two answers: this is the first.
+    pub fn first_of<U: ?Sized>(self) -> Reply<Either<T, U>> {
+        self.saying()
+    }
+
+    /// For a handler that has two answers: this is the second.
+    pub fn second_of<U: ?Sized>(self) -> Reply<Either<U, T>> {
+        self.saying()
+    }
+
+    /// `res.status(status).json(value)` that turns the request down. It says nothing about what
+    /// the handler answers otherwise.
+    pub fn refusal(status: u16, value: &(impl Serialize + ?Sized)) -> Self {
+        debug_assert!(status >= StatusCode::BAD_REQUEST.as_u16(), "not a refusal");
+        Reply::json(status, value).saying()
+    }
+
+    /// `res.status(status).json({ error })`.
+    pub fn error(status: u16, error: &str) -> Self {
+        #[derive(Serialize)]
+        struct Body<'a> {
+            error: &'a str,
+        }
+        Self::refusal(status, &Body { error })
     }
 
     #[must_use]
@@ -156,7 +214,7 @@ pub enum Stop {
     Unexpected(String),
 }
 
-pub type Answer = Result<Reply, Stop>;
+pub type Answer<T = ()> = Result<Reply<T>, Stop>;
 
 impl From<Reply> for Stop {
     fn from(reply: Reply) -> Self {

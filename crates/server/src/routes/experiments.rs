@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::schemas::parsed;
 use crate::db::{Date, cuid};
-use crate::http::reply::{Answer, Reply, Stop, refuse};
+use crate::http::reply::{Answer, Reply, Stop, Typed, refuse};
 use crate::http::route::{Req, Route, get, post, put};
 use crate::js::{self, Js, Obj};
 use crate::services::rewards::int;
@@ -83,6 +83,7 @@ pub fn routes() -> Vec<Route> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Experiment"))]
 struct Stored {
     id: String,
     slug: String,
@@ -97,7 +98,7 @@ struct Stored {
     conclusion: Option<String>,
 }
 
-async fn create(req: Req) -> Answer {
+async fn create(req: Req) -> Answer<Stored> {
     let body = parsed(&NEW, &req.body)?;
     let text = |key| body.get(key).and_then(Js::as_str).map(js::storable);
     let user = req.user()?;
@@ -155,7 +156,7 @@ async fn create(req: Req) -> Answer {
     }
 }
 
-async fn change(req: Req) -> Answer {
+async fn change(req: Req) -> Answer<Stored> {
     let body = parsed(&CHANGES, &req.body)?;
     let text = |key| body.get(key).and_then(Js::as_str).map(js::storable);
     let (user, status) = (req.user()?, text("status"));
@@ -226,11 +227,13 @@ async fn change(req: Req) -> Answer {
 
 /// Which side a learner is on. The first question decides it by lot, and it
 /// stays. Until an experiment runs, everyone is in the control group.
-async fn variant(req: Req) -> Answer {
+async fn variant(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AssignedVariant"))]
     struct Side<'a> {
         variant: &'a str,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
         experimentStatus: Option<&'a str>,
     }
     let caller = req.user()?;
@@ -286,8 +289,9 @@ async fn variant(req: Req) -> Answer {
     Ok(Reply::ok(&side(variant)))
 }
 
-async fn event(req: Req) -> Answer {
+async fn event(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS))]
     struct Done {
         ok: bool,
     }
@@ -341,13 +345,15 @@ async fn event(req: Req) -> Answer {
     Ok(Reply::json(201, &Done { ok: true }))
 }
 
-async fn list(req: Req) -> Answer {
+async fn list(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ExperimentCounts"))]
     struct Count {
         assignments: i64,
         events: i64,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ListedExperiment"))]
     struct Experiment {
         id: String,
         slug: String,
@@ -401,8 +407,9 @@ async fn list(req: Req) -> Answer {
     Ok(Reply::ok(&experiments.collect::<Vec<_>>()))
 }
 
-async fn results(req: Req) -> Answer {
+async fn results(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ExperimentSummary"))]
     struct Experiment {
         id: String,
         slug: String,
@@ -414,13 +421,17 @@ async fn results(req: Req) -> Answer {
         conclusion: Option<String>,
     }
     #[derive(Default, Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ExperimentSide"))]
     struct Side {
         users: i64,
+        /// How often each happened.
+        #[cfg_attr(test, ts(type = "Record<string, number>"))]
         events: Obj,
         avgMetricPerUser: f64,
         avgMetricValue: Option<f64>,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ExperimentResults"))]
     struct Results {
         experiment: Experiment,
         control: Side,

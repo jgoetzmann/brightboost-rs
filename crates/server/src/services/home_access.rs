@@ -79,6 +79,7 @@ pub fn password() -> Schema {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Done {
     ok: bool,
 }
@@ -115,6 +116,7 @@ pub fn hash_token(token: &str) -> String {
 
 /// What the accept page shows the holder of a proof.
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "HomeAccessInvite"))]
 pub struct Invite {
     studentFirstName: String,
     adultEmail: String,
@@ -449,12 +451,14 @@ pub async fn discard(db: &Db, invite: &Issued) -> Result<(), Stop> {
 
 /// The home sign-in as its holder sees it.
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "HomeAccess"))]
 pub struct Home {
     id: String,
     email: Option<String>,
     homeAccessEnabled: bool,
     managedByParent: bool,
     parentEmail: Option<String>,
+    #[cfg_attr(test, ts(type = "AccountMode"))]
     accountMode: String,
 }
 

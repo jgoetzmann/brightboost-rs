@@ -11,7 +11,7 @@ use serde::Serialize;
 use super::schemas::time_spent;
 use crate::auth::Role;
 use crate::db::{Date, Json, cuid, rows};
-use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Stop, Typed, refuse};
 use crate::http::route::{Req, Route, get, patch, post};
 use crate::js::{self, Js, Obj, one_decimal, percent};
 use crate::services::rewards::int;
@@ -78,7 +78,7 @@ pub fn routes() -> Vec<Route> {
 
 /// A body that does not fit, answered with everything wrong with it, once it is
 /// known whose class it is.
-async fn refuse_body(req: &Req, issues: &[Issue], failed: &str) -> Answer {
+async fn refuse_body<T>(req: &Req, issues: &[Issue], failed: &str) -> Answer<T> {
     let course = sqlx::query_scalar!(
         r#"SELECT 1 AS "one!" FROM "Course" WHERE id = $1 AND "teacherId" = $2"#,
         req.params.get("courseId"),
@@ -91,22 +91,25 @@ async fn refuse_body(req: &Req, issues: &[Issue], failed: &str) -> Answer {
     }
 }
 
-fn refuse_all(issues: &[Issue]) -> Answer {
+fn refuse_all<T>(issues: &[Issue]) -> Answer<T> {
     #[derive(Serialize)]
     struct Refused<'a> {
         error: &'a [Issue],
     }
-    Ok(Reply::json(400, &Refused { error: issues }))
+    Ok(Reply::refusal(400, &Refused { error: issues }))
 }
 
-async fn assign(req: Req) -> Answer {
+async fn assign(req: Req) -> Answer<impl Typed> {
     const FAILED: &str = "Failed to assign benchmark";
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NewBenchmark"))]
     struct Assignment {
         id: String,
         courseId: String,
         templateId: String,
+        #[cfg_attr(test, ts(type = "BenchmarkKind"))]
         kind: String,
+        #[cfg_attr(test, ts(type = "BenchmarkStatus"))]
         status: String,
         createdAt: Date,
     }
@@ -168,9 +171,10 @@ async fn assign(req: Req) -> Answer {
 }
 
 /// Opens or closes a benchmark.
-async fn set_status(req: Req) -> Answer {
+async fn set_status(req: Req) -> Answer<impl Typed> {
     const FAILED: &str = "Failed to update benchmark";
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS))]
     struct Done {
         ok: bool,
     }
@@ -209,6 +213,7 @@ async fn set_status(req: Req) -> Answer {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BenchmarkTemplate"))]
 struct Template {
     id: String,
     title: String,
@@ -216,8 +221,9 @@ struct Template {
     subject: String,
 }
 
-async fn templates(req: Req) -> Answer {
+async fn templates(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ListedBenchmarkTemplate"))]
     struct Listed {
         id: String,
         title: String,
@@ -244,11 +250,14 @@ async fn templates(req: Req) -> Answer {
     Ok(Reply::ok(&templates))
 }
 
-async fn of_course(req: Req) -> Answer {
+async fn of_course(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CourseBenchmark"))]
     struct Summary {
         id: String,
+        #[cfg_attr(test, ts(type = "BenchmarkKind"))]
         kind: String,
+        #[cfg_attr(test, ts(type = "BenchmarkStatus"))]
         status: String,
         template: Template,
         enrolledCount: i64,
@@ -340,6 +349,7 @@ fn collator() -> Option<&'static CollatorBorrowed<'static>> {
 }
 
 #[derive(Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BenchmarkGrowth"))]
 struct Growth {
     templateId: Option<String>,
     templateTitle: Option<String>,
@@ -355,6 +365,7 @@ struct Growth {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BenchmarkGrowthOfClass"))]
 struct ClassSummary {
     enrolledCount: usize,
     preCompleted: usize,
@@ -365,6 +376,7 @@ struct ClassSummary {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BenchmarkGrowthOfStudent"))]
 struct Learner {
     id: String,
     name: String,
@@ -377,6 +389,7 @@ struct Learner {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BenchmarkGrowthOfSkill"))]
 struct Skill {
     skillTag: Js,
     preCorrectRate: Option<f64>,
@@ -431,7 +444,7 @@ fn change(before: Option<f64>, after: Option<f64>) -> Option<f64> {
     Some(one_decimal(after - before))
 }
 
-async fn growth(req: Req) -> Answer {
+async fn growth(req: Req) -> Answer<Growth> {
     /// An assignment, with an attempt if there is one.
     struct Row {
         assignment: String,
@@ -611,8 +624,9 @@ async fn growth(req: Req) -> Answer {
 
 /// A class's open benchmarks. The second waits for the learner's first (#889);
 /// closing the first does not undo it.
-async fn of_student(req: Req) -> Answer {
+async fn of_student(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OwnBenchmarkAttempt"))]
     struct Taken {
         id: String,
         score: i32,
@@ -620,8 +634,10 @@ async fn of_student(req: Req) -> Answer {
         createdAt: Date,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StudentBenchmark"))]
     struct Benchmark {
         id: String,
+        #[cfg_attr(test, ts(type = "BenchmarkKind"))]
         kind: String,
         template: Template,
         completed: bool,
@@ -686,6 +702,7 @@ async fn of_student(req: Req) -> Answer {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BenchmarkAttempt"))]
 struct Stored {
     id: String,
     assignmentId: String,
@@ -742,7 +759,7 @@ fn score(questions: &[Js], given: &[Js]) -> Result<(i32, Vec<Obj>), &'static str
 
 /// Stores a learner's answers, once. What the page asked for earlier proves
 /// nothing here: whether it is open, and whose turn it is, is read again.
-async fn submit(req: Req) -> Answer {
+async fn submit(req: Req) -> Answer<Stored> {
     const FAILED: &str = "Failed to submit benchmark";
     let student = &req.user()?.id;
     let row = sqlx::query!(
@@ -818,7 +835,7 @@ async fn submit(req: Req) -> Answer {
     }
 }
 
-async fn questions(req: Req) -> Answer {
+async fn questions(req: Req) -> Answer<impl Typed> {
     const FAILED: &str = "Failed to fetch questions";
     #[derive(Serialize)]
     struct Taken {
@@ -826,8 +843,10 @@ async fn questions(req: Req) -> Answer {
         attempt: Stored,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BenchmarkQuestions"))]
     struct Questions {
         assignmentId: String,
+        #[cfg_attr(test, ts(type = "BenchmarkKind"))]
         kind: String,
         templateTitle: String,
         questions: Vec<Obj>,
@@ -888,7 +907,7 @@ async fn questions(req: Req) -> Answer {
             error: "Already completed",
             attempt,
         };
-        return Ok(Reply::json(409, &taken));
+        return Ok(Reply::refusal(409, &taken));
     }
     if row.kind == "POST" && !row.ready {
         return refuse(403, FIRST_COMES_FIRST);

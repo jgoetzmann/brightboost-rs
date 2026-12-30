@@ -16,7 +16,7 @@ use brightboost_parity::{
     world::{CRATE_DIR, Settings, World},
 };
 
-use crate::{args::Args, local, node, postgres, root};
+use crate::{args::Args, local, node, postgres, root, types};
 
 pub const OPTIONS: &[&str] = &[
     "left",
@@ -35,6 +35,7 @@ pub const OPTIONS: &[&str] = &[
     "pooler",
     "all",
     "show",
+    "types",
 ];
 
 /// Shown per run; the rest is counted.
@@ -128,6 +129,7 @@ pub fn setup(args: &Args, coverage: Option<PathBuf>, right: &str) -> Result<Setu
             jobs,
             coverage,
             show: args.has("show"),
+            json: args.has("types"),
         },
         settings,
         cluster,
@@ -222,10 +224,14 @@ pub fn parity(args: &Args) -> Result<bool> {
     }
     let whole = args.words.is_empty();
     let (root, ledger) = (setup.settings.root.clone(), setup.ledger.clone());
+    let node_root = setup.settings.node_root.clone();
     let pooler = setup.settings.pooler;
     let budgeted = budgeted(&setup);
     let report = block_on(replay(setup))?;
-    let good = passed(&report, args.has("all"), budgeted);
+    let mut good = passed(&report, args.has("all"), budgeted);
+    if args.has("types") {
+        good &= types::judge(&root, &node_root, &report.json, whole)?;
+    }
     if args.has("write-statements") {
         if !whole || !good || pooler {
             return Err(
@@ -291,7 +297,12 @@ pub fn coverage(args: &Args) -> Result<bool> {
     setup.scenarios = chosen(setup.scenarios, &args.words);
     let (ledger, node_root) = (setup.ledger.clone(), setup.settings.node_root.clone());
     let budgeted = budgeted(&setup);
-    let good = passed(&block_on(replay(setup))?, args.has("all"), budgeted);
+    let whole = args.words.is_empty();
+    let answers = block_on(replay(setup))?;
+    let mut good = passed(&answers, args.has("all"), budgeted);
+    if args.has("types") {
+        good &= types::judge(&root, &node_root, &answers.json, whole)?;
+    }
     let routes: Vec<_> = ledger
         .routes
         .iter()

@@ -32,6 +32,7 @@ pub fn routes() -> Vec<Route> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TeacherResource"))]
 struct Resource {
     id: String,
     title: String,
@@ -80,7 +81,7 @@ fn filter(req: &Req, name: &str, error: &str) -> Result<Option<String>, Stop> {
     }
 }
 
-async fn list(req: Req) -> Answer {
+async fn list(req: Req) -> Answer<Vec<Resource>> {
     const FAILED: &str = "Failed to fetch resources";
     let general = req.query.get("moduleSlug").and_then(Js::as_str) == Some("general");
     let module = filter(&req, "moduleSlug", FAILED)?.filter(|_| !general);
@@ -134,7 +135,7 @@ async fn found(req: &Req, error: &str) -> Result<Resource, Stop> {
     }
 }
 
-async fn one(req: Req) -> Answer {
+async fn one(req: Req) -> Answer<Resource> {
     let resource = found(&req, "Failed to fetch resource").await?;
     Ok(Reply::stored(&ANSWERS.json(&resource)))
 }

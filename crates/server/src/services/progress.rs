@@ -118,7 +118,9 @@ pub async fn reedlight_journal(
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ActivityProgress {
+    #[cfg_attr(test, ts(type = "ProgressStatus"))]
     status: String,
     timeSpentS: i32,
 }
@@ -147,6 +149,7 @@ pub async fn progress_in(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ActivityWithProgress"))]
 struct ActivityView<'a> {
     #[serde(flatten)]
     activity: &'a Activity,
@@ -154,9 +157,11 @@ struct ActivityView<'a> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LessonWithProgress"))]
 struct LessonView<'a> {
     id: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     unitId: Option<&'a str>,
     title: &'a str,
     order: i32,
@@ -164,18 +169,22 @@ struct LessonView<'a> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "UnitWithProgress"))]
 struct UnitView<'a> {
     id: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     moduleId: Option<&'a str>,
     title: &'a str,
     order: i32,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     teacherId: Option<&'a str>,
     lessons: Vec<LessonView<'a>>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ModuleWithProgress"))]
 struct ModuleView<'a> {
     title: &'a str,
     units: Vec<UnitView<'a>>,
@@ -183,6 +192,7 @@ struct ModuleView<'a> {
 
 /// A module's structure with the learner's progress on every activity.
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ModuleProgress"))]
 pub struct Aggregated<'a> {
     module: ModuleView<'a>,
 }

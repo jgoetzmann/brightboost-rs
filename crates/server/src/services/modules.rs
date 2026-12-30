@@ -11,13 +11,14 @@ use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use crate::db::{Db, now_ms};
-use crate::http::encode::Stored;
+use crate::http::encode::{Stored, StoredAs};
 
 const TTL_MS: i64 = 5 * 60 * 1000;
 /// Modules are few. A full cache is emptied, as Node empties it.
 const MAX_MODULES: usize = 50;
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ListedModule"))]
 pub struct Listed {
     id: String,
     slug: String,
@@ -28,17 +29,21 @@ pub struct Listed {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Activity {
     pub id: String,
     pub lessonId: String,
     pub title: String,
+    #[cfg_attr(test, ts(type = "ActivityKind"))]
     pub kind: String,
     pub order: i32,
-    /// `None` hides the key: a structure has no content.
+    /// A structure has no content, not even the key.
+    #[cfg_attr(test, ts(type = "string | null", optional))]
     pub content: Option<Option<String>>,
     pub unitId: Option<String>,
     /// Read for a structure, not derived from the whole module. Its keys come
     /// in the order Node's query names them.
+    #[cfg_attr(test, ts(skip))]
     pub picked: bool,
 }
 
@@ -64,9 +69,11 @@ impl Serialize for Activity {
 }
 
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Lesson {
     pub id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub unitId: Option<String>,
     pub title: String,
     pub order: i32,
@@ -74,18 +81,22 @@ pub struct Lesson {
 }
 
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Unit {
     pub id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub moduleId: Option<String>,
     pub title: String,
     pub order: i32,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub teacherId: Option<String>,
     pub lessons: Vec<Lesson>,
 }
 
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Badge {
     id: String,
     moduleId: String,
@@ -97,6 +108,7 @@ pub struct Badge {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Module {
     pub id: String,
     pub slug: String,
@@ -107,6 +119,7 @@ pub struct Module {
     pub units: Vec<Unit>,
     pub badges: Vec<Badge>,
     /// See [`Activity::picked`].
+    #[cfg_attr(test, ts(skip))]
     pub picked: bool,
 }
 
@@ -134,7 +147,7 @@ impl Serialize for Module {
 #[derive(Debug)]
 pub struct Kept {
     pub module: Module,
-    pub json: Arc<Stored>,
+    pub json: StoredAs<Module>,
 }
 
 impl Kept {
@@ -146,11 +159,14 @@ impl Kept {
 
 type BySlug = HashMap<String, (Arc<Kept>, i64)>;
 
+/// The list, whole or in part.
+pub type Published = Vec<&'static Listed>;
+
 #[derive(Debug)]
 struct List {
     all: Vec<Listed>,
-    json: Arc<Stored>,
-    by_level: HashMap<String, Arc<Stored>>,
+    json: StoredAs<Published>,
+    by_level: HashMap<String, StoredAs<Published>>,
     until_ms: i64,
 }
 
@@ -170,7 +186,11 @@ impl Modules {
     }
 
     /// Published modules, or those of one level.
-    pub async fn list(&self, db: &Db, level: Option<&str>) -> Result<Arc<Stored>, sqlx::Error> {
+    pub async fn list(
+        &self,
+        db: &Db,
+        level: Option<&str>,
+    ) -> Result<StoredAs<Published>, sqlx::Error> {
         let now = now_ms();
         if let Some(list) = self.caches().list.as_mut().filter(|l| l.until_ms > now) {
             return Ok(list.of(level));
@@ -183,7 +203,7 @@ impl Modules {
         .fetch_all(db)
         .await?;
         let mut list = List {
-            json: Stored::json(&all),
+            json: Stored::json(&all.iter().collect()),
             all,
             by_level: HashMap::new(),
             until_ms: now + TTL_MS,
@@ -245,7 +265,7 @@ impl Modules {
 }
 
 impl List {
-    fn of(&mut self, level: Option<&str>) -> Arc<Stored> {
+    fn of(&mut self, level: Option<&str>) -> StoredAs<Published> {
         let Some(level) = level else {
             return self.json.clone();
         };
@@ -253,7 +273,7 @@ impl List {
             return json.clone();
         }
         let some: Vec<&Listed> = self.all.iter().filter(|m| m.level == level).collect();
-        let json = Stored::json(&some);
+        let json: StoredAs<Published> = Stored::json(&some);
         // Only levels that exist are kept, so callers cannot fill the map.
         if !some.is_empty() {
             self.by_level.insert(level.to_owned(), json.clone());

@@ -41,3 +41,4 @@ url.workspace = true
 
 [dev-dependencies]
 brightboost-parity.workspace = true
+ts-rs.workspace = true

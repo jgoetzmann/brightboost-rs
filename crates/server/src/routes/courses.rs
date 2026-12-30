@@ -8,7 +8,7 @@ use serde::Serialize;
 use super::schemas::{BANDS, parsed};
 use crate::auth::Role;
 use crate::db::{Date, Db, cuid, now_ms, transaction};
-use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Stop, Typed, refuse};
 use crate::http::route::{Req, Route, delete, get, post, put};
 use crate::js::{self, Js, Obj};
 use crate::services::passwords;
@@ -106,8 +106,9 @@ pub fn routes() -> Vec<Route> {
     ]
 }
 
-async fn list(req: Req) -> Answer {
+async fn list(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TeacherCourse"))]
     struct Course {
         id: String,
         name: String,
@@ -135,8 +136,9 @@ async fn list(req: Req) -> Answer {
     Ok(Reply::ok(&req.proven(courses).await?))
 }
 
-async fn detail(req: Req) -> Answer {
+async fn detail(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CourseStudent"))]
     struct Student {
         id: String,
         name: String,
@@ -146,6 +148,7 @@ async fn detail(req: Req) -> Answer {
         canInviteHomeAccess: bool,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CourseDetail"))]
     struct Course {
         id: String,
         name: String,
@@ -215,8 +218,9 @@ async fn detail(req: Req) -> Answer {
 }
 
 /// Learners with something begun and left for days, longest first.
-async fn attention(req: Req) -> Answer {
+async fn attention(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "IdleStudent"))]
     struct Learner {
         studentId: String,
         studentName: String,
@@ -227,6 +231,7 @@ async fn attention(req: Req) -> Answer {
         inProgressCount: u32,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CourseAttention"))]
     struct Attention {
         staleDays: i64,
         students: Vec<Learner>,
@@ -292,8 +297,9 @@ async fn attention(req: Req) -> Answer {
     }))
 }
 
-async fn of_student(req: Req) -> Answer {
+async fn of_student(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StudentCourse"))]
     struct Enrolled {
         courseId: String,
         courseName: String,
@@ -321,15 +327,17 @@ async fn of_student(req: Req) -> Answer {
     Ok(Reply::ok(&req.proven(courses).await?))
 }
 
-async fn login_cards(req: Req) -> Answer {
+async fn login_cards(req: Req) -> Answer<impl Typed> {
     const FAILED: &str = "Internal server error";
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LoginCard"))]
     struct Card {
         name: String,
         icon: String,
         hasPin: bool,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LoginCards"))]
     struct Cards {
         className: String,
         joinCode: String,
@@ -386,8 +394,9 @@ fn join_code() -> Result<String, Stop> {
     Ok(random.iter().map(letter).collect())
 }
 
-async fn create(req: Req) -> Answer {
+async fn create(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NewCourse"))]
     struct Course {
         id: String,
         name: String,
@@ -434,8 +443,9 @@ async fn create(req: Req) -> Answer {
     Ok(Reply::json(201, &course))
 }
 
-async fn rename(req: Req) -> Answer {
+async fn rename(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "RenamedCourse"))]
     struct Course {
         id: String,
         name: String,
@@ -488,7 +498,7 @@ pub async fn owned(req: &Req) -> Result<Option<Owned>, Stop> {
 
 /// Deletes a class nobody has made anything in. Attempts and creations stop it,
 /// those handed in at this moment included.
-async fn remove(req: Req) -> Answer {
+async fn remove(req: Req) -> Answer<impl Typed> {
     let Some(course) = owned(&req).await? else {
         return refuse(404, NO_COURSE);
     };
@@ -522,6 +532,7 @@ async fn remove(req: Req) -> Answer {
         Err(error) => return Err(error.into()),
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Message"))]
     struct Deleted {
         message: &'static str,
     }
@@ -579,8 +590,9 @@ async fn delete_all(db: &Db, course: &str, teacher: &str) -> Result<(), sqlx::Er
     .await
 }
 
-async fn join(req: Req) -> Answer {
+async fn join(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "JoinedCourse"))]
     struct Joined {
         message: &'static str,
         courseId: String,
@@ -673,14 +685,16 @@ async fn children<'a>(key: &str, body: &'a Js) -> Result<Vec<Child<'a>>, Stop> {
 
 /// Accounts for children who sign in with an icon. Not one transaction: those
 /// before one that fails stay, and the teacher sees them.
-async fn add_students(req: Req) -> Answer {
+async fn add_students(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AddedStudent"))]
     struct Added<'a> {
         id: String,
         name: &'a str,
         icon: &'a str,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AddedStudents"))]
     struct AllAdded<'a> {
         message: &'static str,
         students: Vec<Added<'a>>,
@@ -734,8 +748,9 @@ async fn add_students(req: Req) -> Answer {
 
 /// New icons, and new PINs where given. Whoever is not in the class is passed
 /// over, and counted all the same.
-async fn set_icons(req: Req) -> Answer {
+async fn set_icons(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "UpdatedIcons"))]
     struct Updated {
         message: &'static str,
         count: usize,

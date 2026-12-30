@@ -3,6 +3,7 @@
 use std::cmp::Ordering;
 use std::fmt;
 use std::io::Write;
+use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::task::{Context, Poll};
@@ -190,9 +191,30 @@ pub struct Stored {
     gzip: OnceLock<Option<Bytes>>,
 }
 
+/// A [`Stored`] body and the type of its JSON, for [`Reply`].
+pub struct StoredAs<T: ?Sized>(Arc<Stored>, PhantomData<fn(&T)>);
+
+impl<T: ?Sized> StoredAs<T> {
+    pub fn stored(&self) -> &Arc<Stored> {
+        &self.0
+    }
+}
+
+impl<T: ?Sized> Clone for StoredAs<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone(), PhantomData)
+    }
+}
+
+impl<T: ?Sized> fmt::Debug for StoredAs<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 impl Stored {
-    pub fn json<T: Serialize + ?Sized>(value: &T) -> Arc<Self> {
-        Self::new(JSON, js::stringify(value))
+    pub fn json<T: Serialize + ?Sized>(value: &T) -> StoredAs<T> {
+        StoredAs(Self::new(JSON, js::stringify(value)), PhantomData)
     }
 
     fn new(kind: &'static str, body: Vec<u8>) -> Arc<Self> {
@@ -230,11 +252,16 @@ impl Stored {
 pub struct Shared(Mutex<Vec<Arc<Stored>>>);
 
 impl Shared {
-    pub fn json<T: Serialize + ?Sized>(&self, value: &T) -> Arc<Stored> {
-        self.keep(JSON, js::stringify(value))
+    pub fn json<T: Serialize + ?Sized>(&self, value: &T) -> StoredAs<T> {
+        StoredAs(self.find(JSON, js::stringify(value)), PhantomData)
     }
 
-    pub fn keep(&self, kind: &'static str, body: Vec<u8>) -> Arc<Stored> {
+    /// A body that is not JSON.
+    pub fn keep(&self, kind: &'static str, body: Vec<u8>) -> StoredAs<()> {
+        StoredAs(self.find(kind, body), PhantomData)
+    }
+
+    fn find(&self, kind: &'static str, body: Vec<u8>) -> Arc<Stored> {
         let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let same = |known: &&Arc<Stored>| known.kind == kind && known.body == body;
         if let Some(known) = kept.iter().find(same) {
@@ -660,14 +687,17 @@ mod tests {
     fn a_shared_answer_is_kept_for_the_same_bytes_only() {
         let shared = Shared::default();
         let first = shared.json("a");
-        assert!(Arc::ptr_eq(&first, &shared.json("a")));
+        assert!(Arc::ptr_eq(first.stored(), shared.json("a").stored()));
         for i in 0..100 {
             let text = format!("body {i}");
-            assert_eq!(shared.json(&text).body, js::stringify(&text));
+            assert_eq!(shared.json(&text).stored().body, js::stringify(&text));
             assert!(shared.0.lock().unwrap().len() <= SHARED_ANSWERS);
         }
-        assert!(!Arc::ptr_eq(&first, &shared.json("a")), "the oldest leaves");
-        assert_eq!(shared.keep(HTML, js::stringify("a")).kind, HTML);
+        assert!(
+            !Arc::ptr_eq(first.stored(), shared.json("a").stored()),
+            "the oldest leaves"
+        );
+        assert_eq!(shared.keep(HTML, js::stringify("a")).stored().kind, HTML);
     }
 
     #[tokio::test]

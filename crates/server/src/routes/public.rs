@@ -1,12 +1,12 @@
 //! The probes.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
 use axum::http::StatusCode;
 use serde::Serialize;
 
-use crate::http::encode::Stored;
-use crate::http::reply::{Answer, Reply};
+use crate::http::encode::{Stored, StoredAs};
+use crate::http::reply::{Answer, Reply, Typed};
 use crate::http::route::{Req, Route, get};
 
 /// `describeGreatWorkEngine` with the stub id and version `/health` reports.
@@ -16,14 +16,15 @@ pub fn routes() -> Vec<Route> {
     vec![get("/health", health), get("/api/ready", ready)]
 }
 
-async fn health(_: Req) -> Answer {
+async fn health(_: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS))]
     #[serde(rename_all = "camelCase")]
     struct Health {
         status: &'static str,
         shared_engine: &'static str,
     }
-    static BODY: LazyLock<Arc<Stored>> = LazyLock::new(|| {
+    static BODY: LazyLock<StoredAs<Health>> = LazyLock::new(|| {
         Stored::json(&Health {
             status: "ok",
             shared_engine: SHARED_ENGINE,
@@ -32,12 +33,13 @@ async fn health(_: Req) -> Answer {
     Ok(Reply::stored(&BODY))
 }
 
-async fn ready(req: Req) -> Answer {
+async fn ready(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS))]
     struct Readiness {
         status: &'static str,
     }
-    static BODIES: LazyLock<[Arc<Stored>; 2]> = LazyLock::new(|| {
+    static BODIES: LazyLock<[StoredAs<Readiness>; 2]> = LazyLock::new(|| {
         ["ready", "unavailable"].map(|status| Stored::json(&Readiness { status }))
     });
     let [ready, unavailable] = &*BODIES;

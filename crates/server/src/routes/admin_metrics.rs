@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use crate::auth::{self, Role};
 use crate::db::{Date, now_ms};
-use crate::http::reply::{Answer, OrFail, Reply};
+use crate::http::reply::{Answer, OrFail, Reply, Typed};
 use crate::http::route::{Req, Route, get};
 use crate::js;
 
@@ -20,13 +20,15 @@ pub fn routes() -> Vec<Route> {
     ]
 }
 
-async fn metrics(req: Req) -> Answer {
+async fn metrics(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AccountsByRole"))]
     struct ByRole {
         teacher: i64,
         student: i64,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AdminMetrics"))]
     struct Metrics {
         asOf: Date,
         totalAccounts: i64,

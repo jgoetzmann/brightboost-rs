@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::auth::{self, Role};
 use crate::db::{Date, now_ms};
-use crate::http::reply::{Answer, OrFail, Reply, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Typed, refuse};
 use crate::http::route::{Req, Route, get};
 use crate::js;
 use crate::services::games::declared_key;
@@ -32,8 +32,9 @@ pub fn routes() -> Vec<Route> {
 
 /// What a class did in the last seven days. A receipt dates an actual finish,
 /// replays included; a touched `Progress` row alone only proves activity.
-async fn weekly_evidence(req: Req) -> Answer {
+async fn weekly_evidence(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WeeklyEvidence"))]
     struct Evidence {
         windowStart: Date,
         windowEnd: Date,
@@ -105,6 +106,7 @@ async fn weekly_evidence(req: Req) -> Answer {
 }
 
 #[derive(Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ProgressDistribution"))]
 struct Distribution {
     notStarted: i64,
     inProgress: i64,
@@ -112,12 +114,14 @@ struct Distribution {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ModuleCompletions"))]
 struct ModuleCount {
     module: String,
     completed: i64,
 }
 
 #[derive(Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ImpactReport"))]
 struct Impact {
     totalStudents: i64,
     activitiesCompleted: i64,
@@ -134,7 +138,7 @@ pub fn mean(sum: i64, count: i64) -> Option<f64> {
     (count > 0).then(|| js::one_decimal(sum as f64 / count as f64))
 }
 
-async fn impact(req: Req) -> Answer {
+async fn impact(req: Req) -> Answer<Impact> {
     const FAILED: &str = "Internal server error";
     let (db, user) = (&req.app.db, req.user()?);
     let roster = sqlx::query!(

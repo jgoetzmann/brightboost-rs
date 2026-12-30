@@ -10,7 +10,7 @@ pub struct Args {
 }
 
 /// Options that stand alone; every other one takes a value.
-const FLAGS: [&str; 15] = [
+const FLAGS: [&str; 16] = [
     "plant",
     "every",
     "write",
@@ -26,6 +26,7 @@ const FLAGS: [&str; 15] = [
     "repair",
     "commit",
     "forget",
+    "types",
 ];
 
 impl Args {

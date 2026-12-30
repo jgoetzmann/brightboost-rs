@@ -9,7 +9,7 @@ use brightboost_shared::progression::stem_set_ids::STEM_SET_3_IDS;
 use serde::Serialize;
 
 use crate::db::{self, Db, Json, cuid};
-use crate::http::reply::{Answer, OrFail, Reply, Stop};
+use crate::http::reply::{Answer, OrFail, Reply, Stop, Typed};
 use crate::http::route::{By, Req, Route, get, post};
 use crate::js::Js;
 use crate::services::progress;
@@ -30,8 +30,9 @@ pub fn routes() -> Vec<Route> {
     ]
 }
 
-async fn specialty_status(req: Req) -> Answer {
+async fn specialty_status(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SpecialtyStatus"))]
     struct Status {
         unlocked: bool,
         completed: usize,
@@ -39,6 +40,7 @@ async fn specialty_status(req: Req) -> Answer {
         biotrailCompleted: bool,
         sparbotsCompleted: bool,
         qubitCoveCompleted: bool,
+        #[cfg_attr(test, ts(type = "Archetype | null"))]
         specialty: Option<String>,
     }
     let standing = progress::standing(&req.app.db, &req.user()?.id);
@@ -60,8 +62,9 @@ async fn specialty_status(req: Req) -> Answer {
 }
 
 /// A learner without an avatar gets one here too, worth what they have finished.
-async fn xp(req: Req) -> Answer {
+async fn xp(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OwnXp"))]
     struct Body {
         currentXp: i32,
     }
@@ -80,15 +83,18 @@ async fn xp(req: Req) -> Answer {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct Ability {
     id: String,
     name: String,
+    #[cfg_attr(test, ts(type = "Archetype"))]
     archetype: String,
     reqLevel: i32,
     config: Json,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "UnlockedAbility"))]
 struct Unlocked {
     id: String,
     avatarId: String,
@@ -98,6 +104,7 @@ struct Unlocked {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AvatarWithAbilities"))]
 struct WithAbilities {
     #[serde(flatten)]
     avatar: Avatar,
@@ -164,8 +171,9 @@ async fn with_abilities<'e>(
 
 /// The learner's avatar. It is made on first sight, and one that lost its XP
 /// gets back what the finished activities are worth.
-async fn own(req: Req) -> Answer {
+async fn own(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OwnAvatar"))]
     struct Body {
         avatar: Option<WithAbilities>,
     }
@@ -189,16 +197,18 @@ static CHOICE: LazyLock<Schema> =
     LazyLock::new(|| object([("archetype", enumeration(&["AI", "QUANTUM", "BIOTECH"]))]));
 
 /// Chooses the specialty, once, after Set 3.
-async fn specialize(req: Req) -> Answer {
+async fn specialize(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
     struct Locked {
         error: &'static str,
         message: &'static str,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ChosenSpecialty"))]
     struct Body {
         avatar: Option<WithAbilities>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
         upgraded: Option<bool>,
     }
     let choice = match CHOICE.parse(&req.body) {
@@ -208,7 +218,7 @@ async fn specialize(req: Req) -> Answer {
             struct Invalid {
                 error: Vec<crate::zod::Issue>,
             }
-            return Ok(Reply::json(400, &Invalid { error: issues }));
+            return Ok(Reply::refusal(400, &Invalid { error: issues }));
         }
     };
     let archetype = choice.get("archetype").and_then(Js::as_str);
@@ -219,7 +229,7 @@ async fn specialize(req: Req) -> Answer {
         .iter()
         .all(|id| standing.completed.contains(*id))
     {
-        return Ok(Reply::json(
+        return Ok(Reply::refusal(
             403,
             &Locked {
                 error: "Specialization locked",

@@ -54,10 +54,13 @@ const BEST_PLAY: Award = Award {
 };
 
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Avatar {
     pub id: String,
     pub studentId: String,
+    #[cfg_attr(test, ts(type = "AvatarStage"))]
     pub stage: String,
+    #[cfg_attr(test, ts(type = "Archetype | null"))]
     pub archetype: Option<String>,
     pub level: i32,
     pub xp: i32,
@@ -70,12 +73,14 @@ pub struct Avatar {
 
 /// A `Progress` row without the game's own report, which no answer carries.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Progress {
     pub id: String,
     pub studentId: String,
     pub moduleSlug: String,
     pub lessonId: Option<String>,
     pub activityId: String,
+    #[cfg_attr(test, ts(type = "ProgressStatus"))]
     pub status: String,
     pub timeSpentS: i32,
     pub updatedAt: Date,
@@ -682,6 +687,7 @@ pub async fn checkpoint(db: &Db, finish: &Finish<'_>) -> Result<Progress, sqlx::
 }
 
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PersonalBest"))]
 pub struct Best {
     pub id: String,
     pub studentId: String,

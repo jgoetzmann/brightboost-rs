@@ -12,7 +12,7 @@ use serde::Serialize;
 use super::cohorts::CohortRow;
 use super::{nobody, whole};
 use crate::db::{Date, Json, cuid};
-use crate::http::reply::{Answer, Reply, Stop, refuse};
+use crate::http::reply::{Answer, Reply, Stop, Typed, refuse};
 use crate::http::route::Req;
 use crate::js::{self, Js};
 use crate::routes::schemas::parsed;
@@ -134,7 +134,7 @@ fn join_code() -> Result<String, Stop> {
     Ok(digits.map(|digit| digit.to_ascii_uppercase()).collect())
 }
 
-pub async fn create(req: Req) -> Answer {
+pub async fn create(req: Req) -> Answer<CohortRow> {
     let body = parsed(&COHORT, &req.body)?;
     let given = Given::new(&body);
     let user = req.user()?;
@@ -169,37 +169,37 @@ pub async fn create(req: Req) -> Answer {
     }
 }
 
-pub async fn change(req: Req) -> Answer {
+pub async fn change(req: Req) -> Answer<CohortRow> {
     let body = parsed(&CHANGES, &req.body)?;
     let fits = body.is_storable();
     let given = Given::new(if fits { &body } else { &Js::Null });
     save(&req, given, None, fits).await
 }
 
-pub async fn start(req: Req) -> Answer {
+pub async fn start(req: Req) -> Answer<CohortRow> {
     become_(req, "active").await
 }
 
-pub async fn pause(req: Req) -> Answer {
+pub async fn pause(req: Req) -> Answer<CohortRow> {
     become_(req, "paused").await
 }
 
-pub async fn end(req: Req) -> Answer {
+pub async fn end(req: Req) -> Answer<CohortRow> {
     become_(req, "ended").await
 }
 
-pub async fn archive(req: Req) -> Answer {
+pub async fn archive(req: Req) -> Answer<CohortRow> {
     become_(req, "archived").await
 }
 
 /// From whatever it was before.
-async fn become_(req: Req, status: &str) -> Answer {
+async fn become_(req: Req, status: &str) -> Answer<CohortRow> {
     save(&req, Given::new(&Js::Null), Some(status), true).await
 }
 
 /// Changes what is given. No field of a cohort can be emptied, so NULL stands
 /// for one that was not. Without `fits` there was one that cannot be stored.
-async fn save(req: &Req, given: Given<'_>, status: Option<&str>, fits: bool) -> Answer {
+async fn save(req: &Req, given: Given<'_>, status: Option<&str>, fits: bool) -> Answer<CohortRow> {
     let user = req.user()?;
     let (id, settled) = (req.params.get("id"), req.session.is_settled());
     let db = &req.app.db;
@@ -257,8 +257,9 @@ async fn save(req: &Req, given: Given<'_>, status: Option<&str>, fits: bool) -> 
     }
 }
 
-pub async fn regenerate_code(req: Req) -> Answer {
+pub async fn regenerate_code(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "JoinCode"))]
     struct Code {
         joinCode: String,
     }
@@ -295,7 +296,7 @@ pub async fn regenerate_code(req: Req) -> Answer {
 
 /// Appends to the list. Of what is no list, a text gives its characters and
 /// anything else fails, as when JavaScript spreads it.
-pub async fn add_note(req: Req) -> Answer {
+pub async fn add_note(req: Req) -> Answer<impl Typed> {
     let body = parsed(&NOTE, &req.body)?;
     let user = req.user()?;
     let now = Date::now();
@@ -332,8 +333,9 @@ pub async fn add_note(req: Req) -> Answer {
 /// Records an invitation for an address. The answer is the same whether or not
 /// it has an account, and nothing here looks. An accepted invitation stays as
 /// it is while its learner shares with the cohort; any other is renewed.
-pub async fn invite(req: Req) -> Answer {
+pub async fn invite(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS))]
     struct Invited {
         invited: bool,
     }

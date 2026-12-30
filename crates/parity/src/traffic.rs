@@ -303,6 +303,7 @@ pub async fn traffic(
                 jobs: 1,
                 coverage: None,
                 show: false,
+                json: false,
             },
             &Env::default(),
             false,

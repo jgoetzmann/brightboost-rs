@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use crate::auth::{self, Role};
 use crate::db::{Date, Json, cuid, rows};
-use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Stop, Typed, refuse};
 use crate::http::route::{Req, Route, delete, get, post, put};
 use crate::js::{self, Js};
 use crate::js_date::date_ms;
@@ -99,6 +99,7 @@ fn whole(value: &Js) -> Result<i32, Misfit> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PdReflection"))]
 struct Reflection {
     id: String,
     teacherId: String,
@@ -148,6 +149,7 @@ impl<'a> Fields<'a> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PdSession"))]
 struct Session {
     id: String,
     teacherId: String,
@@ -163,8 +165,9 @@ struct Session {
     updatedAt: Date,
 }
 
-async fn sessions(req: Req) -> Answer {
+async fn sessions(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PdSessionWithReflections"))]
     struct WithReflections {
         #[serde(flatten)]
         session: Session,
@@ -262,8 +265,9 @@ async fn sessions(req: Req) -> Answer {
     Ok(Reply::ok(&sessions))
 }
 
-async fn hours(req: Req) -> Answer {
+async fn hours(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PdHours"))]
     struct Hours {
         totalMinutes: i64,
         totalHours: f64,
@@ -292,13 +296,15 @@ async fn hours(req: Req) -> Answer {
     }))
 }
 
-async fn reflections(req: Req) -> Answer {
+async fn reflections(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PdReflectionSession"))]
     struct About {
         topic: String,
         date: Date,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PdReflectionWithSession"))]
     struct WithSession {
         #[serde(flatten)]
         reflection: Reflection,
@@ -341,7 +347,7 @@ async fn reflections(req: Req) -> Answer {
     Ok(Reply::ok(&reflections.collect::<Vec<_>>()))
 }
 
-async fn create_session(req: Req) -> Answer {
+async fn create_session(req: Req) -> Answer<Session> {
     const FAILED: &str = "Failed to create PD session";
     let body = &req.body;
     let needed = ["date", "durationMinutes", "topic"];
@@ -391,7 +397,7 @@ async fn create_session(req: Req) -> Answer {
 }
 
 /// Changes what the body says; an empty date, duration or topic says nothing.
-async fn change_session(req: Req) -> Answer {
+async fn change_session(req: Req) -> Answer<Session> {
     const FAILED: &str = "Failed to update PD session";
     let user = req.user()?;
     let id = req.params.get("id");
@@ -453,8 +459,9 @@ async fn change_session(req: Req) -> Answer {
 }
 
 /// Everybody's reflections on it go with it.
-async fn delete_session(req: Req) -> Answer {
+async fn delete_session(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Success"))]
     struct Deleted {
         success: bool,
     }
@@ -488,7 +495,7 @@ async fn has_session(req: &Req, failed: &str) -> Result<bool, Stop> {
     req.beside_session(any).await?.or_fail(failed)
 }
 
-async fn reflect(req: Req) -> Answer {
+async fn reflect(req: Req) -> Answer<Reflection> {
     const FAILED: &str = "Failed to create reflection";
     let body = &req.body;
     let Some(session) = given(body, "pdSessionId") else {
@@ -549,12 +556,14 @@ async fn reflect(req: Req) -> Answer {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BoardAuthor"))]
 struct Author {
     id: String,
     name: String,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BoardPost"))]
 struct Post {
     id: String,
     authorId: String,
@@ -567,6 +576,7 @@ struct Post {
     updatedAt: Date,
     author: Author,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     replies: Option<Vec<Post>>,
 }
 
@@ -582,7 +592,7 @@ fn content<'a>(req: &'a Req, failed: &str) -> Result<&'a str, Stop> {
     }
 }
 
-async fn create_post(req: Req) -> Answer {
+async fn create_post(req: Req) -> Answer<Post> {
     const FAILED: &str = "Failed to create post";
     let content = content(&req, FAILED)?;
     let (title, module) = (given(&req.body, "title"), given(&req.body, "moduleSlug"));
@@ -638,7 +648,7 @@ async fn create_post(req: Req) -> Answer {
 }
 
 /// Answers a post, or an answer, which then no list shows.
-async fn reply(req: Req) -> Answer {
+async fn reply(req: Req) -> Answer<Post> {
     const FAILED: &str = "Failed to create reply";
     let content = content(&req, FAILED)?;
     let (user, now) = (req.user()?, Date::now());
@@ -692,7 +702,7 @@ async fn reply(req: Req) -> Answer {
     ))
 }
 
-async fn board(req: Req) -> Answer {
+async fn board(req: Req) -> Answer<Vec<Post>> {
     const FAILED: &str = "Failed to fetch posts";
     let module = req.query.get("moduleSlug").filter(|value| value.truthy());
     let module = match module.filter(|value| value.as_str() != Some("all")) {

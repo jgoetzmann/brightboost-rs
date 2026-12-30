@@ -6,7 +6,7 @@ use serde::Serialize;
 use super::schemas;
 use crate::auth::{Role, SessionAuth, User};
 use crate::db::Date;
-use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Stop, Typed, refuse};
 use crate::http::route::{By, Req, Route, post};
 use crate::js::{Js, Obj};
 use crate::services::audit;
@@ -55,8 +55,9 @@ fn or_fail<T>(done: Result<Result<T, sqlx::Error>, Stop>) -> Result<T, Stop> {
 
 /// A teacher, or the parent who keeps a home group, invites an adult to set up a
 /// sign-in for a child of theirs, and gives their own password again to do it.
-async fn send_invite(req: Req) -> Answer {
+async fn send_invite(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "HomeAccessInviteSent"))]
     struct Sent {
         ok: bool,
         expiresAt: Date,
@@ -111,8 +112,9 @@ async fn send_invite(req: Req) -> Answer {
 
 /// The holder of a home sign-in changes its address or password, or the parent it
 /// names, and gives the current password again to do it.
-async fn change(req: Req) -> Answer {
+async fn change(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "HomeAccessChanged"))]
     struct Changed {
         ok: bool,
         user: Home,
