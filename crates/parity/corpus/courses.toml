@@ -68,6 +68,8 @@ step = [
   { put = ["/api/teacher/courses/px-gone", "/api/teacher/courses/px-theirs", "/api/teacher/courses/{{star_class}}"], json = { name = "x" }, expect = 404 },
   { put = "/api/teacher/courses/%00", json = { name = "x" }, expect = 500 },
   { put = "/api/teacher/courses/px-empty", json = { name = "x" }, as = { other_teacher = 404, facilitator = 404, student = 403, admin = 404, guest = 401 } },
+  # What Postgres refuses to store is an error only where it would be stored.
+  { put = "/api/teacher/courses/px-empty", json = { name = "<raw:\"\\u0000\">" }, as = { other_teacher = 404, teacher = 500 } },
   { post = "/api/teacher/courses", json = { name = "By others" }, as = { other_teacher = 201, facilitator = 201, admin = 201, student = 403, class_pin = 403, guest = 401 } },
 ]
 
@@ -189,6 +191,9 @@ step = [
     { studentId = "px-lonely", icon = "a", pin = "1111" }, { studentId = "nobody", icon = "b" }, { studentId = "px-s01", icon = "c" }, { studentId = "px-s01", icon = "d", pin = "2222" },
     { studentId = "student-123", icon = "🇻🇳" }, { studentId = "px-s02", icon = "🦊", pin = "0000", name = "Other", role = "teacher" },
   ] }, expect = 200 },
+  # What cannot be stored matters only for a child of this class.
+  { post = "/api/teacher/courses/px-full/setup-icons", json = { students = [{ studentId = "px-pin", icon = "<raw:\"\\u0000\">" }, { studentId = "px-s01", icon = "e" }] }, expect = 200 },
+  { post = "/api/teacher/courses/px-full/setup-icons", json = { students = [{ studentId = "px-s01", icon = "f" }, { studentId = "px-s02", icon = "<raw:\"\\u0000\">" }] }, expect = 500 },
   { get = ["/api/teacher/courses/px-full/login-cards", "/api/classes/by-code/PXFULL"], expect = 200 },
   { get = "/api/student/courses", as = { student = 200, s01 = 403, s02 = 403 } },
   { post = "/api/teacher/courses/px-small/setup-icons", json = { students = [] }, expect = 200 },

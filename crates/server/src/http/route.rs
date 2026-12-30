@@ -224,6 +224,8 @@ type Running = Pin<Box<dyn Future<Output = Answer> + Send>>;
 pub struct Route {
     pub method: Method,
     pub path: &'static str,
+    /// How many of the segments are where its router is mounted.
+    mount: Option<usize>,
     segments: Vec<&'static str>,
     pub guards: Vec<Guard>,
     pub only_reads: bool,
@@ -241,10 +243,12 @@ where
     F: Fn(Req) -> A + Send + Sync + 'static,
     A: Future<Output = Answer> + Send + 'static,
 {
+    let segments = split(path);
     Route {
         method,
         path,
-        segments: split(path),
+        mount: mount(path, &segments),
+        segments,
         guards: Vec::new(),
         only_reads: false,
         handler: Box::new(move |req| Box::pin(handler(req))),
@@ -338,10 +342,17 @@ impl Table {
     /// The first route whose path matches, whatever the case and with or
     /// without a trailing slash.
     pub fn find(&self, method: &Method, path: &str) -> Option<(&Route, Params)> {
-        let segments = split(path);
+        let mut segments = split(path);
+        let doubled = segments.iter().position(|segment| segment.is_empty());
+        if let Some(at) = doubled {
+            segments.remove(at);
+        }
         'routes: for route in self.by_length.get(segments.len())? {
             let head = *method == Method::HEAD && route.method == Method::GET;
             if !head && route.method != *method {
+                continue;
+            }
+            if doubled.is_some() && doubled != route.mount {
                 continue;
             }
             for (want, have) in route.segments.iter().zip(&segments) {
@@ -365,18 +376,35 @@ impl Table {
     }
 }
 
-/// `/a/b/` is `["a", "b"]`. A doubled slash after the `/api` mount is one.
+/// No router has this one, though its path begins like those of the first.
+const ON_THE_APP: &str = "/api/ready";
+
+/// Where Express mounts the routers. A mount takes the slash after it, so one more is no error there.
+/// The longest comes first where one is inside another.
+const MOUNTS: [&str; 4] = [
+    "/api/donations",
+    "/api/great-work/machines",
+    "/api",
+    "/context",
+];
+
+fn mount(path: &str, segments: &[&str]) -> Option<usize> {
+    if path == ON_THE_APP {
+        return None;
+    }
+    MOUNTS.into_iter().find_map(|mount| {
+        let mount = split(mount);
+        segments.starts_with(&mount).then_some(mount.len())
+    })
+}
+
+/// `/a/b/` is `["a", "b"]`.
 fn split(path: &str) -> Vec<&str> {
     let path = path.strip_prefix('/').unwrap_or(path);
-    let path = path.strip_suffix('/').unwrap_or(path);
     if path.is_empty() {
         return Vec::new();
     }
-    let mut segments: Vec<&str> = path.split('/').collect();
-    if segments.len() > 2 && segments[0].eq_ignore_ascii_case("api") && segments[1].is_empty() {
-        segments.remove(1);
-    }
-    segments
+    path.strip_suffix('/').unwrap_or(path).split('/').collect()
 }
 
 #[cfg(test)]
@@ -392,6 +420,8 @@ mod tests {
             get("/api/things/new", nothing),
             get("/api/things/:id", nothing),
             post("/api/things/:id", nothing),
+            get("/api/donations/:id", nothing),
+            get("/context", nothing),
             get("/", nothing),
         ])
     }
@@ -411,7 +441,14 @@ mod tests {
             ("/API/Things/NEW/", "/api/things/new "),
             ("/api/things/a%20b", "/api/things/:id a b"),
             ("/api//things/x", "/api/things/:id x"),
+            ("/api///things/x", "-"),
             ("/api/things//", "-"),
+            ("/api/things//x", "-"),
+            ("/api/donations//x", "/api/donations/:id x"),
+            ("/api//donations/x", "-"),
+            ("/context//", "/context "),
+            ("/context///", "-"),
+            ("//", "-"),
             ("/api/things/", "-"),
             ("/api/things/a/b", "-"),
             ("/api/%74hings/x", "-"),

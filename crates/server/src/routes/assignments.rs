@@ -71,7 +71,7 @@ async fn create(req: Req) -> Answer {
             };
         }
     };
-    let text = |key| body.get(key).and_then(Js::as_str);
+    let text = |key| body.get(key).and_then(Js::as_str).map(js::storable);
     let user = req.user()?;
     // Old databases have made-up ids for both activities of the retired game.
     let made = sqlx::query!(
@@ -97,7 +97,8 @@ async fn create(req: Req) -> Answer {
         user.version,
         req.session.is_settled(),
         req.params.get("courseId"),
-        cuid(),
+        // No id, no row: what cannot be stored is an error once class and activity are looked at.
+        body.is_storable().then(cuid),
         text("title"),
         text("description"),
         text("activityId"),

@@ -17,6 +17,7 @@ step = [
     { maxEnrollment = 0 }, { maxEnrollment = 501 }, { maxEnrollment = 1.5 }, { maxEnrollment = "25" }, { maxEnrollment = "<null>" }, { maxEnrollment = "<raw:1e400>" }, { maxEnrollment = -1 },
     { name = "", band = "x", trackIds = [], maxEnrollment = 0 },
   ] },
+  { post = "/api/pathways/cohorts", expect = 400, json = { name = "N", trackIds = ["t"] }, but = [{ band = "<raw:\"a\\ud83d\">" }, { band = "<raw:\"\\udd8a\\ud83e\\ud83e\\udd8a\\u0000\">" }] },
   { post = "/api/pathways/cohorts", expect = 400, bodies = ["", "null", "[]", "{}", "\"x\"", "{", "{\"a\":1}x"] },
   { put = "/api/pathways/facilitator/cohorts/px-co-main", expect = 400, json = {}, but = [
     { name = "" }, { name = "<null>" }, { band = "x" }, { sitePartner = "<null>" }, { trackIds = [] }, { trackIds = ["a", "<null>"] }, { startDate = "" }, { startDate = "<null>" }, { endDate = "x" }, { description = "{{times:2001:x}}" }, { maxEnrollment = 0 }, { maxEnrollment = "<null>" }, { maxEnrollment = 2.5, name = 1 },
@@ -67,6 +68,10 @@ step = [
   { delete = ["/api/pathways/facilitator/cohorts/px-co-main/invites/px-in-1", "/api/pathways/facilitator/cohorts/px-co-main/learners/px-l01"], as = { other_teacher = 404, admin = 404 } },
   # The body is refused before the cohort is looked for.
   { put = "/api/pathways/facilitator/cohorts/px-co-main", as = "other_teacher", json = { name = "" }, expect = 400 },
+  # What Postgres refuses to store or to look for is an error only where it would be.
+  { delete = ["/api/pathways/facilitator/cohorts/px-co-main/invites/%00", "/api/pathways/facilitator/cohorts/px-co-main/learners/%00"], as = { other_teacher = 404, facilitator = 500 } },
+  { put = "/api/pathways/facilitator/cohorts/px-co-main", as = { other_teacher = 404, facilitator = 500 }, json = { trackIds = ["a", "<raw:\"\\u0000\">"] } },
+  { post = "/api/pathways/facilitator/cohorts/px-co-main/notes", as = { other_teacher = 404, facilitator = 500 }, json = { text = "<raw:\"\\u0000\">" } },
   { post = "/api/pathways/facilitator/cohorts/px-co-main/learners", as = "other_teacher", json = { email = "x" }, expect = 400 },
   { post = "/api/pathways/facilitator/cohorts/%00/start", as = "facilitator", expect = 500 },
   { put = "/api/pathways/facilitator/cohorts/%00", as = "facilitator", json = {}, expect = 500 },
@@ -148,7 +153,7 @@ step = [
   { post = "/api/pathways/student/invitations/px-in-8/accept", as = "managed", expect = 404 },
   { post = "/api/pathways/student/invitations/px-in-10/accept", as = "managed_alone", expect = 200 },
   { post = "/api/pathways/student/invitations/px-in-9/accept", as = { home = 200, learner = 404 } },
-  { post = "/api/pathways/student/invitations/%00/accept", as = "learner", expect = 500 },
+  { post = "/api/pathways/student/invitations/%00/accept", as = { learner = 500, managed = 404, class_code = 404 } },
   # Declined, taken back, and accepted by another account that had this address.
   { sql = '''UPDATE "PathwayInvite" SET status = 'declined' WHERE id = 'px-in-5'; UPDATE "PathwayInvite" SET status = 'revoked' WHERE id = 'px-in-6'; UPDATE "PathwayInvite" SET status = 'accepted', "acceptedById" = 'px-l01' WHERE id = 'px-in-7'''' },
   { post = ["/api/pathways/student/invitations/px-in-5/accept", "/api/pathways/student/invitations/px-in-6/accept", "/api/pathways/student/invitations/px-in-7/accept"], as = "learner", expect = 404 },
@@ -178,7 +183,7 @@ step = [
   { post = ["/api/pathways/student/invitations/px-in-5/decline", "/api/pathways/student/invitations/px-in-7/decline"], as = "learner", expect = 200 },
   { post = ["/api/pathways/student/invitations/px-in-5/decline", "/api/pathways/student/invitations/px-in-5/accept"], as = "learner", expect = 404 },
   { post = "/api/pathways/student/invitations/px-in-10/decline", as = "managed_alone", expect = 200 },
-  { post = "/api/pathways/student/invitations/%00/decline", as = "learner", expect = 500 },
+  { post = "/api/pathways/student/invitations/%00/decline", as = { learner = 500, managed = 404, class_code = 404 } },
   { get = "/api/pathways/student/invitations", as = "learner", expect = 200 },
   { get = "/api/pathways/cohorts/px-co-empty", as = "facilitator", expect = 200 },
 ]

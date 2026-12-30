@@ -53,6 +53,13 @@ step = [
   { put = "/api/experiments/nope", json = { name = "" }, expect = 400 },
   { put = "/api/experiments/px-x-1", json = { name = "x" }, as = { teacher = 403, student = 403, guest = 401 } },
   { put = "/api/experiments/px-x-1", bodies = ["{\"name\":\"\\u0000\"}"], expect = 500 },
+  # What Postgres refuses to store is an error only where it would be stored.
+  { put = "/api/experiments/nope", json = { name = "<raw:\"\\u0000\">" }, expect = 404 },
+  { put = "/api/experiments/px-x-1", json = { conclusion = "<raw:\"\\u0000\">" }, expect = 500 },
+  { post = "/api/experiments", json = { slug = "px-running", name = "<raw:\"\\u0000\">", hypothesis = "x", metric = "x" }, expect = 409 },
+  { post = "/api/experiments", json = { slug = "d", name = "<raw:\"\\u0000\">", hypothesis = "x", metric = "x" }, expect = 500 },
+  { post = "/api/experiments/nope/event", json = { eventName = "<raw:\"\\u0000\">" }, expect = 404, but = [{}, { eventName = "x", metadata = ["<raw:\"\\u0000\">"] }] },
+  { post = "/api/experiments/px-running/event", json = { eventName = "<raw:\"\\u0000\">" }, expect = 500, but = [{}, { eventName = "x", metadata = { a = "<raw:\"\\u0000\">" } }] },
 ]
 
 [[scenario]]

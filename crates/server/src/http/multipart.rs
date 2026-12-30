@@ -125,21 +125,27 @@ fn read_form(kind: &str, body: &[u8], field: &str) -> Result<Option<Picture>, Re
         found: None,
         is_whole: false,
     };
+    // busboy reads on after the last boundary, up to the end of what came with it.
     let mut from = 0;
     for at in memmem::find_iter(&body, &needle) {
         form.push(&body[from..at], true)?;
-        if form.is_whole {
-            break;
-        }
         from = at + needle.len();
     }
-    if !form.is_whole {
-        form.push(&body[from..], false)?;
-    }
+    let mut rest = &body[from..];
     if form.is_whole {
-        Ok(form.found)
-    } else {
+        // What could begin another boundary is kept until more comes, and then forgotten.
+        let begun = (1..needle.len())
+            .rev()
+            .find(|n| rest.ends_with(&needle[..*n]));
+        rest = &rest[..rest.len() - begun.unwrap_or(0)];
+    }
+    form.push(rest, false)?;
+    if !form.is_whole {
         Err(Refused::text("Unexpected end of form"))
+    } else if form.headers.is_some() {
+        Err(Refused::text("Malformed part header"))
+    } else {
+        Ok(form.found)
     }
 }
 
@@ -517,6 +523,13 @@ mod tests {
         assert_eq!(code(large), Some("LIMIT_FILE_SIZE"));
         let skipped = "--x\r\nA: b\r\n\r\n1\r\n--x\r\nA: b\r\n\r\n2\r\n--x--";
         assert_eq!(code(skipped.to_owned()), Some("LIMIT_PART_COUNT"));
+        let twice = format!("{HEAD}P\r\n--x--\r\n{HEAD}P\r\n--x--");
+        assert_eq!(code(twice), Some("LIMIT_PART_COUNT"));
+        let after = |text: &str| read(&format!("--x--\r\n--x\r\n\r\n--x\r\n{text}"));
+        let bad = Err(Refused::text("Malformed part header"));
+        assert_eq!(after("A: b"), bad);
+        assert_eq!(after("A: b\r\n\r\nc"), Ok(None));
+        assert_eq!(after(""), Ok(None));
         let cut = Err(Refused::text("Unexpected end of form"));
         assert_eq!(read(&format!("{HEAD}P")), cut);
         assert_eq!(read("--x--"), Ok(None));

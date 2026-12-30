@@ -14,7 +14,7 @@ use super::{nobody, whole};
 use crate::db::{Date, Json, cuid};
 use crate::http::reply::{Answer, Reply, Stop, refuse};
 use crate::http::route::Req;
-use crate::js::Js;
+use crate::js::{self, Js};
 use crate::routes::schemas::parsed;
 use crate::services::pathways_access::NO_COHORT;
 use crate::zod::{Schema, array, enumeration, number, object, string};
@@ -171,7 +171,9 @@ pub async fn create(req: Req) -> Answer {
 
 pub async fn change(req: Req) -> Answer {
     let body = parsed(&CHANGES, &req.body)?;
-    save(&req, Given::new(&body), None).await
+    let fits = body.is_storable();
+    let given = Given::new(if fits { &body } else { &Js::Null });
+    save(&req, given, None, fits).await
 }
 
 pub async fn start(req: Req) -> Answer {
@@ -192,16 +194,16 @@ pub async fn archive(req: Req) -> Answer {
 
 /// From whatever it was before.
 async fn become_(req: Req, status: &str) -> Answer {
-    save(&req, Given::new(&Js::Null), Some(status)).await
+    save(&req, Given::new(&Js::Null), Some(status), true).await
 }
 
 /// Changes what is given. No field of a cohort can be emptied, so NULL stands
-/// for one that was not.
-async fn save(req: &Req, given: Given<'_>, status: Option<&str>) -> Answer {
+/// for one that was not. Without `fits` there was one that cannot be stored.
+async fn save(req: &Req, given: Given<'_>, status: Option<&str>, fits: bool) -> Answer {
     let user = req.user()?;
     let (id, settled) = (req.params.get("id"), req.session.is_settled());
     let db = &req.app.db;
-    let cohort = if given.is_empty() && status.is_none() {
+    let cohort = if given.is_empty() && status.is_none() && fits {
         // Not even the time of the last change moves.
         let found = cohort_row!(
             "SELECT",
@@ -244,7 +246,8 @@ async fn save(req: &Req, given: Given<'_>, status: Option<&str>) -> Answer {
             given.description,
             given.maxEnrollment,
             status,
-            Date::now().0
+            // No time is an error, but only once the cohort is found.
+            fits.then(|| Date::now().0)
         );
         req.proven(changed.fetch_optional(db)).await?
     };
@@ -315,9 +318,10 @@ pub async fn add_note(req: Req) -> Answer {
         user.version,
         req.session.is_settled(),
         req.params.get("id"),
-        body.get("text").and_then(Js::as_str),
+        body.get("text").and_then(Js::as_str).map(js::storable),
         now.iso(),
-        now.0
+        // No time is an error, but only once the cohort is found.
+        body.is_storable().then_some(now.0)
     );
     match req.proven(notes.fetch_optional(&req.app.db)).await? {
         Some(notes) => Ok(Reply::ok(&notes)),
@@ -372,7 +376,7 @@ pub async fn invite(req: Req) -> Answer {
 }
 
 pub async fn withdraw_invite(req: Req) -> Answer {
-    let user = req.user()?;
+    let (user, invite) = (req.user()?, req.params.get("inviteId"));
     let withdrawn = sqlx::query_scalar!(
         r#"WITH mine AS MATERIALIZED (
              SELECT c.id FROM "PathwayCohort" c JOIN "User" me ON me.id = c."facilitatorId"
@@ -388,11 +392,12 @@ pub async fn withdraw_invite(req: Req) -> Answer {
         user.version,
         req.session.is_settled(),
         req.params.get("id"),
-        req.params.get("inviteId"),
+        js::storable(invite),
         Date::now().0
     );
     match req.proven(withdrawn.fetch_optional(&req.app.db)).await? {
         Some(true) => Ok(Reply::empty(204)),
+        Some(false) if !js::is_storable(invite) => no_id(),
         Some(false) => refuse(404, "invite_not_found"),
         None => refuse(404, NO_COHORT),
     }
@@ -402,7 +407,7 @@ pub async fn withdraw_invite(req: Req) -> Answer {
 /// bring it back, and closes the learner's invitations to this cohort. Under
 /// the lock of every writer of this enrollment (`services::pathways_access`).
 pub async fn remove_learner(req: Req) -> Answer {
-    let user = req.user()?;
+    let (user, learner) = (req.user()?, req.params.get("userId"));
     let mine = sqlx::query_scalar!(
         r#"WITH mine AS MATERIALIZED (
              SELECT c.id, pg_advisory_xact_lock(hashtext($6), hashtext(c.id)) AS held
@@ -423,13 +428,19 @@ pub async fn remove_learner(req: Req) -> Answer {
         user.version,
         req.session.is_settled(),
         req.params.get("id"),
-        req.params.get("userId"),
+        js::storable(learner),
         Date::now().0
     );
     match req.proven(mine.fetch_optional(&req.app.db)).await? {
+        Some(_) if !js::is_storable(learner) => no_id(),
         Some(_) => Ok(Reply::empty(204)),
         None => refuse(404, NO_COHORT),
     }
+}
+
+/// Postgres would have refused to look for it, once the cohort was found.
+fn no_id<T>() -> Result<T, Stop> {
+    Err(Stop::Unexpected("no id has a zero in it".to_owned()))
 }
 
 #[cfg(test)]

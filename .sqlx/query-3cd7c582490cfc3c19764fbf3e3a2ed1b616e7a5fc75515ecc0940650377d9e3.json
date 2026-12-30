@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH found AS (\n             SELECT a.id FROM \"ClassModuleAssignment\" a JOIN \"Course\" c ON c.id = a.\"courseId\"\n             WHERE a.id = $6 AND c.id = $5 AND c.\"teacherId\" = $1 AND ($4 OR EXISTS (\n               SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ), changed AS (\n             UPDATE \"ClassModuleAssignment\" a\n             SET \"orderIndex\" = COALESCE($7, a.\"orderIndex\"),\n                 \"isLocked\" = COALESCE($8, a.\"isLocked\"),\n                 \"dueAt\" = CASE WHEN $10 THEN $9 ELSE a.\"dueAt\" END\n             FROM found WHERE a.id = found.id RETURNING a.*)\n           SELECT changed.id AS \"id?\", changed.\"courseId\" AS \"courseId?\",\n                  changed.\"moduleVariantId\" AS \"variant?\", changed.\"orderIndex\" AS \"orderIndex?\",\n                  changed.\"isLocked\" AS \"isLocked?\", changed.\"dueAt\" AS \"dueAt?: Date\",\n                  changed.\"assignedAt\" AS \"assignedAt?: Date\"\n           FROM found LEFT JOIN changed ON true",
+  "query": "WITH found AS (\n             SELECT a.id FROM \"ClassModuleAssignment\" a JOIN \"Course\" c ON c.id = a.\"courseId\"\n             WHERE a.id = $6 AND c.id = $5 AND c.\"teacherId\" = $1 AND ($4 OR EXISTS (\n               SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           ), changed AS (\n             UPDATE \"ClassModuleAssignment\" a\n             SET \"orderIndex\" = COALESCE($7::int8, a.\"orderIndex\"),\n                 \"isLocked\" = COALESCE($8, a.\"isLocked\"),\n                 \"dueAt\" = CASE WHEN $10 THEN $9 ELSE a.\"dueAt\" END\n             FROM found WHERE a.id = found.id RETURNING a.*)\n           SELECT changed.id AS \"id?\", changed.\"courseId\" AS \"courseId?\",\n                  changed.\"moduleVariantId\" AS \"variant?\", changed.\"orderIndex\" AS \"orderIndex?\",\n                  changed.\"isLocked\" AS \"isLocked?\", changed.\"dueAt\" AS \"dueAt?: Date\",\n                  changed.\"assignedAt\" AS \"assignedAt?: Date\"\n           FROM found LEFT JOIN changed ON true",
   "describe": {
     "columns": [
       {
@@ -89,7 +89,7 @@
         "Bool",
         "Text",
         "Text",
-        "Int4",
+        "Int8",
         "Bool",
         "Timestamp",
         "Bool"
@@ -105,5 +105,5 @@
       true
     ]
   },
-  "hash": "98e94cc63f872777dac536c044e324f1a0267ddaceb9688db9ef26d7fb8a1263"
+  "hash": "3cd7c582490cfc3c19764fbf3e3a2ed1b616e7a5fc75515ecc0940650377d9e3"
 }

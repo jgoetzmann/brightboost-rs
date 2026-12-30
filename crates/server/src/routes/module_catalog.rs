@@ -40,25 +40,26 @@ fn options() -> [(&'static str, Schema); 3] {
 
 /// How a module is assigned; what is not given stays as it is.
 struct Options {
-    order: Option<i32>,
+    /// One that is too large is an error where it is stored, after what is missing.
+    order: Option<i64>,
     locked: Option<bool>,
     /// `Some(None)` takes the date away.
     due: Option<Option<Date>>,
 }
 
 impl Options {
-    fn new(body: &Js) -> Result<Self, Stop> {
+    fn new(body: &Js) -> Self {
         let order = body.get("orderIndex").and_then(Js::as_f64);
-        if order.is_some_and(|order| order > f64::from(i32::MAX)) {
-            return Err(Stop::Unexpected("no such position".to_owned()));
-        }
-        #[expect(clippy::cast_possible_truncation, reason = "whole and in range")]
-        let order = order.map(|order| order as i32);
-        Ok(Self {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "whole, or too large in both types"
+        )]
+        let order = order.map(|order| order as i64);
+        Self {
             order,
             locked: body.get("isLocked").and_then(Js::as_bool),
             due: body.get("dueAt").map(|date| Date::parse(date.as_str()?)),
-        })
+        }
     }
 }
 
@@ -478,7 +479,7 @@ async fn lock_class(req: &Req, tx: &mut PgConnection) -> Result<Option<String>, 
 /// Assigns a module, or changes how it is assigned already.
 async fn assign(req: Req) -> Answer {
     let body = parsed(&ASSIGN, &req.body)?;
-    let options = Options::new(&body)?;
+    let options = Options::new(&body);
     let course = req.params.get("courseId");
     in_time(transaction(&req.app.db, async |tx| {
         let Some(class_band) = lock_class(&req, tx).await? else {
@@ -497,8 +498,11 @@ async fn assign(req: Req) -> Answer {
                    (id, "courseId", "moduleVariantId", "orderIndex", "isLocked", "dueAt",
                     "assignedAt")
                  SELECT $4, $1, v.id,
-                        COALESCE($5, (SELECT max("orderIndex") + 1 FROM "ClassModuleAssignment"
-                                      WHERE "courseId" = $1), 0),
+                        COALESCE($5::int8,
+                                 (SELECT "orderIndex" FROM "ClassModuleAssignment"
+                                  WHERE "courseId" = $1 AND "moduleVariantId" = v.id),
+                                 (SELECT max("orderIndex") + 1 FROM "ClassModuleAssignment"
+                                  WHERE "courseId" = $1), 0),
                         COALESCE($6, false), $7, $9
                  FROM variant v WHERE v.band = $3 AND v.playable
                  ON CONFLICT ("courseId", "moduleVariantId") DO UPDATE
@@ -629,7 +633,7 @@ fn gone<T>() -> Result<T, Stop> {
 
 async fn change(req: Req) -> Answer {
     let body = parsed(&OPTIONS, &req.body)?;
-    let options = Options::new(&body)?;
+    let options = Options::new(&body);
     let user = req.user()?;
     let row = sqlx::query!(
         r#"WITH found AS (
@@ -638,7 +642,7 @@ async fn change(req: Req) -> Answer {
                SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))
            ), changed AS (
              UPDATE "ClassModuleAssignment" a
-             SET "orderIndex" = COALESCE($7, a."orderIndex"),
+             SET "orderIndex" = COALESCE($7::int8, a."orderIndex"),
                  "isLocked" = COALESCE($8, a."isLocked"),
                  "dueAt" = CASE WHEN $10 THEN $9 ELSE a."dueAt" END
              FROM found WHERE a.id = found.id RETURNING a.*)

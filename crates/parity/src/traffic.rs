@@ -12,6 +12,7 @@ use tokio::try_join;
 
 use crate::{
     Result,
+    canon::APART,
     compare::{Difference, differing, facts, lines},
     corpus::Scenario,
     ledger::Ledger,
@@ -37,8 +38,6 @@ const TICK_MS: u64 = 250;
 /// With `--shuffle`, how many waves pass before the rows of the right database are stored in another
 /// order again. Ten minutes have about 170 waves, and a shuffle takes a second.
 const SHUFFLE_EVERY: usize = 20;
-/// Two waves are this far apart, so that a time is in the window of one of them only.
-const APART: Duration = Duration::from_millis(3);
 /// A wave that straddled midnight could be yesterday on one server and today on the other.
 const MIDNIGHT_MS: i64 = 5000;
 const DAY_MS: i64 = 86_400_000;

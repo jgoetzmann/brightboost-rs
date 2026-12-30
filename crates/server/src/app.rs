@@ -1,15 +1,19 @@
 //! One request through the stages `backend/src/server.ts` puts it through, in
 //! the same order: headers, limits, CORS, body, session, route.
 
+use std::convert::Infallible;
 use std::net::IpAddr;
 use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, Request, header};
+use axum::http::{
+    HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode, Version, header,
+};
 use axum::response::Response;
+use bytes::Bytes;
 
-use crate::auth;
+use crate::auth::{self, Role};
 use crate::config::{Config, Mode};
 use crate::db::{self, Db};
 use crate::http::files::Files;
@@ -134,6 +138,14 @@ fn under(mount: &str, path: &str) -> bool {
         && path.get(mount.len()).is_none_or(|b| *b == b'/')
 }
 
+/// The one router that asks who is there before it looks for a route.
+const SHELF: &str = "/api/great-work/machines";
+
+fn is_pupil_or_staff(req: &Req) -> Result<bool, Stop> {
+    let user = req.user()?;
+    Ok(user.role == Role::Student || user.is_staff())
+}
+
 fn no_cache(out: &mut HeaderMap) {
     out.insert(
         header::CACHE_CONTROL,
@@ -172,8 +184,62 @@ fn preflight(out: &mut HeaderMap) -> Reply {
     Reply::empty(204)
 }
 
+/// The headers of which Node reads the first when they come more than once.
+const READ_ONCE: [HeaderName; 18] = [
+    header::AGE,
+    header::AUTHORIZATION,
+    header::CONTENT_LENGTH,
+    header::CONTENT_TYPE,
+    header::ETAG,
+    header::EXPIRES,
+    header::FROM,
+    header::HOST,
+    header::IF_MODIFIED_SINCE,
+    header::IF_UNMODIFIED_SINCE,
+    header::LAST_MODIFIED,
+    header::LOCATION,
+    header::MAX_FORWARDS,
+    header::PROXY_AUTHORIZATION,
+    header::REFERER,
+    header::RETRY_AFTER,
+    header::SERVER,
+    header::USER_AGENT,
+];
+
+/// The other headers are one text for Node, however often they come.
+fn join_repeated(headers: &mut HeaderMap) {
+    if headers.len() == headers.keys_len() {
+        return;
+    }
+    let names: Vec<_> = headers.keys().cloned().collect();
+    for name in names.into_iter().filter(|name| !READ_ONCE.contains(name)) {
+        let all = headers.get_all(&name).iter().map(HeaderValue::as_bytes);
+        let all = all.collect::<Vec<_>>();
+        let between: &[u8] = if name == header::COOKIE { b"; " } else { b", " };
+        if all.len() > 1
+            && let Ok(joined) = HeaderValue::from_bytes(&all.join(between))
+        {
+            headers.insert(name, joined);
+        }
+    }
+}
+
+/// HTTP/1.1 asks for a `Host`. Node's own server answers this, before Express sees the request.
+fn without_host() -> Response {
+    let nothing = futures_util::stream::empty::<Result<Bytes, Infallible>>();
+    let mut answer = Response::new(Body::from_stream(nothing));
+    *answer.status_mut() = StatusCode::BAD_REQUEST;
+    let close = HeaderValue::from_static("close");
+    answer.headers_mut().insert(header::CONNECTION, close);
+    answer
+}
+
 pub async fn handle(app: Arc<App>, peer: IpAddr, request: Request<Body>) -> Response {
-    let (parts, body) = request.into_parts();
+    let (mut parts, body) = request.into_parts();
+    join_repeated(&mut parts.headers);
+    if parts.version == Version::HTTP_11 && !parts.headers.contains_key(header::HOST) {
+        return without_host();
+    }
     let parts = Arc::new(parts);
     let mut out = app.security.clone();
     let ip = client_ip(&parts.headers, peer);
@@ -251,6 +317,9 @@ async fn respond(
         Some((route, params)) => {
             req.params = params;
             run(route, req, out).await
+        }
+        None if under(SHELF, path) && !is_pupil_or_staff(&req)? => {
+            Err(Reply::error(403, "forbidden").into())
         }
         None => match &app.client {
             Some(client) if *method == Method::GET || *method == Method::HEAD => {

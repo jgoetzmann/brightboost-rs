@@ -39,6 +39,9 @@ step = [
     { topic = 5 }, { topic = ["T"] }, { topic = { a = 1 } }, { facilitator = 5 }, { notes = ["n"] }, { facilitator = true },
   ] },
   { post = "/api/teacher/pd-sessions", bodies = ["{\"date\":\"2026-12-24\",\"durationMinutes\":45,\"topic\":\"\\u0000\"}"], expect = 500 },
+  # Half a character is no end of the text, which a zero is.
+  { post = "/api/teacher/pd-sessions", bodies = ["{\"date\":\"2026-12-24T23:30:00-05:00\\u0000x\",\"durationMinutes\":45,\"topic\":\"T\"}"], expect = 201 },
+  { post = "/api/teacher/pd-sessions", bodies = ["{\"date\":\"2026-12-24\\ud83d\",\"durationMinutes\":45,\"topic\":\"T\"}"], expect = 500 },
   { put = "/api/teacher/pd-sessions/{{id}}", json = { topic = "New" }, expect = 200, but = [
     {}, { date = "2025-01-02", durationMinutes = "90", topic = "", facilitator = "Bo", notes = "m", actionItems = ["c"], relatedModuleSlugs = [] }, { facilitator = "", notes = "", actionItems = false, relatedModuleSlugs = 0 }, { facilitator = "<null>", notes = "<null>", actionItems = "<null>", relatedModuleSlugs = "<null>" },
     { date = "", durationMinutes = 0, topic = "<null>" }, { durationMinutes = -3, isTemplate = true, teacherId = "px-other" }, { topic = "<absent>", actionItems = "x", relatedModuleSlugs = { b = [1], a = 2 } },
@@ -49,6 +52,8 @@ step = [
   { put = "/api/teacher/pd-sessions/px-pd-1", json = { topic = "New" }, expect = 500, but = [{ date = "never" }, { durationMinutes = "abc" }, { topic = 5 }, { facilitator = 0 }, { notes = false }, { notes = [] }] },
   { put = ["/api/teacher/pd-sessions/nope", "/api/teacher/pd-sessions/px-pd-4", "/api/teacher/pd-sessions/hours"], json = { topic = "x" }, expect = 404 },
   { put = "/api/teacher/pd-sessions/px-pd-1", json = { topic = "x" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  # What Postgres refuses to store is an error only where it would be stored.
+  { put = "/api/teacher/pd-sessions/px-pd-1", json = { topic = "<raw:\"\\u0000\">" }, as = { other_teacher = 404, teacher = 500 }, but = [{}, { topic = "x", actionItems = ["<raw:\"\\u0000\">"] }] },
   { delete = ["/api/teacher/pd-sessions/nope", "/api/teacher/pd-sessions/px-pd-4"], expect = 404 },
   { delete = "/api/teacher/pd-sessions/px-pd-1", as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
   # Everybody's reflections on it go with it.
@@ -77,6 +82,8 @@ as = "teacher"
 step = [
   { post = "/api/teacher/faculty-board", json = { title = "Idea", content = " \u00a0\n Texto 🦊 <b> \u2003\ufeff", moduleSlug = "k2-stem-tank-trek", isPinned = true, authorId = "px-other" }, expect = 201, save = { post = "/id" }, but = [{}, { title = "", moduleSlug = "" }, { title = "<absent>", moduleSlug = "<null>", content = "x\u200b" }] },
   { post = ["/api/teacher/faculty-board/{{post}}/reply", "/api/teacher/faculty-board/px-fp-2/reply"], json = { content = "  Yes  ", title = "No", moduleSlug = "other" }, as = { teacher = 201, other_teacher = 201, admin = 201 } },
+  { post = "/api/teacher/faculty-board/nope/reply", json = { content = "<raw:\"\\u0000\">" }, as = "teacher", expect = 404 },
+  { post = "/api/teacher/faculty-board/px-fp-2/reply", json = { content = "<raw:\"\\u0000\">" }, as = "teacher", expect = 500 },
   # A reply to a reply is stored, and no list shows it.
   { post = "/api/teacher/faculty-board/px-fp-4/reply", json = { content = "Deeper" }, expect = 201 },
   { get = "/api/teacher/faculty-board?moduleSlug=k2-stem-tank-trek", expect = 200 },
@@ -91,4 +98,21 @@ step = [
   { post = "/api/teacher/pd-reflections", json = { pdSessionId = "px-pd-2" }, expect = 500 },
   { put = "/api/teacher/pd-sessions/px-pd-2", json = { topic = "x" }, expect = 500 },
   { delete = "/api/teacher/pd-sessions/px-pd-2", expect = 500 },
+]
+
+# Prisma sends its engine JSON, which has no infinite number: it becomes null.
+[[scenario]]
+name = "a number too large for JSON"
+as = "teacher"
+step = [
+  { post = "/api/teacher/pd-sessions", json = { date = "2026-12-24", durationMinutes = 45, topic = "T" }, expect = 201, but = [
+    { facilitator = "<raw:1e400>", notes = "<raw:-1e400>", actionItems = "<raw:1e400>" }, { actionItems = ["<raw:1e400>"] },
+  ] },
+  { post = "/api/teacher/pd-sessions", json = { date = "2026-12-24", durationMinutes = 45, topic = "T" }, expect = 500, but = [{ topic = "<raw:1e400>" }, { date = "<raw:1e400>" }, { durationMinutes = "<raw:1e400>" }] },
+  { put = "/api/teacher/pd-sessions/px-pd-1", expect = 200, json = { facilitator = "<raw:1e400>" } },
+  { put = "/api/teacher/pd-sessions/px-pd-1", expect = 200, json = { notes = "<raw:-1e400>", relatedModuleSlugs = "<raw:1e400>" } },
+  { put = "/api/teacher/pd-sessions/px-pd-1", expect = 500, json = { topic = "<raw:1e400>" } },
+  { post = "/api/teacher/pd-reflections", expect = 201, json = { pdSessionId = "px-pd-1", moduleSlug = "<raw:1e400>", whatWorked = "<raw:1e400>", whatToChange = "<raw:1e400>", studentObservations = "<raw:-1e400>" } },
+  { post = "/api/teacher/pd-reflections", expect = 500, json = { pdSessionId = "<raw:1e400>" } },
+  { post = "/api/teacher/faculty-board", expect = 201, json = { content = "c", title = "<raw:1e400>", moduleSlug = "<raw:-1e400>" } },
 ]

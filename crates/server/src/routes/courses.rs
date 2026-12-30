@@ -459,8 +459,9 @@ async fn rename(req: Req) -> Answer {
         user.version,
         req.session.is_settled(),
         req.params.get("courseId"),
-        body.get("name").and_then(Js::as_str).unwrap_or_default(),
-        Date::now().0
+        body.get("name").and_then(Js::as_str).map(js::storable),
+        // No time is an error, but only once the class is found.
+        body.is_storable().then(|| Date::now().0)
     );
     match req.proven(renamed.fetch_optional(&req.app.db)).await? {
         Some(course) => Ok(Reply::ok(&course)),
@@ -745,6 +746,18 @@ async fn set_icons(req: Req) -> Answer {
     };
     let children = children("studentId", &body).await?;
     for child in &children {
+        // What Postgres refuses is an error only for a child of this class.
+        if !js::is_storable(child.icon) {
+            let is_here = sqlx::query_scalar!(
+                r#"SELECT EXISTS (SELECT 1 FROM "Enrollment"
+                                  WHERE "studentId" = $1 AND "courseId" = $2) AS "is_here!""#,
+                child.whom,
+                course.id
+            );
+            if !is_here.fetch_one(&req.app.db).await? {
+                continue;
+            }
+        }
         sqlx::query!(
             r#"UPDATE "User" SET "loginIcon" = $3, "preferredLanguage" = $4,
                       "loginPin" = COALESCE($5, "loginPin"), "updatedAt" = $6

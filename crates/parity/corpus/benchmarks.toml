@@ -9,6 +9,7 @@ step = [
   ], as = "teacher", expect = 200 },
   { get = ["/api/teacher/courses/px-full/benchmarks/growth?templateId=nope", "/api/teacher/courses/px-full/benchmarks/growth?templateId[a]=1"], as = "teacher", expect = 404 },
   { get = ["/api/teacher/courses/px-full/benchmarks", "/api/teacher/courses/px-full/benchmarks/growth"], as = { other_teacher = 404, admin = 404 } },
+  { get = ["/api/teacher/courses/px-full/benchmarks/growth?templateId[toString]=", "/api/teacher/courses/px-full/benchmarks/growth?templateId=%00"], as = { teacher = 500, other_teacher = 404 } },
 ]
 
 [[scenario]]
@@ -48,6 +49,9 @@ step = [
   { post = "/api/teacher/courses/px-empty/benchmarks", json = { templateId = "nope", kind = "PRE" }, expect = 404 },
   { post = "/api/teacher/courses/px-gone/benchmarks", bodies = ["{}"], expect = 404 },
   { post = "/api/teacher/courses/px-empty/benchmarks", json = { templateId = "px-bt-2", kind = "PRE" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  # What Postgres refuses to read is an error only where it would be read.
+  { patch = "/api/teacher/courses/px-full/benchmarks/%00", json = { status = "OPEN" }, as = { other_teacher = 404, teacher = 500 } },
+  { post = "/api/teacher/courses/px-empty/benchmarks", json = { templateId = "<raw:\"\\u0000\">", kind = "PRE" }, as = { other_teacher = 404, teacher = 500 } },
   { post = "/api/teacher/courses/px-empty/benchmarks", bodies = ["{\"templateId\":\"\\u0000\",\"kind\":\"PRE\"}"], expect = 500 },
   { patch = "/api/teacher/courses/px-full/benchmarks/px-ba-pre", json = { status = "CLOSED", kind = "POST" }, expect = 200, repeat = 2 },
   { post = "/api/student/benchmarks/px-ba-pre/submit", as = "student", bodies = ["{}"], expect = 400 },

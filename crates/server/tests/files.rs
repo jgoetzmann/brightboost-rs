@@ -70,7 +70,10 @@ fn app(client: &Path) -> Arc<App> {
 type Answer = (StatusCode, HeaderMap, Vec<u8>);
 
 async fn ask(app: &Arc<App>, method: &str, target: &str, headers: &Value) -> Answer {
-    let mut request = Request::builder().method(method).uri(target);
+    let mut request = Request::builder()
+        .method(method)
+        .uri(target)
+        .header("host", "bright.test");
     for (name, value) in headers.as_object().expect("headers") {
         request = request.header(name, value.as_str().expect("text"));
     }
