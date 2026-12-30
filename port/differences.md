@@ -66,10 +66,23 @@ A transaction that takes longer than 5 seconds is undone and answers 500 on both
 
 Each is what Node does today. The corpus holds the case unless the entry says otherwise.
 
+### Kept on purpose
+
+- **Work done again in Pathways is paid again.** A section, a quiz or homework that was set back and is then completed
+  earns its XP a second time, and completing any section of a completed module sets it to `in_progress`. Paying once was
+  considered for the port and turned down:
+  - The payment is also a proof. A facilitator sees work from after the learner agreed to share only if its XP event is
+    from after that ([the rules](../docs/architecture/pathways-enrollment-consent.md)). Without a second event, work that
+    was done before and again after would stay hidden from the facilitator.
+  - The app never sets work back; only a request made by hand does.
+  - XP opens nothing, and no badge depends on it. What a learner could gain is a higher number and level, progress on
+    the day's goals, and a place among the week's top learners on the facilitator's page.
+
+  To pay once after all, a repeat must still write its event, with an amount of 0. Held by
+  `pathways_play/work done again after consent, as the facilitator sees it`.
+
 ### Worth fixing upstream
 
-- **A section can be paid for again.** `PATCH /api/pathways/student/milestones/section` pays whenever a section becomes
-  complete, so also after it was set back. Completing any section of a completed module sets it to `in_progress`.
 - **The activity numbers of the admin page miss plays.** `GET /api/admin/metrics` counts `Progress` rows, one for each
   learner and activity: all of them as "started", those that are `COMPLETED` as "completed", and as "active" the learners
   with one that changed in seven days. An activity that was opened and left has no row, because the client sends no
