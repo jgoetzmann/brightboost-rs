@@ -47,6 +47,7 @@ No client of ours can tell these apart. Everything else that differs is a bug, a
 | A role that does not exist, in the development sign-in        | A user without rights: 403                    | Nobody: 401                                       | No case: only a development build has it                     |
 | The database refuses connections                              | The error at once                             | The same error after up to 5 s of trying          | `server/the database refuses connections`                    |
 | A class or a training session goes while it is being changed  | 500                                           | 404, as a moment later                            | No case: chance decides                                      |
+| A training session given as an object, for a reflection       | 404 if none of the teacher's fits, else 500   | 500, unless the object is empty                   | `pd/a reflection`                                            |
 | Two notes on one lab at the same moment                       | One can overwrite the other                   | Both are kept                                     | `pathways_play/at once: a section finished twice, and a lab` |
 | Pathways points one act earns                                 | Written moments apart                         | Written at one moment; the list orders ties by id | `pathways_play`                                              |
 
