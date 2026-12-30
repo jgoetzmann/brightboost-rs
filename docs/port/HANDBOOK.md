@@ -64,7 +64,7 @@ its seed are compiled into it. So step 2 brings the code of step 3 too, and what
   changes in `port/differences.md`. Name them in the pull request.
 - _If nginx sends the pages,_ leave that service public until step 4, and in step 2 point its `BACKEND_URL` at the Rust
   service instead of giving that one the public port. The server of `78ffae6` sends pages as Node does, and Node's
-  `Content-Security-Policy` stops the Unity games, the choice of a photo and `/qubitgame`. From step 4 on the one service
+  `Content-Security-Policy` stops the Unity games, `/qubitgame`, the font and PostHog. From step 4 on the one service
   sends them as nginx did ([why](../../port/differences.md#changed)). To see which one a site has:
   `curl -sI https://the-site/ | grep -i content-security-policy` prints nothing for nginx.
 - _If Node sends the pages, they come from Node_ while `NODE_UPSTREAM` is set, also when the Rust image has the client. Give the Rust service
