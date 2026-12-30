@@ -186,6 +186,9 @@ fn parameters(mut rest: &str) -> Option<Vec<(String, String)>> {
             rest = &quoted[1..];
         } else {
             let end = rest.find(|c| !token(c)).unwrap_or(rest.len());
+            if end == 0 {
+                return None;
+            }
             value.push_str(&rest[..end]);
             rest = &rest[end..];
         }
@@ -209,6 +212,7 @@ mod tests {
             " Application/JSON ",
             "application/json; charset=utf-8",
             "application/json;charset=\"utf-8\" ; x=y",
+            "application/json; charset=\"\"",
         ] {
             assert!(is_json(good), "{good}");
         }
@@ -216,6 +220,7 @@ mod tests {
             "text/json",
             "application/json;",
             "application/json; x",
+            "application/json; charset=",
             "application/jsonp",
             "",
         ] {

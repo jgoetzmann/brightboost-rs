@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT me.email <> '' AND (me.\"homeAccessEnabled\" AND me.\"managedByParent\"\n                  AND lower(me.\"parentEmail\") = lower(me.email)) IS NOT TRUE AS \"reachable\"\n           FROM \"User\" me WHERE me.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reachable",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a336f2aed12af3ab08b9efc146c176c428142b723642078fda8a5ca061230dcd"
+}

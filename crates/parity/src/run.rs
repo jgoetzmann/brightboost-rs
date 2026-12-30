@@ -10,7 +10,7 @@ use tokio::{sync::Semaphore, task::JoinSet, try_join};
 
 use crate::{
     Result,
-    canon::Canon,
+    canon::{APART, Canon},
     compare::{Difference, Differs, Facts, differing, facts, has, lines},
     corpus::{Action, Scenario, Spec, Together},
     ledger::Ledger,
@@ -208,6 +208,7 @@ impl<'a> Run<'a> {
     async fn all(&mut self, pair: &mut Pair) -> Result<()> {
         for (i, action) in self.scenario.actions.iter().enumerate() {
             let at = |s: &Spec| format!("step {i}: {}", s.label);
+            tokio::time::sleep(APART).await;
             match action {
                 Action::Request(spec) => self.one(pair, spec, &at(spec)).await?,
                 Action::Together(all) => {

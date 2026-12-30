@@ -31,12 +31,6 @@ fn report(kind: &str, failures: &[String], total: usize) {
     );
 }
 
-/// The text as it is sent. Half a character in a golden file is read as NUL, and
-/// Node sends one, in the message of an error, as U+FFFD.
-fn sent(golden: &str) -> String {
-    golden.replace('\0', "\u{fffd}")
-}
-
 #[test]
 fn json_parse_and_stringify_match_node() {
     let rows = rows(JS);
@@ -45,9 +39,9 @@ fn json_parse_and_stringify_match_node() {
         let text = row[0].as_str().expect("text");
         let (ok, got) = match js::parse(text) {
             Ok(v) => (1.0, js::stringify_string(&v)),
-            Err(e) => (0.0, sent(&e)),
+            Err(e) => (0.0, e),
         };
-        let want = sent(row[2].as_str().expect("text"));
+        let want = row[2].as_str().expect("text");
         if row[1].as_f64() != Some(ok) || want != got {
             failures.push(format!("{text:?}\n  node {want}\n  rust {got}"));
         }
@@ -215,7 +209,7 @@ fn pairs(text: &str, run: fn(&str) -> Option<String>) {
         let row = row.as_arr().expect("row");
         let input = row[0].as_str().expect("text");
         let got = run(input);
-        if row[1].as_str().map(sent) != got {
+        if row[1].as_str() != got.as_deref() {
             failures.push(format!("{input:?}\n  node {:?}\n  rust {got:?}", row[1]));
         }
     }

@@ -36,6 +36,9 @@ step = [
   # The class is looked up before the body is read.
   { post = ["/api/teacher/courses/px-gone/assignments", "/api/teacher/courses/px-theirs/assignments"], bodies = ["{}", "{\"title\":\"T\",\"activityId\":\"a\",\"dueDate\":\"d\"}"], expect = 404 },
   { post = "/api/teacher/courses/px-empty/assignments", json = { title = "T", activityId = "a", dueDate = "d" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  # What Postgres refuses to store is an error only where it would be stored.
+  { post = "/api/teacher/courses/px-empty/assignments", json = { title = "T", activityId = "a", dueDate = "<raw:\"\\u0000\">" }, as = { other_teacher = 404, teacher = 500 } },
+  { post = "/api/teacher/courses/px-empty/assignments", json = { title = "T", activityId = "data-dash-sort-discover", description = "<raw:\"\\u0000\">", dueDate = "d" }, as = "teacher", expect = 404 },
   { post = "/api/teacher/courses/px-empty/assignments", bodies = ["{\"title\":\"\\u0000\",\"activityId\":\"a\",\"dueDate\":\"d\"}", "{\"title\":\"t\",\"activityId\":\"\\ud800\",\"dueDate\":\"d\"}"], expect = 500 },
   { sql = 'ALTER TABLE "Assignment" RENAME TO "Assignment_off"' },
   { post = "/api/teacher/courses/px-empty/assignments", json = { title = "T", activityId = "a", dueDate = "d" }, expect = 500 },

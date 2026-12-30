@@ -194,6 +194,19 @@ impl Js {
         }
     }
 
+    /// Whether Postgres takes every text in it. Node finds out when it stores them, so what it looks
+    /// for first may be missing, which is another answer.
+    pub fn is_storable(&self) -> bool {
+        match self {
+            Self::Str(text) => is_storable(text),
+            Self::Arr(items) => items.iter().all(Self::is_storable),
+            Self::Obj(fields) => fields
+                .iter()
+                .all(|(k, v)| is_storable(k) && v.is_storable()),
+            Self::Null | Self::Bool(_) | Self::Num(_) => true,
+        }
+    }
+
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Self::Str(s) => Some(s),
@@ -298,7 +311,17 @@ pub fn stringify<T: Serialize + ?Sized>(value: &T) -> Vec<u8> {
 
 /// `JSON.stringify(value)` as text.
 pub fn stringify_string<T: Serialize + ?Sized>(value: &T) -> String {
-    String::from_utf8_lossy(&stringify(value)).into_owned()
+    String::from_utf8_lossy(&spell_halves(stringify(value))).into_owned()
+}
+
+/// [`Js::is_storable`] for one text.
+pub fn is_storable(text: &str) -> bool {
+    !text.contains(AFTER_HALF)
+}
+
+/// The text, or nothing where Postgres would refuse it ([`Js::is_storable`]).
+pub fn storable(text: &str) -> &str {
+    if is_storable(text) { text } else { "" }
 }
 
 /// Whether `({})[key]` finds something: a plain object used as a lookup table
@@ -326,7 +349,8 @@ pub fn utf16_len(s: &str) -> usize {
     if s.is_ascii() {
         s.len()
     } else {
-        s.chars().map(char::len_utf16).sum()
+        // A half is written as a pair and one more.
+        s.chars().map(char::len_utf16).sum::<usize>() - 2 * halves(s)
     }
 }
 
@@ -430,6 +454,41 @@ fn text_to_number(text: &str) -> f64 {
     }
 }
 
+/// `parseFloat(text)`: the number that the text starts with.
+pub fn parse_float(text: &str) -> f64 {
+    let text = text.trim_start_matches(is_js_space);
+    let digits = |from: usize| {
+        let rest = &text.as_bytes()[from..];
+        from + rest.iter().take_while(|b| b.is_ascii_digit()).count()
+    };
+    let start = usize::from(text.starts_with(['+', '-']));
+    if text[start..].starts_with("Infinity") {
+        return if text.starts_with('-') {
+            f64::NEG_INFINITY
+        } else {
+            f64::INFINITY
+        };
+    }
+    let mut end = digits(start);
+    let mut any = end > start;
+    if text[end..].starts_with('.') {
+        let after = digits(end + 1);
+        any |= after > end + 1;
+        end = after;
+    }
+    if !any {
+        return f64::NAN;
+    }
+    if text[end..].starts_with(['e', 'E']) {
+        let sign = usize::from(text[end + 1..].starts_with(['+', '-']));
+        let after = digits(end + 1 + sign);
+        if after > end + 1 + sign {
+            end = after;
+        }
+    }
+    text[..end].parse().unwrap_or(f64::NAN)
+}
+
 /// `decodeURIComponent`: `None` where JavaScript throws `URIError`.
 pub fn decode_uri_component(s: &str) -> Option<Cow<'_, str>> {
     if !s.contains('%') {
@@ -468,12 +527,89 @@ struct Parser<'a> {
 
 type Parse<T> = Result<T, String>;
 
-/// Half of a character, which a Rust string cannot hold. It becomes the one
-/// character that Postgres refuses too, so that storing it fails as in Node.
-const LONE_SURROGATE: char = '\0';
+/// Half of a character is `\ud800` to `\udfff`, which a Rust string cannot hold.
+/// It becomes one of the last characters there are, which nobody may give a
+/// meaning, and [`AFTER_HALF`].
+const HALVES: u32 = 0x10_f800;
+const FIRST_HALF: u16 = 0xd800;
+/// Postgres refuses this character, so storing a half fails as in Node.
+const AFTER_HALF: char = '\0';
+
+fn is_half(c: char) -> bool {
+    u32::from(c) >= HALVES
+}
+
+fn push_half(out: &mut String, unit: u16) {
+    let place = u32::from(unit.saturating_sub(FIRST_HALF));
+    out.extend(char::from_u32(HALVES + place));
+    out.push(AFTER_HALF);
+}
+
+/// How many halves of characters a text holds.
+fn halves(text: &str) -> usize {
+    let ends = text.match_indices(AFTER_HALF);
+    ends.filter(|(at, _)| text[..*at].ends_with(is_half))
+        .count()
+}
+
+fn from_units(units: &[u16]) -> String {
+    let mut out = String::with_capacity(units.len());
+    for unit in char::decode_utf16(units.iter().copied()) {
+        match unit {
+            Ok(c) => out.push(c),
+            Err(half) => push_half(&mut out, half.unpaired_surrogate()),
+        }
+    }
+    out
+}
+
+/// The text with each half of a character replaced by U+FFFD.
+pub fn lossy(text: &str) -> Cow<'_, str> {
+    if halves(text) == 0 {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c == AFTER_HALF && out.ends_with(is_half) {
+            out.pop();
+            out.push(char::REPLACEMENT_CHARACTER);
+        } else {
+            out.push(c);
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// Writes the halves of characters in a JSON text as `JSON.stringify` does.
+pub fn spell_halves(json: Vec<u8>) -> Vec<u8> {
+    /// How [`AFTER_HALF`] is spelled in JSON.
+    const AFTER: &[u8] = b"\\u0000";
+    const LENGTH: usize = 4;
+    let mut out = Vec::new();
+    let mut done = 0;
+    for at in memchr::memmem::find_iter(&json, AFTER) {
+        let half = at.checked_sub(LENGTH).and_then(|from| json.get(from..at));
+        let half = half.and_then(|bytes| std::str::from_utf8(bytes).ok());
+        let Some(half) = half
+            .and_then(|text| text.chars().next())
+            .filter(|c| is_half(*c))
+        else {
+            continue;
+        };
+        out.extend_from_slice(&json[done..at - LENGTH]);
+        let unit = u32::from(FIRST_HALF) + u32::from(half) - HALVES;
+        out.extend_from_slice(format!("\\u{unit:04x}").as_bytes());
+        done = at + AFTER.len();
+    }
+    if done == 0 {
+        return json;
+    }
+    out.extend_from_slice(&json[done..]);
+    out
+}
 
 /// `JSON.parse(text)`, or the message of the `SyntaxError` Node 20 throws.
-/// Lone `\ud800` escapes become [`LONE_SURROGATE`].
+/// Halves of characters become what [`HALVES`] says.
 ///
 /// `serde_json` reads what nearly every text is, several times faster than the
 /// parser below. What it refuses is read again by that one, which knows V8's
@@ -626,7 +762,7 @@ impl Parser<'_> {
         // V8 slices UTF-16 units, so work on those.
         let units: Vec<u16> = whole.encode_utf16().collect();
         let pos = Self::units(&self.src[..self.at]);
-        let text = |from: usize, to: usize| String::from_utf16_lossy(&units[from..to]);
+        let text = |from: usize, to: usize| from_units(&units[from..to]);
         let token = text(pos, pos + 1);
         if units.len() <= CONTEXT * 2 {
             return format!("Unexpected token '{token}', \"{whole}\" is not valid JSON");
@@ -793,8 +929,8 @@ impl Parser<'_> {
             let c = match self.peek() {
                 None => return Err(self.at_position("Unterminated string")),
                 Some('"') => {
-                    if high.is_some() {
-                        out.push(LONE_SURROGATE);
+                    if let Some(half) = high {
+                        push_half(&mut out, half);
                     }
                     self.at += 1;
                     return Ok(out);
@@ -806,8 +942,8 @@ impl Parser<'_> {
             };
             self.at += 1;
             if c != '\\' {
-                if high.take().is_some() {
-                    out.push(LONE_SURROGATE);
+                if let Some(half) = high.take() {
+                    push_half(&mut out, half);
                 }
                 out.push(c);
                 continue;
@@ -832,8 +968,8 @@ impl Parser<'_> {
                 Some(_) => return Err(self.at_position("Bad escaped character")),
             };
             self.at += 1;
-            if high.take().is_some() {
-                out.push(LONE_SURROGATE);
+            if let Some(half) = high.take() {
+                push_half(&mut out, half);
             }
             out.push(escaped);
         }
@@ -861,11 +997,12 @@ fn push_unit(out: &mut String, high: &mut Option<u16>, unit: u16) {
             out.push(c);
             return;
         }
-        out.push(LONE_SURROGATE);
+        push_half(out, h);
     }
-    match unit {
-        0xd800..=0xdbff => *high = Some(unit),
-        _ => out.push(char::from_u32(u32::from(unit)).unwrap_or(LONE_SURROGATE)),
+    match (unit, char::from_u32(u32::from(unit))) {
+        (0xd800..=0xdbff, _) => *high = Some(unit),
+        (_, Some(c)) => out.push(c),
+        (_, None) => push_half(out, unit),
     }
 }
 
@@ -930,4 +1067,51 @@ pub fn join_quoted(values: &[impl AsRef<str>], separator: &str) -> String {
         let _ = write!(out, "'{}'", v.as_ref());
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Js, lossy, parse, stringify_string, utf16_len};
+
+    #[test]
+    fn parse_float_reads_what_a_text_starts_with() {
+        for (text, want) in [
+            ("0.5x", 0.5),
+            (" 1", 1.0),
+            (".5e1", 5.0),
+            ("1.", 1.0),
+            ("1e", 1.0),
+            ("1e+", 1.0),
+            ("-2e-1;", -2e-1),
+            ("+Infinity", f64::INFINITY),
+            ("-Infinityx", f64::NEG_INFINITY),
+        ] {
+            assert!(super::parse_float(text).total_cmp(&want).is_eq(), "{text}");
+        }
+        for text in ["", ".", "-", "x1", "inf", "nan", "-.e1"] {
+            assert!(super::parse_float(text).is_nan(), "{text}");
+        }
+    }
+
+    #[test]
+    fn halves_of_characters_are_told_apart() {
+        for (json, length, shown) in [
+            (r#""a\ud83e""#, 2, "a\u{fffd}"),
+            (
+                r#""\udd8a\ud83e\ud83e\udd8a\u0000""#,
+                5,
+                "\u{fffd}\u{fffd}\u{1f98a}\0",
+            ),
+            (r#""\udfff\ud800""#, 2, "\u{fffd}\u{fffd}"),
+        ] {
+            let value = parse(json).expect("JSON");
+            let text = value.as_str().expect("a text");
+            assert_eq!((utf16_len(text), &*lossy(text)), (length, shown), "{json}");
+            let again = json.replace(r"\ud83e\udd8a", "\u{1f98a}");
+            assert_eq!(stringify_string(&value), again);
+        }
+        // A backslash and five letters are no zero.
+        let text = Js::from("\u{10ffff}\\u0000");
+        assert_eq!(stringify_string(&text), "\"\u{10ffff}\\\\u0000\"");
+    }
 }

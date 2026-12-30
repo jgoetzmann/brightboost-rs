@@ -48,16 +48,26 @@ pub fn routes() -> Vec<Route> {
     ]
 }
 
-/// A value of a type its column does not take.
+/// A value its column does not take.
 struct Misfit;
 
 /// `value || null` or `value ?? undefined`, by what the caller lets through.
 fn text(value: Option<&Js>) -> Result<Option<&str>, Misfit> {
     match value {
         None | Some(Js::Null) => Ok(None),
-        Some(Js::Str(text)) => Ok(Some(text)),
+        Some(value @ Js::Str(text)) if value.is_storable() => Ok(Some(text)),
         Some(_) => Err(Misfit),
     }
+}
+
+/// The same for a column that may be null. JSON has no infinite number, so that is how Prisma
+/// passes one on.
+fn nullable(value: Option<&Js>) -> Result<Option<&str>, Misfit> {
+    text(value.filter(|value| !is_infinite(value)))
+}
+
+fn is_infinite(value: &Js) -> bool {
+    matches!(value, Js::Num(number) if number.is_infinite())
 }
 
 /// What a body says, unless it is one of JavaScript's false values.
@@ -118,12 +128,18 @@ impl<'a> Fields<'a> {
             let value = optional(body, key).filter(|value| !value.is_null());
             value.map(js::stringify_string)
         };
+        if !["actionItems", "relatedModuleSlugs"]
+            .iter()
+            .all(|key| body.get(key).is_none_or(Js::is_storable))
+        {
+            return Err(Misfit);
+        }
         Ok(Self {
             date: given(body, "date").map(date).transpose()?,
             minutes: given(body, "durationMinutes").map(whole).transpose()?,
             topic: text(given(body, "topic"))?,
-            facilitator: text(optional(body, "facilitator"))?,
-            notes: text(optional(body, "notes"))?,
+            facilitator: nullable(optional(body, "facilitator"))?,
+            notes: nullable(optional(body, "notes"))?,
             actionItems: json("actionItems"),
             relatedModuleSlugs: json("relatedModuleSlugs"),
         })
@@ -390,12 +406,14 @@ async fn change_session(req: Req) -> Answer {
             None => refuse(404, NO_SESSION),
         };
     };
+    let clears = |key| req.body.get(key).is_some_and(is_infinite);
     let changed = sqlx::query_as!(
         Session,
         r#"UPDATE "PDSession"
            SET date = COALESCE($6, date), "durationMinutes" = COALESCE($7, "durationMinutes"),
-               topic = COALESCE($8, topic), facilitator = COALESCE($9, facilitator),
-               notes = COALESCE($10, notes),
+               topic = COALESCE($8, topic),
+               facilitator = CASE WHEN $14 THEN NULL ELSE COALESCE($9, facilitator) END,
+               notes = CASE WHEN $15 THEN NULL ELSE COALESCE($10, notes) END,
                "actionItems" = COALESCE($11::text::jsonb, "actionItems"),
                "relatedModuleSlugs" = COALESCE($12::text::jsonb, "relatedModuleSlugs"),
                "updatedAt" = $13
@@ -417,7 +435,9 @@ async fn change_session(req: Req) -> Answer {
         fields.notes,
         fields.actionItems,
         fields.relatedModuleSlugs,
-        Date::now().0
+        Date::now().0,
+        clears("facilitator"),
+        clears("notes")
     );
     match req
         .proven(changed.fetch_optional(&req.app.db))
@@ -471,7 +491,7 @@ async fn reflect(req: Req) -> Answer {
         "whatToChange",
         "studentObservations",
     ];
-    let texts = keys.map(|key| text(given(body, key)));
+    let texts = keys.map(|key| nullable(given(body, key)));
     let fits = texts.iter().all(Result::is_ok);
     let [module, worked, change, seen] = texts.map(Result::unwrap_or_default);
     let user = req.user()?;
@@ -548,7 +568,7 @@ async fn create_post(req: Req) -> Answer {
     const FAILED: &str = "Failed to create post";
     let content = content(&req, FAILED)?;
     let (title, module) = (given(&req.body, "title"), given(&req.body, "moduleSlug"));
-    let (Ok(title), Ok(module)) = (text(title), text(module)) else {
+    let (Ok(title), Ok(module)) = (nullable(title), nullable(module)) else {
         return refuse(500, FAILED);
     };
     let (user, now) = (req.user()?, Date::now());
@@ -620,9 +640,10 @@ async fn reply(req: Req) -> Answer {
         user.role.as_str(),
         user.version,
         req.session.is_settled(),
-        cuid(),
+        // No id, no row: what cannot be stored is an error once the post is found.
+        js::is_storable(content).then(cuid),
         req.params.get("id"),
-        content,
+        js::storable(content),
         now.0
     );
     let Some(row) = req

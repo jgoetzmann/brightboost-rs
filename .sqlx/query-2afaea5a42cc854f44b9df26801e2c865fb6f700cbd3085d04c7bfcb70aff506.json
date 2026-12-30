@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM \"Enrollment\"\n                                  WHERE \"studentId\" = $1 AND \"courseId\" = $2) AS \"is_here!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_here!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2afaea5a42cc854f44b9df26801e2c865fb6f700cbd3085d04c7bfcb70aff506"
+}

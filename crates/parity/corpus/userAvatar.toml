@@ -43,6 +43,12 @@ step = [
     "--x\r\nContent-Disposition: form-data; name=\"\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n",
     "--x\r\nContent-Disposition: form-data; name=\"avatar[0]\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n",
   ] },
+  # More after what says that it is the end.
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data; boundary=x", expect = 400, bodies = [
+    "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--",
+    "--x--\r\n--x\r\n\r\n--x\r\nA: b", "--x--\r\n--x\r\n\r\n--x\r\n",
+    "--x--\r\n--x\r\n\r\n--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--",
+  ] },
   { post = "/api/user/avatar/upload", content_type = "multipart/form-data", body = "--x--\r\n", expect = 400 },
   { post = "/api/user/avatar/upload", json = { avatar = "x" }, expect = 400 },
   { post = "/api/user/avatar/upload", expect = 400 },

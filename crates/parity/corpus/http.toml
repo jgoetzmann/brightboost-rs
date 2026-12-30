@@ -5,6 +5,9 @@ name = "paths"
 step = [
   { get = ["/HEALTH", "/health/", "/Health/", "/API/Profile", "/api/profile/", "/api/PROFILE/?x=1", "/api/profile?", "/api//profile", "/api/users/student%2D123"], as = "student", expect = 200 },
   { get = ["/api/%70rofile", "/api/teacher/../profile", "//api/profile", "/api/profile//", "/api/profile/x", "/api/profil%65%2F"], as = "student", expect = 404 },
+  # A router's mount takes one slash more, and no other place does.
+  { get = ["/context//", "/api/donations//progress"], expect = 200 },
+  { get = ["//", "/context///", "/api//donations/progress", "/api//ready", "/api///profile"], expect = 404 },
   { get = "/api/users/STUDENT-123", as = "student", expect = 403 },
   { get = ["/api/users/student-123%00", "/api/users/%E0%A4%A", "/%", "/api/%ZZ"], as = "student", expect = 400 },
   { get = ["/api/users/%E0%A4%A", "/%", "/api/%ZZ"], expect = 400 },
@@ -30,6 +33,26 @@ step = [
   { delete = "/health", expect = 404 },
   { put = "/", as = "student", expect = 404 },
   { patch = ["/api/nope"], json = { a = 1 }, expect = 404 },
+]
+
+[[scenario]]
+name = "no Host"
+step = [
+  { get = ["/health", "/api/profile"], without = ["Host"], expect = 400 },
+  { head = "/health", without = ["Host"], expect = 400 },
+  { post = "/api/login", json = { email = "no" }, without = ["Host"], expect = 400 },
+]
+
+[[scenario]]
+name = "headers that come twice"
+own = true
+step = [
+  { get = "/health", expect = 500, headers = [["Origin", "https://one.example"], ["Origin", "https://two.example"]] },
+  { get = "/api/modules", as = "student", expect = 200, headers = [["Accept-Encoding", "identity"], ["Accept-Encoding", "gzip"]] },
+  { get = "/api/ready", expect = 200, headers = [["X-Forwarded-For", "10.200.0.7"], ["X-Forwarded-For", "10.200.0.8"]] },
+  { get = "/api/ready", expect = 200, headers = [["X-Forwarded-For", "10.200.0.8"]] },
+  { post = "/api/login", json = { email = "no" }, expect = 415, headers = [["Content-Encoding", "gzip"], ["Content-Encoding", "gzip"]] },
+  { post = "/api/login", json = { email = "no" }, expect = 400, headers = [["Content-Type", "application/json"], ["Content-Type", "text/plain"]] },
 ]
 
 [[scenario]]
@@ -87,6 +110,11 @@ step = [
   { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", ""]] },
   { get = "/api/teacher/courses/px-full", expect = 200, without = ["Accept-Encoding"] },
   { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "gzip"], ["Cache-Control", "no-transform"]] },
+  # The same one twice, one and everything else, and an order of its own.
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "gzip;q=0.1, gzip"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "*;q=0, gzip;q=0, *"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "identity;q=0.4, gzip;q=0.5x"]] },
+  { get = "/api/teacher/courses/px-full", expect = 200, headers = [["Accept-Encoding", "identity, deflate"]] },
   # Under the threshold, HTML and CSV.
   { get = ["/api/teacher/courses", "/api/teacher/resources/px-r-1/print"], expect = 200, headers = [["Accept-Encoding", "gzip"]] },
   { get = "/api/pathways/facilitator/cohorts/px-co-main/export", as = "facilitator", expect = 200, headers = [["Accept-Encoding", "gzip"]] },
@@ -143,11 +171,13 @@ step = [
   { post = "/api/login", body = "  {}", expect = 400 },
   { post = "/api/login", body = "{} x", expect = 400 },
   { post = "/api/login", body = "{\"a\":\"\\ud800\"}", expect = 400 },
+  { post = "/api/login", bodies = ["🦊", "{\"email\": 🦊}"], expect = 400 },
   { post = "/api/login", json = { email = "student@test.com" }, content_type = "text/plain", expect = 400 },
   { post = "/api/login", json = { email = "student@test.com" }, content_type = "none", expect = 400 },
   { post = "/api/login", body = "email=student%40test.com", content_type = "application/x-www-form-urlencoded", expect = 400 },
   { post = "/api/login", json = { email = "no" }, content_type = "application/json; charset=utf-8", expect = 400 },
   { post = "/api/login", json = { email = "no" }, content_type = "application/json; charset=latin1", expect = 415 },
+  { post = "/api/login", json = { email = "no" }, content_type = "application/json; charset=", expect = 400 },
   { post = "/api/login", json = { email = "no" }, content_type = "application/vnd.api+json", expect = 400 },
   { post = "/api/login", expect = 400 },
 ]

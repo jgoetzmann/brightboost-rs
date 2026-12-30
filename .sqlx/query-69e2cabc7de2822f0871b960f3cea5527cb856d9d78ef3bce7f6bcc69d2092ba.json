@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE \"PDSession\"\n           SET date = COALESCE($6, date), \"durationMinutes\" = COALESCE($7, \"durationMinutes\"),\n               topic = COALESCE($8, topic), facilitator = COALESCE($9, facilitator),\n               notes = COALESCE($10, notes),\n               \"actionItems\" = COALESCE($11::text::jsonb, \"actionItems\"),\n               \"relatedModuleSlugs\" = COALESCE($12::text::jsonb, \"relatedModuleSlugs\"),\n               \"updatedAt\" = $13\n           WHERE id = $5 AND \"teacherId\" = $1 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           RETURNING id, \"teacherId\", date AS \"date: Date\", \"durationMinutes\", topic, facilitator,\n                     notes, \"actionItems\"::text AS \"actionItems: Json\",\n                     \"relatedModuleSlugs\"::text AS \"relatedModuleSlugs: Json\", \"isTemplate\",\n                     \"createdAt\" AS \"createdAt: Date\", \"updatedAt\" AS \"updatedAt: Date\"",
+  "query": "UPDATE \"PDSession\"\n           SET date = COALESCE($6, date), \"durationMinutes\" = COALESCE($7, \"durationMinutes\"),\n               topic = COALESCE($8, topic),\n               facilitator = CASE WHEN $14 THEN NULL ELSE COALESCE($9, facilitator) END,\n               notes = CASE WHEN $15 THEN NULL ELSE COALESCE($10, notes) END,\n               \"actionItems\" = COALESCE($11::text::jsonb, \"actionItems\"),\n               \"relatedModuleSlugs\" = COALESCE($12::text::jsonb, \"relatedModuleSlugs\"),\n               \"updatedAt\" = $13\n           WHERE id = $5 AND \"teacherId\" = $1 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           RETURNING id, \"teacherId\", date AS \"date: Date\", \"durationMinutes\", topic, facilitator,\n                     notes, \"actionItems\"::text AS \"actionItems: Json\",\n                     \"relatedModuleSlugs\"::text AS \"relatedModuleSlugs: Json\", \"isTemplate\",\n                     \"createdAt\" AS \"createdAt: Date\", \"updatedAt\" AS \"updatedAt: Date\"",
   "describe": {
     "columns": [
       {
@@ -140,7 +140,9 @@
         "Text",
         "Text",
         "Text",
-        "Timestamp"
+        "Timestamp",
+        "Bool",
+        "Bool"
       ]
     },
     "nullable": [
@@ -158,5 +160,5 @@
       false
     ]
   },
-  "hash": "52efe1dfbf6880c83d678541f4e38af788718fc070bb1b773c42edf4f02833b1"
+  "hash": "69e2cabc7de2822f0871b960f3cea5527cb856d9d78ef3bce7f6bcc69d2092ba"
 }

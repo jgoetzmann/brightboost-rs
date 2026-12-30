@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Body;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{HeaderValue, Method, Request, StatusCode};
 use axum::response::Response;
 use brightboost_server::app::{App, handle};
 use brightboost_server::auth::{Role, SessionAuth, User, issue, session_key};
@@ -32,7 +32,10 @@ fn app() -> Arc<App> {
     App::new(config, pool).expect("an app")
 }
 
-async fn send(app: &Arc<App>, request: Request<Body>) -> Response {
+async fn send(app: &Arc<App>, mut request: Request<Body>) -> Response {
+    // HTTP/1.1 is refused without one, before anything else is looked at.
+    let host = HeaderValue::from_static("bright.test");
+    request.headers_mut().insert("host", host);
     handle(app.clone(), IpAddr::V4(Ipv4Addr::LOCALHOST), request).await
 }
 

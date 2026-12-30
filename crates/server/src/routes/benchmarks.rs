@@ -134,7 +134,7 @@ async fn assign(req: Req) -> Answer {
         req.session.is_settled(),
         req.params.get("courseId"),
         cuid(),
-        text("templateId"),
+        text("templateId").map(js::storable),
         text("kind"),
         Date::now().0
     );
@@ -162,6 +162,7 @@ async fn assign(req: Req) -> Answer {
     })();
     match assignment {
         Some(assignment) => Ok(Reply::json(201, &assignment)),
+        None if !body.is_storable() => refuse(500, FAILED),
         None => refuse(404, "Template not found"),
     }
 }
@@ -177,7 +178,7 @@ async fn set_status(req: Req) -> Answer {
         Ok(body) => body,
         Err(issues) => return refuse_body(&req, &issues, FAILED).await,
     };
-    let user = req.user()?;
+    let (user, assignment) = (req.user()?, req.params.get("id"));
     let done = sqlx::query_scalar!(
         r#"WITH course AS (
              SELECT id FROM "Course" WHERE id = $5 AND "teacherId" = $1 AND ($4 OR EXISTS (
@@ -192,7 +193,7 @@ async fn set_status(req: Req) -> Answer {
         user.version,
         req.session.is_settled(),
         req.params.get("courseId"),
-        req.params.get("id"),
+        js::storable(assignment),
         body.get("status").and_then(Js::as_str)
     );
     match req
@@ -201,6 +202,7 @@ async fn set_status(req: Req) -> Answer {
         .or_fail(FAILED)?
     {
         Some(true) => Ok(Reply::ok(&Done { ok: true })),
+        Some(false) if !js::is_storable(assignment) => refuse(500, FAILED),
         Some(false) => refuse(404, NO_ASSIGNMENT),
         None => refuse(404, NO_COURSE),
     }
@@ -442,13 +444,11 @@ async fn growth(req: Req) -> Answer {
     const FAILED: &str = "Failed to fetch growth report";
     let (db, user) = (&req.app.db, req.user()?);
     let course = req.params.get("courseId");
-    let asked = match req.query.get("templateId").filter(|id| id.truthy()) {
-        None => None,
-        Some(id) => match js::to_string(id) {
-            Some(id) => Some(id),
-            None => return refuse(500, FAILED),
-        },
-    };
+    let asked = req.query.get("templateId").filter(|id| id.truthy());
+    let wanted = asked
+        .and_then(js::to_string)
+        .filter(|id| js::is_storable(id));
+    let is_unreadable = asked.is_some() && wanted.is_none();
     // The template asked for or else the latest assigned, the roster, and what
     // came in: one array for each column.
     let found = sqlx::query!(
@@ -479,7 +479,7 @@ async fn growth(req: Req) -> Answer {
              SELECT 1 FROM "User" WHERE id = $2 AND role = $4 AND "sessionVersion" = $5))"#,
         course,
         user.id,
-        asked,
+        wanted,
         user.role.as_str(),
         user.version,
         req.session.is_settled()
@@ -488,6 +488,10 @@ async fn growth(req: Req) -> Answer {
     let Some(found) = req.proven(found).await.or_fail(FAILED)? else {
         return refuse(404, NO_COURSE);
     };
+    // A course that is not there comes before a parameter that cannot be looked for.
+    if is_unreadable {
+        return refuse(500, FAILED);
+    }
     let Some(template) = found.template else {
         return Ok(Reply::ok(&Growth::default()));
     };

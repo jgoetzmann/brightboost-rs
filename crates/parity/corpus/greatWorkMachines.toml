@@ -5,6 +5,8 @@ step = [
   { get = "/api/great-work/machines?courseId=px-small", as = "class_pin", expect = 200 },
   { get = ["/api/great-work/machines", "/api/great-work/machines?courseId=", "/api/great-work/machines?courseId=px-full&x=1", "/api/great-work/machines?courseId={{long200}}", "/api/great-work/machines?courseId[a]=1"], as = "home", expect = 400 },
   { get = "/api/great-work/machines/", as = "home", expect = 400 },
+  # Its router asks who is there before it knows whether there is anything.
+  { patch = ["/api/great-work/machines", "/API/great-work/machines/x/y"], json = {}, as = { guest = 401, teacher = 403, home = 404, admin = 404 } },
   { get = "/api/great-work/machines/?courseId=a&courseId=px-full", as = "home", expect = 200 },
 ]
 

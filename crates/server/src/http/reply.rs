@@ -47,7 +47,15 @@ impl Reply {
 
     /// `res.status(status).json(value)`.
     pub fn json<T: Serialize + ?Sized>(status: u16, value: &T) -> Self {
-        Self::json_bytes(status, js::stringify(value))
+        let body = js::stringify(value);
+        // Only a refusal quotes a text that Postgres would not have stored.
+        let refused = status >= StatusCode::BAD_REQUEST.as_u16();
+        let body = if refused {
+            js::spell_halves(body)
+        } else {
+            body
+        };
+        Self::json_bytes(status, body)
     }
 
     /// JSON that is already text, spelled as `JSON.stringify` spells it.

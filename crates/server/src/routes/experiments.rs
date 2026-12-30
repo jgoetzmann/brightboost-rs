@@ -99,7 +99,7 @@ struct Stored {
 
 async fn create(req: Req) -> Answer {
     let body = parsed(&NEW, &req.body)?;
-    let text = |key| body.get(key).and_then(Js::as_str);
+    let text = |key| body.get(key).and_then(Js::as_str).map(js::storable);
     let user = req.user()?;
     // Two with one slug at once both try, and the second fails.
     let row = sqlx::query!(
@@ -121,7 +121,8 @@ async fn create(req: Req) -> Answer {
         user.role.as_str(),
         user.version,
         req.session.is_settled(),
-        cuid(),
+        // No id, no row: what cannot be stored is an error once the slug is known to be free.
+        body.is_storable().then(cuid),
         text("slug"),
         text("name"),
         text("hypothesis"),
@@ -156,7 +157,7 @@ async fn create(req: Req) -> Answer {
 
 async fn change(req: Req) -> Answer {
     let body = parsed(&CHANGES, &req.body)?;
-    let text = |key| body.get(key).and_then(Js::as_str);
+    let text = |key| body.get(key).and_then(Js::as_str).map(js::storable);
     let (user, status) = (req.user()?, text("status"));
     let row = sqlx::query!(
         r#"WITH before AS (
@@ -167,7 +168,8 @@ async fn change(req: Req) -> Answer {
                "trafficSplit" = COALESCE($8, x."trafficSplit"), name = COALESCE($9, x.name),
                hypothesis = COALESCE($10, x.hypothesis), metric = COALESCE($11, x.metric),
                "completedAt" = CASE WHEN $6 = 'completed' THEN COALESCE(x."completedAt", $12)
-                                    ELSE x."completedAt" END
+                                    ELSE x."completedAt" END,
+               "createdBy" = CASE WHEN $13 THEN x."createdBy" END
            FROM before WHERE x.id = before.id
            RETURNING before.status AS before, x.id, x.slug, x.name, x.hypothesis, x.metric,
                      x.status, x."trafficSplit", x."createdBy", x."createdAt" AS "createdAt: Date",
@@ -183,7 +185,9 @@ async fn change(req: Req) -> Answer {
         text("name"),
         text("hypothesis"),
         text("metric"),
-        Date::now().0
+        Date::now().0,
+        // Nobody's experiment is an error, but only once there is one.
+        body.is_storable()
     );
     let Some(row) = req.proven(row.fetch_optional(&req.app.db)).await? else {
         return refuse(404, NOT_FOUND);
@@ -310,14 +314,17 @@ async fn event(req: Req) -> Answer {
         user.version,
         req.session.is_settled(),
         req.params.get("slug"),
-        cuid(),
-        body.get("eventName").and_then(Js::as_str),
+        // No id, no row: what cannot be stored is an error once the experiment is found.
+        body.is_storable().then(cuid),
+        body.get("eventName").and_then(Js::as_str).map(js::storable),
         body.get("eventValue")
             .and_then(Js::as_f64)
             .filter(|value| value.is_finite())
             // -0 is 0 on its way through JSON.
             .map(|value| value + 0.0),
-        metadata.map(js::stringify_string),
+        metadata
+            .filter(|value| value.is_storable())
+            .map(js::stringify_string),
         Date::now().0
     );
     let Some(row) = req.proven(row.fetch_optional(&req.app.db)).await? else {

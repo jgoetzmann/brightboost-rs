@@ -215,12 +215,12 @@ pub async fn accept_invitation(req: Req) -> Answer {
             user.role.as_str(),
             user.version,
             req.session.is_settled(),
-            invite
+            js::storable(invite)
         )
         .fetch_optional(db);
         let found = req.proven(found).await;
         let Some(found) = found? else {
-            return refuse(404, NO_INVITE);
+            return no_invite(&req, invite).await;
         };
         let accepted = |already, cohortId| {
             Ok(Reply::ok(&Accepted {
@@ -274,7 +274,7 @@ pub async fn decline_invitation(req: Req) -> Answer {
     struct Declined {
         declined: bool,
     }
-    let user = req.user()?;
+    let (user, invite) = (req.user()?, req.params.get("id"));
     let declined = sqlx::query_scalar!(
         r#"UPDATE "PathwayInvite" i SET status = 'declined', "declinedAt" = $6
            FROM "User" me
@@ -287,11 +287,29 @@ pub async fn decline_invitation(req: Req) -> Answer {
         user.role.as_str(),
         user.version,
         req.session.is_settled(),
-        req.params.get("id"),
+        js::storable(invite),
         Date::now().0
     );
     match req.proven(declined.fetch_optional(&req.app.db)).await? {
         Some(_) => Ok(Reply::ok(&Declined { declined: true })),
-        None => refuse(404, NO_INVITE),
+        None => no_invite(&req, invite).await,
+    }
+}
+
+/// There is no such invitation to the caller. With an id that Postgres refuses to look for that is an
+/// error, but only for somebody who has an address to be invited at.
+async fn no_invite(req: &Req, invite: &str) -> Answer {
+    if js::is_storable(invite) {
+        return refuse(404, NO_INVITE);
+    }
+    let reachable = sqlx::query_scalar!(
+        r#"SELECT me.email <> '' AND (me."homeAccessEnabled" AND me."managedByParent"
+                  AND lower(me."parentEmail") = lower(me.email)) IS NOT TRUE AS "reachable"
+           FROM "User" me WHERE me.id = $1"#,
+        req.user()?.id
+    );
+    match reachable.fetch_optional(&req.app.db).await? {
+        Some(Some(true)) => Err(Stop::Unexpected("no id has a zero in it".to_owned())),
+        _ => refuse(404, NO_INVITE),
     }
 }

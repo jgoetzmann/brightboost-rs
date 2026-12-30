@@ -1,5 +1,6 @@
 //! The last stage: ETag and 304, `Vary`, and compression (compression 1.8).
 
+use std::cmp::Ordering;
 use std::fmt;
 use std::io::Write;
 use std::pin::Pin;
@@ -68,6 +69,8 @@ pub enum Encoding {
 }
 
 impl Encoding {
+    /// How many of `OFFERED` are preferred.
+    const PREFERRED: usize = 2;
     /// In the order the server offers them; the first two are preferred.
     const OFFERED: [(Self, &'static str); 4] = [
         (Self::Brotli, "br"),
@@ -85,45 +88,83 @@ impl Encoding {
     }
 }
 
-/// `Accept-Encoding` as negotiator 0.6.4 ranks it.
-fn negotiate(accept: Option<&str>) -> Encoding {
-    let Some(accept) = accept.filter(|a| !a.is_empty()) else {
-        return Encoding::Identity;
-    };
-    let mut specs: Vec<(String, f64)> = Vec::new();
-    for part in accept.split(',') {
-        let mut fields = part.split(';');
-        let name = fields.next().unwrap_or_default().trim();
-        if name.is_empty() || name.contains(char::is_whitespace) {
-            continue;
+/// One entry of `Accept-Encoding`.
+#[derive(Clone, Copy)]
+struct Wish<'a> {
+    name: &'a str,
+    q: f64,
+}
+
+impl<'a> Wish<'a> {
+    fn parse(entry: &'a str) -> Option<Self> {
+        let (name, parameters) = match entry.split_once(';') {
+            Some((name, parameters)) => (name, Some(parameters)),
+            None => (entry, None),
+        };
+        let name = js::trim(name);
+        if name.is_empty() || name.contains(js::is_js_space) {
+            return None;
         }
-        let q = fields
-            .map(str::trim)
-            .find_map(|f| f.strip_prefix("q="))
-            .map_or(1.0, |q| q.trim().parse().unwrap_or(f64::NAN));
-        specs.push((name.to_ascii_lowercase(), q));
+        let q = parameters
+            .into_iter()
+            .flat_map(|parameters| parameters.split(';'))
+            .map(|parameter| {
+                let mut halves = js::trim(parameter).split('=');
+                (halves.next(), halves.next())
+            })
+            .find(|(key, _)| *key == Some("q"))
+            .map_or(1.0, |(_, q)| js::parse_float(q.unwrap_or_default()));
+        Some(Self { name, q })
     }
-    if !specs
-        .iter()
-        .any(|(name, _)| name == "identity" || name == "*")
-    {
-        let lowest = specs
+}
+
+/// `Accept-Encoding` as negotiator 0.6.4 ranks it.
+fn negotiate(accept: &str) -> Encoding {
+    let mut wishes: Vec<Wish> = accept.split(',').filter_map(Wish::parse).collect();
+    let says = |wish: &Wish, name: &str| wish.name.eq_ignore_ascii_case(name);
+    if !wishes.iter().any(|w| says(w, "identity") || w.name == "*") {
+        let q = wishes
             .iter()
-            .map(|(_, q)| if *q == 0.0 || q.is_nan() { 1.0 } else { *q })
+            .map(|wish| wish.q)
+            .filter(|q| *q != 0.0 && !q.is_nan())
             .fold(1.0, f64::min);
-        specs.push(("identity".to_owned(), lowest));
+        wishes.push(Wish {
+            name: "identity",
+            q,
+        });
     }
-    let quality = |name: &str| {
-        let named = specs.iter().find(|(n, _)| n == name);
-        named
-            .or_else(|| specs.iter().find(|(n, _)| n == "*"))
-            .map_or(0.0, |(_, q)| *q)
+    // For each encoding its own entries come before `*`, then the highest q counts, then the last entry.
+    let choose = |name: &str| {
+        let mut found: Option<(bool, f64, usize)> = None;
+        for (at, wish) in wishes.iter().enumerate() {
+            let exact = says(wish, name);
+            if !exact && wish.name != "*" {
+                continue;
+            }
+            let beats = |(e, q, _): (bool, f64, usize)| match e == exact {
+                true => wish.q.partial_cmp(&q) != Some(Ordering::Less),
+                false => exact,
+            };
+            if found.is_none_or(beats) {
+                found = Some((exact, wish.q, at));
+            }
+        }
+        found
     };
-    let mut best = (Encoding::Identity, 0.0);
-    for (encoding, name) in Encoding::OFFERED {
-        let q = quality(name);
-        if q > best.1 {
-            best = (encoding, q);
+    // The two preferred ones win a tie, in their order. The others go by how they were named, then by
+    // which was named first.
+    let mut best = (Encoding::Identity, 0.0, (0, false, 0));
+    for (place, (encoding, name)) in Encoding::OFFERED.into_iter().enumerate() {
+        let Some((exact, q, at)) = choose(name).filter(|(_, q, _)| *q > 0.0) else {
+            continue;
+        };
+        let rank = if place < Encoding::PREFERRED {
+            (place, false, 0)
+        } else {
+            (Encoding::PREFERRED, !exact, at)
+        };
+        if q > best.1 || (q == best.1 && rank < best.2) {
+            best = (encoding, q, rank);
         }
     }
     best.0
@@ -131,7 +172,12 @@ fn negotiate(accept: Option<&str>) -> Encoding {
 
 fn accepted(request: &HeaderMap) -> Encoding {
     let accept = request.get(header::ACCEPT_ENCODING);
-    negotiate(accept.and_then(|v| v.to_str().ok()))
+    let bytes = accept.map_or(&b""[..], HeaderValue::as_bytes);
+    // Node reads a header as Latin-1.
+    match std::str::from_utf8(bytes) {
+        Ok(text) if text.is_ascii() => negotiate(text),
+        _ => negotiate(&bytes.iter().map(|b| char::from(*b)).collect::<String>()),
+    }
 }
 
 /// A body kept in memory. Its ETag and compressed forms are made once.
@@ -559,19 +605,30 @@ mod tests {
     #[test]
     fn encodings_are_ranked_as_negotiator_ranks_them() {
         for (accept, want) in [
-            (None, Encoding::Identity),
-            (Some(""), Encoding::Identity),
-            (Some("gzip, deflate, br"), Encoding::Brotli),
-            (Some("gzip, deflate, br, zstd"), Encoding::Brotli),
-            (Some("gzip;q=1.0, br;q=0.5"), Encoding::Gzip),
-            (Some("deflate, gzip"), Encoding::Gzip),
-            (Some("deflate"), Encoding::Deflate),
-            (Some("*"), Encoding::Brotli),
-            (Some("*;q=0.5, gzip"), Encoding::Gzip),
-            (Some("identity"), Encoding::Identity),
-            (Some("br;q=0"), Encoding::Identity),
-            (Some("zstd"), Encoding::Identity),
-            (Some("identity, gzip;q=0.5"), Encoding::Identity),
+            ("", Encoding::Identity),
+            ("gzip, deflate, br", Encoding::Brotli),
+            ("gzip, deflate, br, zstd", Encoding::Brotli),
+            ("gzip;q=1.0, br;q=0.5", Encoding::Gzip),
+            ("deflate, gzip", Encoding::Gzip),
+            ("deflate", Encoding::Deflate),
+            ("*", Encoding::Brotli),
+            ("*;q=0.5, gzip", Encoding::Gzip),
+            ("identity", Encoding::Identity),
+            ("br;q=0", Encoding::Identity),
+            ("zstd", Encoding::Identity),
+            ("identity, gzip;q=0.5", Encoding::Identity),
+            ("gzip;q=0.5, gzip", Encoding::Gzip),
+            ("*;q=0, gzip;q=0, *", Encoding::Brotli),
+            ("*, br;q=0", Encoding::Gzip),
+            ("identity, deflate", Encoding::Identity),
+            ("deflate, identity", Encoding::Deflate),
+            ("identity, br;q=0, gzip;q=0, *", Encoding::Identity),
+            ("br;q=0, gzip;q=0, *", Encoding::Deflate),
+            ("identity;q=0.4, gzip;q=0.5x", Encoding::Gzip),
+            ("gzip;q", Encoding::Identity),
+            ("gzip;", Encoding::Gzip),
+            ("gzip;Q=0", Encoding::Gzip),
+            ("gzip br", Encoding::Identity),
         ] {
             assert_eq!(negotiate(accept), want, "{accept:?}");
         }

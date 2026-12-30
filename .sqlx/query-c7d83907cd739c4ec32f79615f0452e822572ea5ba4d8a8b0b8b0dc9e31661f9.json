@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH before AS (\n             SELECT id, status FROM \"Experiment\" WHERE id = $5 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3)))\n           UPDATE \"Experiment\" x\n           SET status = COALESCE($6, x.status), conclusion = COALESCE($7, x.conclusion),\n               \"trafficSplit\" = COALESCE($8, x.\"trafficSplit\"), name = COALESCE($9, x.name),\n               hypothesis = COALESCE($10, x.hypothesis), metric = COALESCE($11, x.metric),\n               \"completedAt\" = CASE WHEN $6 = 'completed' THEN COALESCE(x.\"completedAt\", $12)\n                                    ELSE x.\"completedAt\" END\n           FROM before WHERE x.id = before.id\n           RETURNING before.status AS before, x.id, x.slug, x.name, x.hypothesis, x.metric,\n                     x.status, x.\"trafficSplit\", x.\"createdBy\", x.\"createdAt\" AS \"createdAt: Date\",\n                     x.\"completedAt\" AS \"completedAt: Date\", x.conclusion",
+  "query": "WITH before AS (\n             SELECT id, status FROM \"Experiment\" WHERE id = $5 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3)))\n           UPDATE \"Experiment\" x\n           SET status = COALESCE($6, x.status), conclusion = COALESCE($7, x.conclusion),\n               \"trafficSplit\" = COALESCE($8, x.\"trafficSplit\"), name = COALESCE($9, x.name),\n               hypothesis = COALESCE($10, x.hypothesis), metric = COALESCE($11, x.metric),\n               \"completedAt\" = CASE WHEN $6 = 'completed' THEN COALESCE(x.\"completedAt\", $12)\n                                    ELSE x.\"completedAt\" END,\n               \"createdBy\" = CASE WHEN $13 THEN x.\"createdBy\" END\n           FROM before WHERE x.id = before.id\n           RETURNING before.status AS before, x.id, x.slug, x.name, x.hypothesis, x.metric,\n                     x.status, x.\"trafficSplit\", x.\"createdBy\", x.\"createdAt\" AS \"createdAt: Date\",\n                     x.\"completedAt\" AS \"completedAt: Date\", x.conclusion",
   "describe": {
     "columns": [
       {
@@ -149,7 +149,8 @@
         "Text",
         "Text",
         "Text",
-        "Timestamp"
+        "Timestamp",
+        "Bool"
       ]
     },
     "nullable": [
@@ -167,5 +168,5 @@
       true
     ]
   },
-  "hash": "1145bc624ea63c81153397fa401c36eb53d2cfc6df67345dff416eadcf4dc043"
+  "hash": "c7d83907cd739c4ec32f79615f0452e822572ea5ba4d8a8b0b8b0dc9e31661f9"
 }

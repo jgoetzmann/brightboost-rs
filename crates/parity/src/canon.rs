@@ -8,6 +8,7 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     sync::{Arc, LazyLock},
+    time::Duration,
 };
 
 use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
@@ -16,6 +17,8 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 /// Prisma, the server and Postgres each round to a millisecond on their own.
 const SLACK_MS: i64 = 1;
+/// Two requests are this far apart, so that a time is in the window of one of them only.
+pub(crate) const APART: Duration = Duration::from_millis(3);
 /// A time this close to a request, but outside, is reported with its distance. It is a difference all
 /// the same, unless the other server is off by as much.
 const NEAR_MS: i64 = 100;

@@ -3,7 +3,7 @@
 //!
 //! Teachers' browsers send `2026-12-24`. The rest is here because Node took it.
 
-use crate::js::{Js, to_string};
+use crate::js::{Js, lossy, to_string};
 
 const MS_PER_SECOND: i64 = 1000;
 const MS_PER_MINUTE: i64 = 60 * MS_PER_SECOND;
@@ -302,7 +302,9 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 }
 
 fn parse(text: &str) -> Option<i64> {
-    let mut scanner = Scanner::new(text);
+    // V8 takes a zero for the end of the text, but not half a character.
+    let text = lossy(text);
+    let mut scanner = Scanner::new(text.split('\0').next().unwrap_or_default());
     let mut parsed = Parsed::default();
     let first = iso(&mut scanner, &mut parsed)?;
     if first != Token::End {
@@ -497,6 +499,12 @@ mod tests {
         for line in table.lines().filter(|line| !line.starts_with('#')) {
             let (want, text) = line.split_once('\t').expect("two columns");
             assert_eq!(date_ms(&text.into()), want.parse().ok(), "{text:?}");
+            let ended = format!("{text}\0 1");
+            assert_eq!(
+                date_ms(&ended.into()),
+                want.parse().ok(),
+                "{text:?} and a zero"
+            );
         }
     }
 }

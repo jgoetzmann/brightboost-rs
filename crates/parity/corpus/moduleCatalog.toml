@@ -60,12 +60,16 @@ step = [
   { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-sky-shield", orderIndex = 2147483648 }, expect = 500 },
   { sql = """UPDATE "ClassModuleAssignment" SET "orderIndex" = 2147483647 WHERE id = '{{third}}'""" },
   { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-waterworks" }, expect = 500 },
+  # The last place there is: what is assigned already keeps its own and needs no other.
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-fast-lane" }, expect = 201 },
   # Which refusal comes first: the class, the variant, its band, then whether it can be played.
   { post = ["/api/teacher/courses/px-gone/module-assignments", "/api/teacher/courses/px-theirs/module-assignments"], json = { moduleVariantId = "nope" }, expect = 404 },
   { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "nope" }, expect = 404 },
   { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "px-v-3" }, expect = 400, but = [{}, { moduleVariantId = "{{k2_variant}}" }] },
   { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "px-v-2" }, expect = 409, but = [{}, { moduleVariantId = "px-v-4" }, { moduleVariantId = "px-v-5" }, { moduleVariantId = "px-v-d" }] },
   { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "classroom-g35-sky-shield" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  # A place that no column holds is an error only where it would be stored.
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "nope", orderIndex = 2147483648 }, as = { teacher = 404, other_teacher = 404 } },
 ]
 
 [[scenario]]
@@ -92,6 +96,7 @@ step = [
   { put = "/api/teacher/courses/px-full/module-assignments/px-ma-1", json = { orderIndex = 2147483648 }, expect = 500 },
   { put = ["/api/teacher/courses/px-full/module-assignments/px-ma-6", "/api/teacher/courses/px-small/module-assignments/px-ma-1", "/api/teacher/courses/px-gone/module-assignments/px-ma-1", "/api/teacher/courses/px-full/module-assignments/nope"], json = { orderIndex = 1 }, expect = 404 },
   { put = "/api/teacher/courses/px-full/module-assignments/px-ma-1", json = { orderIndex = 1 }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  { put = "/api/teacher/courses/px-full/module-assignments/px-ma-1", json = { orderIndex = "<raw:1e21>" }, as = { other_teacher = 404, teacher = 500 } },
   { delete = ["/api/teacher/courses/px-full/module-assignments/px-ma-6", "/api/teacher/courses/px-full/module-assignments/nope", "/api/teacher/courses/px-gone/module-assignments/px-ma-1"], expect = 404 },
   { delete = "/api/teacher/courses/px-full/module-assignments/px-ma-1", as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
   { delete = ["/api/teacher/courses/px-full/module-assignments/px-ma-1", "/api/teacher/courses/px-full/module-assignments/px-ma-4"], expect = 200 },
