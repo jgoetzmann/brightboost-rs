@@ -124,6 +124,18 @@ step = [
   { together = [{ put = "/api/teacher/courses/px-full/module-assignments/px-ma-5", json = { orderIndex = 3 } }], hold = """DELETE FROM "ClassModuleAssignment" WHERE id = 'px-ma-5'""", keep = true, statuses = { 500 = 1 } },
 ]
 
+# Postgres plans the first uses of a statement on a connection with their values, later ones without.
+[[scenario]]
+name = "a position that is too large, on a server that has answered nothing yet"
+own = true
+as = "teacher"
+step = [
+  { put = "/api/teacher/courses/px-full/module-assignments/nope", json = { orderIndex = 2147483648 }, expect = 404 },
+  { post = "/api/teacher/courses/px-empty/module-assignments", json = { moduleVariantId = "nope", orderIndex = 2147483648 }, expect = 404 },
+  { put = "/api/teacher/courses/px-full/module-assignments/px-ma-1", json = { orderIndex = 2147483648 }, expect = 500 },
+  { get = "/api/teacher/courses/px-full/module-assignments", expect = 200 },
+]
+
 [[scenario]]
 name = "changing assigned modules without the table"
 as = "teacher"
