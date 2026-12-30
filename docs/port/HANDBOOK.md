@@ -21,47 +21,184 @@ Checked only at port-back, by that person:
 
 ## Porting one step over
 
-Each step is a series of pull requests that upstream can merge, run and revert without the next one.
+Each step is a series of pull requests that upstream can merge, run and revert without the next one. All four were
+rehearsed on 2026-12-30 with the commands below, on a clone of upstream at `f3d473c`. Not tried there: the images, the
+browser tests, and the jobs on GitHub's machines.
 
-1. **Freeze.** Merge upstream into the fork. `cargo bright sync` must report no ported route changed since.
+1. **Freeze.** Merge upstream into the fork. `cargo bright sync <the commit you merged>` must name no route.
 2. **Prove.** Run the step's gate on that commit and copy the results into the record below. Results from an
    older commit do not count.
 3. **Ask.** Open an upstream issue with the record, the cost to maintain, and the undo steps. Wait for the
    owner's decision there.
-4. **Port.** Branch from upstream `main` and bring over only the paths in the table. No plan documents:
+4. **Port.** Branch from upstream `main` and run the step's [commands](#the-commands). No plan documents:
    upstream's rules keep those out, so the pull request body carries the summary.
 5. **Prove again** on the upstream branch, in upstream's CI. A green fork proves the fork.
 6. **Watch** for the days listed, then sign the record.
+7. **Tell the fork** before the next step, or its next freeze ends in some hundred conflicts. In the fork, run
+   `git merge step^1`, then `git merge -s ours step`, where `step` is the commit on upstream's `main` that merged the
+   step.
 
-| Step | Paths upstream takes                                                                                                                         | Their deploy changes                                                                                    | Watch                    | Undo                                                  |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------- |
-| 1    | `Cargo.*`, `rust-toolchain.toml`, `deny.toml`, `crates/{engine,shared,parity,scans,tools}`, `port/routes.toml`, the `rust` and `parity` jobs | None                                                                                                    | None: nothing calls it   | Revert the merge                                      |
-| 2    | `crates/server`, `Dockerfile`                                                                                                                | The Rust service takes the public port; Node becomes private at `NODE_UPSTREAM`                         | 7 days                   | Set the routes to `node`, or point the domain at Node |
-| 3    | The rest of `crates/server`, `crates/tools`, `migrations/`                                                                                   | `release` replaces `predeploy.sh`; mail, Slack, PostHog and donation variables move to the Rust service | 14 days                  | Set the group to `node`                               |
-| 4    | Removal of `backend/`, Prisma, `NODE_UPSTREAM`; `shared/` as `src/shared`; `CLAUDE.md`; the docs trim                                        | One service                                                                                             | 14 days before, 14 after | Redeploy the kept Node image                          |
+| Step | From      | What upstream takes                                                                    | Their deploy changes                                                                           | Watch                    | Undo                                                              |
+| ---- | --------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------- |
+| 1    | `29bb072` | The engine in Rust, the harness, the rules as tests, the `rust` and `parity` jobs      | None                                                                                           | None: nothing calls it   | Revert the merge                                                  |
+| 2    | `78ffae6` | The whole server, `migrations/`, `seed/`, the newer harness, the image and its job     | The Rust service takes the public port; Node becomes private; `NODE_ROUTES` keeps step 3 there | 7 days                   | `NODE_ROUTES`, or point the domain at Node                        |
+| 3    | `78ffae6` | CI runs the browser tests against the Rust server                                      | `NODE_ROUTES` empty; mail, Slack and PostHog variables on the Rust service too                 | 14 days                  | `NODE_ROUTES`                                                     |
+| 4    | `main`    | The fork's whole tree without `docs/port`: Node, Prisma, the proxy and the old docs go | One service                                                                                    | 14 days before, 14 after | Deploy the images of step 3 again, with `NODE_UPSTREAM` as it was |
+
+**Why these commits.** `29bb072` is the last one without the server. `main` has no proxy, so steps 2 and 3 come from the
+last commit that has it, on which every check was green. The server came to the fork in one piece, and its migrations and
+its seed are compiled into it. So step 2 brings the code of step 3 too, and what step 3 turns on is a setting.
+
+**Reverting the merge** of any of the four gave the tree before it back, to the byte.
+
+**What to know before**
+
+- _While both servers are there,_ a change to a Node source is red in `cargo bright sync` until it is ported, and a
+  migration goes to `migrations/` and to both of Prisma's folders. If upstream changed a route after `f3d473c`, the server
+  of `78ffae6` does not have that: port it on the branch of step 2, or leave the route in `NODE_ROUTES`.
+- _Step 3 renames the checks._ Upstream requires `build-and-test`, `db-check` and `e2e-flows`. Two of them are
+  gone then, and the third in step 4. An admin has to require `ci-ok` instead, or nothing can be merged, this pull request
+  included.
+- _Step 4 changes the server too._ Pull requests #33 to #44 came after `78ffae6`: fixes, faster reads, and the deliberate
+  changes in `port/differences.md`. Name them in the pull request.
+- _Pages come from Node_ while `NODE_UPSTREAM` is set, also when the Rust image has the client. Give the Rust service
+  the `SERVE_FRONTEND` that Node has. If only Node has it, `/` answers `{"status":"ok","service":"backend"}` instead of
+  the first page.
+- _Donations are read in step 2:_ `DONATION_CAMPAIGN_ID`, `DONATION_SYNC_START` and `DONATION_CHECKOUT_URL` go on both
+  services then.
+- _Node keeps all its variables_ until step 4. Without them the undo has no mail.
+
+### Who answers a route
+
+Two variables of the Rust service decide it, at its start. Only the server of steps 2 and 3 reads them. The `state` in
+`port/routes.toml` is a note: no server reads it.
+
+| Variable        | Example                                          | What it does                                                                    |
+| --------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `NODE_UPSTREAM` | `http://node.railway.internal:3000`              | Where Node is. `http://` only. What the Rust server does not own goes there     |
+| `NODE_ROUTES`   | `POST /api/login,GET /api/classes/by-code/:code` | Routes handed back to Node, or `*`. Empty: the Rust server answers all it knows |
+
+An entry is the method, a space, and the path as `port/routes.toml` writes it, `:names` included. Commas separate
+entries. One that matches nothing is ignored without a word.
+
+In step 2 Node keeps the 87 routes of step 3, and two reads that share a rate limit with them. Without those two, each
+server counts for itself and allows the limit twice:
+
+```bash
+{
+  sed -nE 's/.*method = "([A-Z]+)", path = "([^"]+)", step = 3,.*/\1 \2/p' port/routes.toml
+  echo "GET /api/auth/home-access/invite/:token"
+  echo "GET /api/pathways/enroll/preview"
+} | paste -sd, -
+```
+
+With this list the corpus found no difference in 11,081 requests. With `*` only `/context` differed: it answers 404,
+because the proxy never passes it on. To hand back everything and keep `/context`, name every route but that one:
+
+```bash
+sed -nE 's/.*method = "([A-Z]+)", path = "([^"]+)", step.*/\1 \2/p' port/routes.toml | grep -v ' /context$' | paste -sd, -
+```
+
+### The commands
+
+In a clone of upstream, on a clean `main`, after `npm ci`. Each step is a branch from the `main` that has the step before.
+
+```bash
+one=29bb072 two=78ffae6 base=f3d473c
+pages=https://github.com/jgoetzmann/brightboost-rs/blob/main/docs/port
+git fetch --no-tags https://github.com/jgoetzmann/brightboost-rs main
+fork=$(git rev-parse FETCH_HEAD)
+
+# Files upstream does not have; and what the fork changed in files that upstream has.
+take() { git checkout "$1" -- "${@:2}"; }
+change() { git diff --binary "$1" "$2" -- "${@:3}" | git apply --index --3way; }
+# The plan pages stay in the fork, and `npm run docs:check` refuses a dead link.
+links() {
+  git grep -lE '\]\([^):]*port/(PLAN|EVIDENCE|HANDBOOK|UPSTREAM)\.md' -- '*.md' | while read -r file; do
+    sed -i -E "s#\]\([^):]*port/(PLAN|EVIDENCE|HANDBOOK|UPSTREAM)\.md#]($pages/\1.md#g" "$file"
+    npx prettier --write "$file"
+  done
+}
+```
+
+Step 1. Upstream's `docs/agents` has a page that `doc_headers.rs` refuses, so that rule waits for step 4.
+
+```bash
+take $one .cargo .github/actions/node-deps .github/workflows/{parity,rust}.yml Cargo.{toml,lock} clippy.toml \
+  deny.toml rust-toolchain.toml crates docs/repository-secrets.md port
+change $base $one .gitignore
+git rm -f crates/scans/tests/doc_headers.rs
+links
+```
+
+Step 2. `BB_NODE_REF` makes CI compare with the Node server of the same commit, not with the fork's.
+
+```bash
+take $two .github/workflows/{image,parity,rust}.yml .prettierignore .sqlx Cargo.{toml,lock} Dockerfile \
+  Dockerfile.dockerignore crates/{parity,server,tools} crates/scans/tests/ledger.rs deny.toml \
+  docs/repository-secrets.md migrations port scripts/check-image.sh seed
+change $base $two scripts/docs-check.mjs vitest.config.ts
+sed -i -E -e '/^  # (The last commit before the port|the merge of this)/d' \
+  -e 's/^  BB_NODE_REF: .*/  BB_NODE_REF: HEAD/' .github/workflows/parity.yml
+links
+```
+
+Step 3. `package.json` takes one commit's change only: the rest of it belongs to step 4.
+
+```bash
+take $two scripts/ci-changes.sh scripts/__tests__/ci-changes.test.ts crates/scans/tests/secrets_page.rs
+change $base $two .github/workflows/ci-cd.yml cypress/e2e/activity-complete.cy.ts scripts/ci-required-steps.json \
+  scripts/__tests__/verify-ci-step-presence.test.ts
+change $two^ $two package.json
+```
+
+Step 4. If the first line says STOP, the fork lacks something that upstream has, and its tree would take that away: tell
+the fork of steps 1 to 3, or freeze again. The edits after it name upstream's own last commit with Node, and remove what
+the tests and `CLAUDE.md` say of `docs/port`.
+
+```bash
+git merge-base --is-ancestor main "$fork" || echo "STOP: the fork lacks commits of main"
+git rm -rq . && take "$fork" . && git rm -rqf docs/port
+sed -i "s/^const NODE_FINAL: &str = .*/const NODE_FINAL: \&str = \"$(git rev-parse main)\";/" crates/tools/src/node.rs
+sed -i -e '/"docs\/port\//d' -e 's/(&str, &str); 16\]/(\&str, \&str); 15]/' crates/scans/tests/node_is_gone.rs
+perl -0pi -e 's/ `docs\/port\/PLAN\.md`: the\s+current step\.//' CLAUDE.md
+links
+```
+
+Then `git diff "$fork"` shows these edits, the links, and the four pages of `docs/port`. Anything else is a mistake.
 
 ## Cutover runbook
 
 For upstream, by someone with access. Rehearse it locally first, start to finish, undo included. Pick a time outside school hours.
 
-It is run on the release built from commit `78ffae6`, the last that has both servers; its tag is to be `node-final`. A
-later release has no proxy and reads neither `NODE_UPSTREAM` nor `NODE_ROUTES`: deploy one only when the 14 days after
-are over, and to undo from there, deploy `78ffae6` again first. It finds every migration it needs already run.
+It is run on commit `78ffae6`, the last that has both servers; its tag is to be `node-final`. In upstream that is the
+commit that merged step 3. Two images are built from it, and both are kept:
+
+| Image | From                 | What it is                                        |
+| ----- | -------------------- | ------------------------------------------------- |
+| Rust  | `Dockerfile`         | The Rust server with the client. It has the proxy |
+| Node  | `Dockerfile.backend` | The Node server: what `NODE_UPSTREAM` points at   |
+
+A later release has no proxy and reads neither `NODE_UPSTREAM` nor `NODE_ROUTES`: deploy one only when the 14 days after
+are over, and to undo from there, deploy both images of `78ffae6` again first. They find every migration they need
+already run.
 
 **Before**
 
-- [ ] Every line of `port/routes.toml` has said `rust` for 14 days, with no unexplained parity difference.
+- [ ] The Rust service has run for 14 days with `NODE_ROUTES` empty, with no unexplained parity difference. Read it in the
+      service's settings: `port/routes.toml` does not say what runs, and on `main` it has no `state`.
 - [ ] A backup from today is restored to a scratch database, and the read corpus passes against it. Its id is in the record.
-- [ ] The image of `78ffae6` is built and tagged `node-final`, starts, and answers `/api/ready`.
+- [ ] Both images of `78ffae6` are built and kept, start, and answer `/api/ready`. The Node image is tagged `node-final`.
+- [ ] The undo was rehearsed in a checkout of `78ffae6`: `cargo build --release --package brightboost-server`, then
+      `BB_NODE_REF=HEAD cargo bright undo`. On `main` the command swaps whole servers and does not try the two variables.
 - [ ] No migration is pending, and none that removes or renames anything is planned for 90 days.
 - [ ] Two people are present: one runs it, one watches and may call it off.
 
 **During**
 
 1. Note the time, both image digests, and the error rate and p99 of the last hour.
-2. See that no route depends on Node: at the deployed commit `grep -c 'state = "node"' port/routes.toml` prints 0, and
-   the service has no `NODE_ROUTES`. Then set `NODE_UPSTREAM` empty. The server does not warn about a route that is
-   still handed back: it answers it as an unknown path, with 404 and nothing in the log, and `/health` and `/context`
+2. See that the service has no `NODE_ROUTES`, then set `NODE_UPSTREAM` empty. The server does not warn about a route that
+   is still handed back: it answers it as an unknown path, with 404 and nothing in the log, and `/health` and `/context`
    with 200 and the client's page where it serves the client. A 502 means only that `NODE_UPSTREAM` is set and does
    not answer.
 3. Run `cargo bright verify <url>`: sign in as each role, read, complete an activity on a test account, check
@@ -77,8 +214,9 @@ are over, and to undo from there, deploy `78ffae6` again first. It finds every m
 - p99 above Node's for 10 minutes.
 
 **To undo:** in one deploy, restore `NODE_UPSTREAM` and set `NODE_ROUTES=*`; the second without the first answers
-everything with 404. Confirm that `/api/ready` says `ready`, then run
-`cargo bright verify` again. `cargo bright undo` rehearses it on this machine while learners finish activities. Tokens stay valid and rows need no conversion. Reward errors are repaired from
+everything with 404. `/context` answers 404 with both: if something reads it, use
+[the list instead of `*`](#who-answers-a-route). Confirm that `/api/ready` says `ready`, then run
+`cargo bright verify` again. Tokens stay valid and rows need no conversion. Reward errors are repaired from
 `Progress`, which holds the truth, with `cargo bright ledger check`, never by hand.
 
 ## After it is done
