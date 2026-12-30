@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO \"Progress\" (id, \"studentId\", \"activityId\", \"moduleSlug\", status, \"timeSpentS\",\n                                   \"updatedAt\")\n           SELECT $3 || lpad(to_hex(e.n), 4, '0'), p.id, s.activity, s.module, 'COMPLETED',\n                  s.\"timeSpentS\", $4::timestamp + e.n * interval '1 millisecond'\n           FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),\n                json_to_record(e.row) AS s(student text, activity text, module text, \"timeSpentS\" int)\n           JOIN json_each_text($2::text::json) AS p(name, id) ON p.name = s.student\n           ORDER BY e.n\n           ON CONFLICT (\"studentId\", \"activityId\") DO UPDATE\n           SET status = EXCLUDED.status, \"timeSpentS\" = EXCLUDED.\"timeSpentS\",\n               \"updatedAt\" = EXCLUDED.\"updatedAt\"",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "187353689a6391c3854a4516d16d0c08e1bea9d8d24212e1806dacf25b43cf3c"
+}

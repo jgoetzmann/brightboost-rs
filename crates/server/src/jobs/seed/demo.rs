@@ -1,6 +1,9 @@
 //! The demo accounts, their classes and what they have done so far. A person is named by their
 //! email, or by their id where they have none, throughout `seed/demo.json`; a class and a cohort by
 //! their join code.
+//!
+//! A list sorted by time needs rows of different times. Node wrote one row after another; a statement
+//! here writes a table at once, and puts what such a list shows a millisecond apart.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
@@ -194,7 +197,7 @@ pub async fn courses(
              INSERT INTO "Course" (id, name, "joinCode", "teacherId", "gradeBand", "createdAt",
                                    "updatedAt")
              SELECT $3 || lpad(to_hex(s.n), 4, '0'), s.name, s."joinCode", s.owner, s."gradeBand",
-                    $4, $4
+                    $4::timestamp + s.n * interval '1 millisecond', $4
              FROM s WHERE NOT EXISTS (SELECT 1 FROM "Course" c WHERE c."joinCode" = s."joinCode")
              ORDER BY s.n
              RETURNING "joinCode", id)
@@ -222,7 +225,7 @@ pub async fn classwork(
         r#"INSERT INTO "Progress" (id, "studentId", "activityId", "moduleSlug", status, "timeSpentS",
                                    "updatedAt")
            SELECT $3 || lpad(to_hex(e.n), 4, '0'), p.id, s.activity, s.module, 'COMPLETED',
-                  s."timeSpentS", $4
+                  s."timeSpentS", $4::timestamp + e.n * interval '1 millisecond'
            FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),
                 json_to_record(e.row) AS s(student text, activity text, module text, "timeSpentS" int)
            JOIN json_each_text($2::text::json) AS p(name, id) ON p.name = s.student
@@ -263,7 +266,8 @@ pub async fn classwork(
              (id, "studentId", "gameKey", "bestScore", "lastScore", "bestStreak",
               "bestRoundsCompleted", "playCount", "firstPlayedAt", "lastPlayedAt")
            SELECT $3 || lpad(to_hex(e.n), 4, '0'), p.id, s."gameKey", s."bestScore", s."lastScore",
-                  s."bestStreak", s."bestRoundsCompleted", s."playCount", $4, $4
+                  s."bestStreak", s."bestRoundsCompleted", s."playCount", $4,
+                  $4::timestamp + e.n * interval '1 millisecond'
            FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),
                 json_to_record(e.row) AS s(student text, "gameKey" text, "bestScore" int,
                   "lastScore" int, "bestStreak" int, "bestRoundsCompleted" int, "playCount" int)
@@ -501,7 +505,8 @@ async fn cohorts(tx: &mut PgConnection, now: Date, people: &Names) -> Result<Nam
                 "updatedAt")
              SELECT $3 || lpad(to_hex(s.n), 4, '0'), s.name, s.band, s."sitePartner", s.owner,
                     s."trackIds", s."joinCode", s.status, s.description, s."maxEnrollment",
-                    s."startDate", s."endDate", s.notes, $4, $4
+                    s."startDate", s."endDate", s.notes,
+                    $4::timestamp + s.n * interval '1 millisecond', $4
              FROM s
              WHERE NOT EXISTS (SELECT 1 FROM "PathwayCohort" c WHERE c."joinCode" = s."joinCode")
              ORDER BY s.n
