@@ -1,5 +1,5 @@
 > **Canonical for:** what the Rust port was measured to do, and where 40× is and is not reachable.
-> Last verified against code: 2026-12-29, upstream `f3d473c`.
+> Last verified against code: 2026-12-30, upstream `f3d473c`.
 
 # Evidence
 
@@ -8,9 +8,49 @@
 
 ## The whole server
 
-<!-- WHOLE-SERVER TABLE: from the final run, on the final commit, with the commit, the command and the raw numbers. -->
+Measured on b88ddf8, whose server is the one of `main` when this was written. The reads and the reward ran on GitHub's
+machine (4 cores of an AMD EPYC 9V45), in
+[this run](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52676200511); the rest on a 4-core machine that did
+nothing else.
 
-**Not measured yet.** The table of the final run goes here.
+| Measure                                           | Node            | Rust         | Gain                                                                          |
+| ------------------------------------------------- | --------------- | ------------ | ----------------------------------------------------------------------------- |
+| CPU of a read, 73 reads, 64 clients               | 147 to 8,632 µs | 14 to 326 µs | median 30.5×, highest 77.3×                                                   |
+| The same without the four below                   |                 |              | at least 17.9× (`/api/pathways/facilitator/reports/weekly`)                   |
+| CPU of the four that do almost nothing            | 147 to 197 µs   | 14 to 19 µs  | `/api/ready` 9.6×, `/health` 10.5×, `/api/donations/progress` 11.5×, `/` 9.6× |
+| Median time of a read, database beside the server |                 |              | median 15.2×, lowest 6.2×                                                     |
+| The same, 1 ms away                               |                 |              | median 5.6×, lowest 1.9×                                                      |
+| The same, 5 ms away                               |                 |              | median 5.5×, lowest 1.5×                                                      |
+| p99 of a read, database beside the server         |                 |              | median 12.8×, lowest 6.0×                                                     |
+| CPU of finishing an activity                      | 9,829 µs        | 289 µs       | 34.1×                                                                         |
+| Finishing an activity, p50 at 64 clients          | 289.2 ms        | 30.5 ms      | 9.5×                                                                          |
+| Login, p50 at 8 at once                           | 524 ms          | 125 ms       | 4.2×                                                                          |
+| Memory at rest / after load                       | 94 / 215 MB     | 25 / 58 MB   | 3.7× less after load                                                          |
+| Great Work engine, eight machines                 |                 |              | 91× to 384×                                                                   |
+| Statements of `/api/pathways/student/home`        | 5               | 2            |                                                                               |
+
+Four reads miss the gate of 15×. `/`, `/health`, `/api/ready` and `/api/donations/progress` do almost nothing, so
+what is left is the kernel's work for one request and one answer, about 70% of the CPU of `/health`. No median of any
+read was slower than Node's at 0, 1 or 5 ms to the database. The numbers of each read are in the description of the
+pull request that added this table. Of the 77 reads, 73 were measured: the other four limit how often one account may
+ask.
+
+How much is gained depends on the machine. These are all the runs of the finished server with every read. The first is
+the one above:
+
+| Where                                                                                                   | Node, median read | Rust, median read | Median gain | Lowest, without the four | Reward       |
+| ------------------------------------------------------------------------------------------------------- | ----------------- | ----------------- | ----------- | ------------------------ | ------------ |
+| [GitHub](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52676200511), AMD EPYC 9V45          | 2,691 µs          | 79 µs             | 30.5×       | 17.9×                    | 34.1×        |
+| [GitHub](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52672133095), processor not recorded | 3,233 µs          | 124 µs            | 26.2×       | 15.9×                    | 29.4×        |
+| Intel Xeon 2.30 GHz, one round                                                                          | 2,609 µs          | 55 µs             | 45.4×       | 22.0×                    | not measured |
+| The same, again                                                                                         | 2,524 µs          | 53 µs             | 46.6×       | 20.9×                    | not measured |
+
+```bash
+cargo bright bench --every --rounds 3 --gate 15                 # CPU, p50 and p99 of each read
+cargo bright bench --every --delay-ms 5 --gate 0                # medians with the database 5 ms away; also with 1
+cargo bright finishes --count 4000 --node-count 1000 --gate 25  # finishing an activity
+node crates/engine/bench/bench.mjs                              # the engine
+```
 
 ## The spike's question
 
