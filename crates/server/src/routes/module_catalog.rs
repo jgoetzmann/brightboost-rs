@@ -40,7 +40,9 @@ fn options() -> [(&'static str, Schema); 3] {
 
 /// How a module is assigned; what is not given stays as it is.
 struct Options {
-    /// One that is too large is an error where it is stored, after what is missing.
+    /// One that is too large is an error where it is stored, after what is missing. So the
+    /// statements read it from a row that was found: Postgres converts a parameter while it
+    /// plans the first uses of a statement, before it looks for anything.
     order: Option<i64>,
     locked: Option<bool>,
     /// `Some(None)` takes the date away.
@@ -487,7 +489,7 @@ async fn assign(req: Req) -> Answer {
         };
         let row = sqlx::query!(
             r#"WITH variant AS (
-                 SELECT v.*, f.key, f.title AS family,
+                 SELECT v.*, f.key, f.title AS family, $5::int8 AS place,
                         v.status = 'active' AND EXISTS (
                           SELECT 1 FROM "Module" m WHERE m.slug = v."moduleSlug" AND m.slug <> ''
                             AND m.published) AS playable
@@ -498,7 +500,7 @@ async fn assign(req: Req) -> Answer {
                    (id, "courseId", "moduleVariantId", "orderIndex", "isLocked", "dueAt",
                     "assignedAt")
                  SELECT $4, $1, v.id,
-                        COALESCE($5::int8,
+                        COALESCE(v.place,
                                  (SELECT "orderIndex" FROM "ClassModuleAssignment"
                                   WHERE "courseId" = $1 AND "moduleVariantId" = v.id),
                                  (SELECT max("orderIndex") + 1 FROM "ClassModuleAssignment"
@@ -506,7 +508,7 @@ async fn assign(req: Req) -> Answer {
                         COALESCE($6, false), $7, $9
                  FROM variant v WHERE v.band = $3 AND v.playable
                  ON CONFLICT ("courseId", "moduleVariantId") DO UPDATE
-                   SET "orderIndex" = COALESCE($5, a."orderIndex"),
+                   SET "orderIndex" = COALESCE((SELECT place FROM variant), a."orderIndex"),
                        "isLocked" = COALESCE($6, a."isLocked"),
                        "dueAt" = CASE WHEN $8 THEN $7 ELSE a."dueAt" END
                  RETURNING *)
@@ -637,12 +639,13 @@ async fn change(req: Req) -> Answer {
     let user = req.user()?;
     let row = sqlx::query!(
         r#"WITH found AS (
-             SELECT a.id FROM "ClassModuleAssignment" a JOIN "Course" c ON c.id = a."courseId"
+             SELECT a.id, $7::int8 AS place
+             FROM "ClassModuleAssignment" a JOIN "Course" c ON c.id = a."courseId"
              WHERE a.id = $6 AND c.id = $5 AND c."teacherId" = $1 AND ($4 OR EXISTS (
                SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))
            ), changed AS (
              UPDATE "ClassModuleAssignment" a
-             SET "orderIndex" = COALESCE($7::int8, a."orderIndex"),
+             SET "orderIndex" = COALESCE(found.place, a."orderIndex"),
                  "isLocked" = COALESCE($8, a."isLocked"),
                  "dueAt" = CASE WHEN $10 THEN $9 ELSE a."dueAt" END
              FROM found WHERE a.id = found.id RETURNING a.*)

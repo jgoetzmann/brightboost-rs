@@ -163,9 +163,10 @@ jobs:
           cargo bright traffic --minutes "$MINUTES" --shuffle --right rust --rust-bin target/debug/brightboost-server
           cargo bright traffic --minutes 10 --plant
 
-      # Slower, and seldom different from the run without one: main only.
+      # Every statement is new to Postgres there, so it plans each of them with its
+      # values. That has shown an error which the run without a pooler did not.
       - name: Node against Rust, both behind a pooler in transaction mode
-        if: matrix.run == 'rust' && github.event_name != 'pull_request'
+        if: matrix.run == 'traffic'
         run: cargo bright parity --pooler --right rust --rust-bin target/debug/brightboost-server
 
       - name: Finishes at once give every learner what they earned
