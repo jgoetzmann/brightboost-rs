@@ -325,7 +325,8 @@ async fn load(
 }
 
 /// One request for each ported read: of those the corpus sends to the untouched database, the one with
-/// the longest answer. Routes that let an account ask only so often are left out, and named.
+/// the longest answer. Routes that let an account ask only so often are left out, and named; any other
+/// read without a request is an error, or a changed case would take it out of the measurement unseen.
 async fn every(world: &World, node: &Server) -> Result<Vec<(String, String, String)>> {
     let ledger = Ledger::load(&root()?)?;
     let scenarios = corpus::load(&root()?, &ledger)?;
@@ -336,19 +337,23 @@ async fn every(world: &World, node: &Server) -> Result<Vec<(String, String, Stri
         .iter()
         .filter(|r| r.method == "GET" && r.step == READS)
     {
+        if route.limiters.iter().any(|l| l != "apiLimiter") {
+            println!("not measured, it has its own limiter: {}", route.path);
+            continue;
+        }
         let untouched = scenarios
             .iter()
-            .filter(|s| !s.own && s.env.is_empty() && s.unset.is_empty())
+            .filter(|s| s.env.is_empty() && s.unset.is_empty())
             .flat_map(|s| {
-                let requests = s.actions.iter().map_while(|a| match a {
-                    Action::Request(spec) => Some(spec),
+                let reads = s.actions.iter().map_while(|a| match a {
+                    Action::Request(spec) if spec.method == "GET" => Some(spec),
                     _ => None,
                 });
-                requests.collect::<Vec<&Spec>>()
+                reads.collect::<Vec<&Spec>>()
             });
         let mut longest: Option<(usize, &Spec)> = None;
         for spec in untouched {
-            let plain = spec.method == "GET" && spec.headers.is_empty() && spec.without.is_empty();
+            let plain = spec.headers.is_empty() && spec.without.is_empty();
             let same = ledger
                 .find(&spec.method, &spec.path)
                 .is_some_and(|r| r.key() == route.key());
@@ -362,13 +367,10 @@ async fn every(world: &World, node: &Server) -> Result<Vec<(String, String, Stri
                 longest = Some((answer.body.len(), spec));
             }
         }
-        match longest {
-            Some((_, spec)) if route.limiters.iter().all(|l| l == "apiLimiter") => {
-                found.push((route.path.clone(), spec.user.clone(), spec.path.clone()))
-            }
-            Some(_) => println!("not measured, it has its own limiter: {}", route.path),
-            None => println!("not measured, no plain case answers 200: {}", route.path),
-        }
+        let Some((_, spec)) = longest else {
+            return Err(format!("no case can measure {}", route.path).into());
+        };
+        found.push((route.path.clone(), spec.user.clone(), spec.path.clone()));
     }
     Ok(found)
 }
