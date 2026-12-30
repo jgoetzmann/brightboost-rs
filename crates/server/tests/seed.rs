@@ -15,6 +15,7 @@ use brightboost_parity::world::now_ms;
 use brightboost_server::jobs::seed::seed;
 use brightboost_server::jobs::target::{Refusal, Settings};
 use brightboost_server::release::{Mode, release};
+use sqlx::Connection as _;
 
 const CHANGED: &str = include_str!("seed/changed.sql");
 const CLASSROOM: &str = include_str!("seed/classroom.sql");
@@ -111,6 +112,44 @@ async fn an_empty_database_gets_the_rows_node_wrote() {
         seeded_for_the_record(&database, None).await;
         let found = stored(&database, from).await;
         is_the_order(&golden(&file("fresh.txt"), &found), &found);
+    })
+    .await;
+}
+
+/// What lists sort the demo rows by.
+const LISTED_BY: [(&str, &str); 4] = [
+    ("Course", "createdAt"),
+    ("GamePersonalBest", "lastPlayedAt"),
+    ("PathwayCohort", "createdAt"),
+    ("Progress", "updatedAt"),
+];
+
+#[tokio::test]
+async fn a_list_by_time_shows_the_rows_in_the_order_node_wrote_them() {
+    on_a_database(async |database| {
+        migrated(&database).await;
+        // The second changes the times of what it refreshes.
+        for round in ["first", "second"] {
+            seeded(&database, Some("false")).await.expect("seeded");
+            let mut db = sqlx::PgConnection::connect(&database.url())
+                .await
+                .expect("a connection");
+            for (table, time) in LISTED_BY {
+                let rows = format!(
+                    r#"SELECT count(*), count(DISTINCT "{time}"),
+                              array_agg(id ORDER BY "{time}") = array_agg(id ORDER BY id)
+                       FROM "{table}""#
+                );
+                let (rows, times, in_order): (i64, i64, bool) =
+                    sqlx::query_as(sqlx::AssertSqlSafe(rows))
+                        .fetch_one(&mut db)
+                        .await
+                        .expect("the rows");
+                assert!(rows > 1, "{table}: a list of one proves nothing");
+                assert_eq!(rows, times, "{table}, {round} seed: rows of one moment");
+                assert!(in_order, "{table}, {round} seed: another order");
+            }
+        }
     })
     .await;
 }
