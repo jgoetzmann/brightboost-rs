@@ -660,6 +660,9 @@ const SHELF: &str = "One damaged machine no longer hides the shelf";
 const REMAINING: &str = "header ratelimit-remaining";
 const TIES: &str = "XP events and badges of one moment are listed latest id first";
 
+/// The class with a damaged machine, in `fixtures/20_school.sql`.
+const DAMAGED: &str = "px-small";
+
 /// The entries that a rule of [`on_purpose`] is for.
 pub const EXPLAINED: [&str; 7] = [CHARSETS, TARGETS, DEEP, DIGITS, MAPPED, SHELF, TIES];
 
@@ -703,23 +706,10 @@ fn on_purpose(
     if deepest > DEPTH && node == "500" {
         return Some(DEEP.into());
     }
-    let address = header(&sent.headers, "x-forwarded-for").unwrap_or_default();
-    let mapped = address.to_ascii_lowercase().contains("::ffff:");
-    if (mapped || declares(scenario, MAPPED))
-        && differing(left, right)
-            .iter()
-            .all(|(what, ..)| what == REMAINING)
-    {
+    if by_mapped_address(scenario, sent, left, right) {
         return Some(MAPPED.into());
     }
-    // A damaged machine is only where a step says so, but a case can come to its shelf another way.
-    let path = sent.target.split('?').next().unwrap_or_default();
-    if sent.method == "GET"
-        && path.trim_end_matches('/').ends_with("/great-work/machines")
-        && declares(scenario, SHELF)
-        && (node.as_str(), rust.as_str()) == ("500", "200")
-        && of(right, "body").starts_with(r#"{"machines":["#)
-    {
+    if of_damaged_shelf(scenario, sent, left, right) {
         return Some(SHELF.into());
     }
     if sent.target.contains("/gamification") && node == rust {
@@ -738,6 +728,48 @@ fn on_purpose(
     let (mut left, mut right) = (left.clone(), right.clone());
     let exact = declared.settle(&mut left, &mut right).is_empty() && left == right;
     exact.then(|| declared.entry.clone())
+}
+
+/// Whether Node failed at the damaged machine in a list, and Rust left that one out. The fixtures have it in
+/// one class, which a case can ask for from any scenario; a scenario that puts one elsewhere says so.
+fn of_damaged_shelf(scenario: &Scenario, sent: &Request, left: &Facts, right: &Facts) -> bool {
+    let is = |facts: &Facts, status: &str| facts.get("status").is_some_and(|s| s == status);
+    let target = sent.target.to_ascii_lowercase();
+    let (path, query) = target.split_once('?').unwrap_or((&target, ""));
+    let listed = right.get("body").is_some_and(|body| match &*sent.method {
+        "GET" => body.starts_with(r#"{"machines":["#),
+        "HEAD" => body.is_empty(),
+        _ => false,
+    });
+    path.trim_end_matches('/').ends_with("/great-work/machines")
+        && (query.contains(DAMAGED) || declares(scenario, SHELF))
+        && is(left, "500")
+        && is(right, "200")
+        && listed
+}
+
+/// Whether only the budgets differ, and Node counted this client with all whose address is an IPv4 one in
+/// IPv6's notation.
+fn by_mapped_address(scenario: &Scenario, sent: &Request, left: &Facts, right: &Facts) -> bool {
+    let addresses: Vec<_> = sent
+        .headers
+        .iter()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("x-forwarded-for"))
+        .flat_map(|(_, value)| value.split(','))
+        .map(|address| address.trim().to_ascii_lowercase())
+        .filter(|address| !address.is_empty())
+        .collect();
+    let mapped = addresses.iter().any(|a| a.contains("::ffff:"));
+    // Without an address the client is who connected, and where the machine has IPv6, Node writes that
+    // one so too. How much the others spent depends on which cases these servers had before, but it is
+    // never less than this client did.
+    let left_of = |facts: &Facts| facts.get(REMAINING)?.parse::<u32>().ok();
+    let connected = addresses.is_empty()
+        && matches!((left_of(left), left_of(right)), (Some(node), Some(rust)) if node < rust);
+    (mapped || connected || declares(scenario, MAPPED))
+        && differing(left, right)
+            .iter()
+            .all(|(what, ..)| what == REMAINING)
 }
 
 /// Whether each server drew lots for a newcomer to an experiment, and only their draws differ.
@@ -928,5 +960,69 @@ mod tests {
         for entry in EXPLAINED {
             assert!(known.iter().any(|title| title == entry), "{entry}");
         }
+    }
+
+    #[test]
+    fn the_damaged_machine_may_be_asked_for_from_anywhere() {
+        let explained = |method: &str, target: &str, statuses: [&str; 2], body: &str| {
+            let sent = Request {
+                method: method.into(),
+                target: target.into(),
+                headers: Vec::new(),
+                body: None,
+            };
+            let facts = |status: &str, body: &str| {
+                Facts::from([
+                    ("status".into(), status.into()),
+                    ("body".into(), body.into()),
+                ])
+            };
+            let [node, rust] = statuses;
+            let shelf = Scenario::named("greatWorkMachines/shelf".into());
+            of_damaged_shelf(&shelf, &sent, &facts(node, "{}"), &facts(rust, body))
+        };
+        let (apart, list) = (["500", "200"], r#"{"machines":[]}"#);
+        // Case 4287 of seed 95.
+        let twice = "/API/great-work/machines/?courseId=px-full&courseId=px-small";
+        assert!(explained("GET", twice, apart, list));
+        assert!(explained("HEAD", twice, apart, ""));
+        // Nothing is damaged there.
+        let whole = "/api/great-work/machines?courseId=px-full";
+        assert!(!explained("GET", whole, apart, list));
+        // The machine itself, and other answers.
+        let one = "/api/great-work/machines/3?courseId=px-small";
+        assert!(!explained("GET", one, apart, list));
+        assert!(!explained("GET", twice, ["200", "500"], list));
+        assert!(!explained("GET", twice, apart, "{}"));
+    }
+
+    #[test]
+    fn a_client_without_an_address_may_have_less_left_on_node() {
+        let explained = |address: &str, node: &str, rust: &str, body: &str| {
+            let sent = Request {
+                method: "GET".into(),
+                target: "/api/ready".into(),
+                headers: vec![("X-Forwarded-For".into(), address.into())],
+                body: None,
+            };
+            let facts = |left: &str, body: &str| {
+                Facts::from([
+                    (REMAINING.into(), left.into()),
+                    ("body".into(), body.into()),
+                ])
+            };
+            let whole = Scenario::named("limits".into());
+            by_mapped_address(&whole, &sent, &facts(node, "{}"), &facts(rust, body))
+        };
+        // As GitHub's machine had it, after two requests from mapped addresses.
+        assert!(explained(", ,", "997", "999", "{}"));
+        assert!(explained("::ffff:203.0.113.7", "997", "999", "{}"));
+        // Rust forgot to count.
+        assert!(!explained("203.0.113.9", "997", "999", "{}"));
+        assert!(!explained(", , 203.0.113.9", "997", "999", "{}"));
+        // Rust counted this client with others.
+        assert!(!explained(", ,", "999", "997", "{}"));
+        // Something else differs too.
+        assert!(!explained(", ,", "997", "999", "[]"));
     }
 }
