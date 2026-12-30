@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, type WeeklyEvidenceSummary } from "@/services/api";
+import { api } from "@/services/api";
+import type { WeeklyEvidence as WeeklyEvidenceAnswer } from "@/types/answers";
 import { withRequestDeadline } from "@/lib/requestDeadline";
 
 export default function WeeklyEvidence({
@@ -43,7 +44,7 @@ export default function WeeklyEvidence({
 function EvidenceCounts({ courseId }: { courseId: string }) {
   const { t } = useTranslation();
   const [version, retry] = useState(0);
-  const [data, setData] = useState<WeeklyEvidenceSummary | null>(null);
+  const [data, setData] = useState<WeeklyEvidenceAnswer | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();

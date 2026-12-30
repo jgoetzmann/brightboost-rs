@@ -3,6 +3,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { SafeAvatarImage } from "@/components/ui/SafeAvatarImage";
 import { join, API_BASE } from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
+import type { Answers } from "@/types/answers";
 import { normalizeAvatarUrl } from "@/lib/avatarDefaults";
 import { Camera } from "lucide-react";
 
@@ -34,12 +35,15 @@ async function uploadAvatar(file: Blob): Promise<string> {
   });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: "Upload failed" }));
+    const error = await response
+      .json()
+      .catch(() => ({ error: "Upload failed" }));
     throw new Error(error.error || "Failed to upload avatar");
   }
 
-  const data = await response.json();
-  return data.avatarUrl;
+  const data: Answers["POST /api/user/avatar/upload"] = await response.json();
+  // `null` is only the answer to taking a picture away.
+  return data.avatarUrl as string;
 }
 
 const AvatarPicker: React.FC<AvatarProps> = ({
@@ -171,7 +175,10 @@ const AvatarPicker: React.FC<AvatarProps> = ({
                 src={previewUrl ?? avatarUrl}
                 alt="Your avatar"
               />
-              <AvatarFallback className="rounded-xl bg-gradient-to-br from-blue-100 to-purple-100" aria-hidden="true">
+              <AvatarFallback
+                className="rounded-xl bg-gradient-to-br from-blue-100 to-purple-100"
+                aria-hidden="true"
+              >
                 {userInitials}
               </AvatarFallback>
             </>
@@ -212,7 +219,10 @@ const AvatarPicker: React.FC<AvatarProps> = ({
         tabIndex={-1}
       />
       {error && (
-        <p className="text-sm text-red-500 bg-red-50 px-3 py-1.5 rounded-lg" role="alert">
+        <p
+          className="text-sm text-red-500 bg-red-50 px-3 py-1.5 rounded-lg"
+          role="alert"
+        >
           {error}
         </p>
       )}

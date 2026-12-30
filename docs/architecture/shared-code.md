@@ -27,3 +27,7 @@ Import it as `@shared/…`. It is pure: no clock, no randomness, no page and no 
 
 Only when client and server must agree to the last digit. A list or a schema that both only happen to have is data: write
 it once in Rust or in `seed/`, and let a test of the client read that file.
+
+What the server answers is such data: `src/types/api.ts` has the type of every endpoint, written from the server's code
+([crates/server](../../crates/server/README.md)). `useApi()` finds it by the path; a `fetch()` names it,
+`Answers["GET /api/modules"]`. Never describe an answer by hand.

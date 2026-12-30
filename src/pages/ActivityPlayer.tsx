@@ -49,6 +49,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { QuizQuestion as StoryQuestion } from "@/components/activities/quiz/types";
+import type {
+  Activity,
+  CompletedActivity,
+  FinishedStudio,
+  Module,
+} from "@/types/answers";
 
 type StorySlide = {
   id: string;
@@ -75,8 +81,12 @@ function shuffledIndices(n: number): number[] {
   return arr;
 }
 
+/** A finished studio save has no avatar and no record, and nothing else has `studioSaved`. */
+type Completion = Pick<CompletedActivity, "reward"> &
+  Partial<CompletedActivity & FinishedStudio>;
+
 // #791 reward-free replay; `message` source: crates/server/src/routes/progress.rs
-function isRewardFreeReplay(res: any): boolean {
+function isRewardFreeReplay(res: Completion | null): boolean {
   return (
     typeof res?.message === "string" &&
     res.message.startsWith("Already completed") &&
@@ -117,7 +127,7 @@ export default function ActivityPlayer() {
   const [loading, setLoading] = useState(true);
   // `undefined` = not loaded yet; `null` = the catalog has no such module
   // (a real 404). The access policy reads that distinction directly.
-  const [module, setModule] = useState<any>(undefined);
+  const [module, setModule] = useState<Module | null | undefined>(undefined);
   /** A non-404 module failure: a system problem, not an access decision. */
   const [moduleLoadFailed, setModuleLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -146,17 +156,15 @@ export default function ActivityPlayer() {
     if (!accessAllowed || !module || !lessonId || !activityId) return null;
     const targetLessonId = String(lessonId);
     const targetActivityId = String(activityId);
-    let found: any = null;
-    module?.units?.forEach((u: any) => {
-      u?.lessons?.forEach((l: any) => {
+    let found: Activity | null = null;
+    module?.units?.forEach((u) => {
+      u?.lessons?.forEach((l) => {
         if (String(l.id) !== targetLessonId) return;
-        const a = l?.activities?.find(
-          (x: any) => String(x.id) === targetActivityId,
-        );
+        const a = l?.activities?.find((x) => String(x.id) === targetActivityId);
         if (a) found = a;
       });
     });
-    return found;
+    return found as Activity | null;
   }, [accessAllowed, module, lessonId, activityId]);
 
   const content = useMemo(
@@ -183,7 +191,7 @@ export default function ActivityPlayer() {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
   const [incorrectIds, setIncorrectIds] = useState<string[]>([]);
-  const [completionData, setCompletionData] = useState<any>(null);
+  const [completionData, setCompletionData] = useState<Completion | null>(null);
   const [showBreak, setShowBreak] = useState(false);
   // Per-question shuffled choice order: questionId → shuffled array of original indices
   const [shuffleMap, setShuffleMap] = useState<Record<string, number[]>>({});
@@ -402,7 +410,7 @@ export default function ActivityPlayer() {
       const { reedlightBand, ...payload } = result ?? {};
       const fieldReport =
         activityId === "reedlight-expedition" && !!payload.reedlightReport;
-      const res = await api.completeActivity({
+      const res: Completion = await api.completeActivity({
         moduleSlug: slug,
         attemptId: play.current.id,
         gradeBand: fieldReport ? reedlightBand : play.current.band,
@@ -679,7 +687,7 @@ export default function ActivityPlayer() {
       const text = resolveText(
         t,
         content?.text ?? activity.content,
-        activity.content,
+        activity.content as string,
       );
       return (
         <div className="p-6 max-w-2xl mx-auto space-y-4">
@@ -911,7 +919,7 @@ export default function ActivityPlayer() {
     const text = resolveText(
       t,
       content?.text ?? activity.content,
-      activity.content,
+      activity.content as string,
     );
 
     return (

@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { withRequestDeadline } from "@/lib/requestDeadline";
 import { api } from "@/services/api";
+import type { ModuleAssignment, ModuleVariant } from "@/types/answers";
 import { HIDDEN_MODULE_SLUGS } from "@/constants/stemSets";
 import { translateContentName } from "@/utils/localizedContent";
 
-type Variant = { id: string; title: string; moduleSlug: string | null };
-type Assignment = { id: string; moduleVariant: Variant };
+type Variant = Pick<ModuleVariant, "id" | "title" | "moduleSlug">;
+/** A listed assignment always has its variant; only an answer to a change may lack it. */
+type Assignment = Required<Pick<ModuleAssignment, "id" | "moduleVariant">>;
 const button =
   "rounded border px-3 py-2 font-semibold focus-visible:outline focus-visible:outline-2 disabled:opacity-50";
 
@@ -63,7 +65,7 @@ function Planner({ courseId, band }: { courseId: string; band: string }) {
         if (ctl.signal.aborted) return;
         if (!Array.isArray(catalog) || !Array.isArray(list?.assignments))
           throw Error("invalid assignment list");
-        setData({ catalog, assigned: list.assignments });
+        setData({ catalog, assigned: list.assignments as Assignment[] });
       })
       .catch(() => {
         if (!ctl.signal.aborted) {

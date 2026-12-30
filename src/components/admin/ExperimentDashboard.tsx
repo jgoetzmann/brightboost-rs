@@ -11,6 +11,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "@/services/api";
+import type {
+  Experiment as Answered,
+  ExperimentResults,
+  ListedExperiment,
+  Narrowed,
+} from "@/types/answers";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,33 +30,10 @@ import { toast } from "@/components/ui/use-toast.ts";
 
 type ExperimentStatus = "draft" | "running" | "completed" | "archived";
 
-interface Experiment {
-  id: string;
-  slug: string;
-  name: string;
-  hypothesis: string;
-  metric: string;
-  status: ExperimentStatus;
-  trafficSplit: number;
-  createdBy: string;
-  createdAt: string;
-  completedAt?: string | null;
-  conclusion?: string | null;
-  _count?: { assignments: number; events: number };
-}
-
-interface ResultsSide {
-  users: number;
-  events: Record<string, number>;
-  avgMetricPerUser: number;
-  avgMetricValue: number | null;
-}
-
-interface ResultsResponse {
-  experiment: Omit<Experiment, "_count" | "createdBy" | "createdAt">;
-  control: ResultsSide;
-  variant: ResultsSide;
-}
+type Known = { status: ExperimentStatus };
+/** One that was just made or changed comes without its counts. */
+type Experiment = Narrowed<Answered, Known> &
+  Partial<Pick<ListedExperiment, "_count">>;
 
 // ── Helpers ─────────────────────────────────────────────────────────────
 
@@ -156,7 +139,7 @@ function NewExperimentForm({
         metric,
         trafficSplit,
       });
-      onCreated(created);
+      onCreated(created as Experiment);
       toast({ title: "Experiment created" });
     } catch (err) {
       toast({
@@ -248,14 +231,14 @@ function ExperimentDetail({
   onBack: () => void;
 }) {
   const api = useApi();
-  const [results, setResults] = useState<ResultsResponse | null>(null);
+  const [results, setResults] = useState<ExperimentResults | null>(null);
   const [completing, setCompleting] = useState(false);
   const [conclusion, setConclusion] = useState(experiment.conclusion ?? "");
 
   const loadResults = useCallback(() => {
     api
       .get(`/experiments/${experiment.id}/results`)
-      .then((r: ResultsResponse) => setResults(r))
+      .then((r) => setResults(r))
       .catch(() => setResults(null));
   }, [api, experiment.id]);
 
@@ -272,7 +255,7 @@ function ExperimentDetail({
         status,
         ...extra,
       });
-      onUpdated(updated);
+      onUpdated(updated as Experiment);
     } catch (err) {
       toast({
         title: "Update failed",
@@ -442,7 +425,7 @@ export default function ExperimentDashboard() {
   const load = useCallback(() => {
     api
       .get("/experiments")
-      .then((data: Experiment[]) => setExperiments(data))
+      .then((data) => setExperiments(data as Experiment[]))
       .catch(() => setExperiments([]));
   }, [api]);
 

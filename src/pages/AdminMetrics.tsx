@@ -13,20 +13,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { useApi } from "@/services/api";
-
-interface MetricsResponse {
-  asOf: string;
-  totalAccounts: number;
-  accountsByRole: { teacher: number; student: number };
-  totalClasses: number;
-  avgStudentsPerClass: number;
-  gamesStarted: number;
-  gamesCompleted: number;
-  completionRate: number;
-  signupsLast7Days: number;
-  signupsLast30Days: number;
-  activeUsersLast7Days: number;
-}
+import type { AdminMetrics as Metrics } from "@/types/answers";
 
 interface KpiCard {
   label: string;
@@ -41,7 +28,7 @@ function formatNumber(n: number): string {
 
 export default function AdminMetrics() {
   const api = useApi();
-  const [data, setData] = useState<MetricsResponse | null>(null);
+  const [data, setData] = useState<Metrics | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -49,7 +36,7 @@ export default function AdminMetrics() {
     setLoading(true);
     setError(null);
     try {
-      const res = (await api.get("/admin/metrics")) as MetricsResponse;
+      const res = await api.get("/admin/metrics");
       setData(res);
     } catch (err: any) {
       setError(err?.message || "Failed to load metrics");

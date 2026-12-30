@@ -3,13 +3,10 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { withRequestDeadline } from "@/lib/requestDeadline";
 import { api } from "@/services/api";
+import type { Answers } from "@/types/answers";
 import { translateContentName } from "@/utils/localizedContent";
 
-type Group = {
-  classId: string;
-  className: string;
-  modules: { assignmentId: string; moduleSlug: string | null; title: string }[];
-};
+type Group = Answers["GET /api/student/assigned-modules"][number];
 export default function ClassModules({
   allowed,
 }: {

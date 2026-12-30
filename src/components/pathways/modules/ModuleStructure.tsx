@@ -37,6 +37,7 @@ import type {
   LessonScene,
   PracticeItem,
 } from "./cyberLaunchContent";
+import type { Answers, WorkRewards } from "@/types/answers";
 
 const TRACK_SLUG = "cyber-launch";
 
@@ -105,21 +106,6 @@ function authHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-interface GamificationSideEffects {
-  award: {
-    newLevel?: number;
-    leveledUp?: boolean;
-    tier?: { tier: string; color: string };
-  } | null;
-  badges: Array<{
-    slug: string;
-    name: string;
-    description: string;
-    icon: string;
-  }>;
-  moduleCompleted: boolean;
-}
-
 type Celebrate = (
   events:
     | { type: "level"; newLevel: number; tier: string }
@@ -143,7 +129,7 @@ type Celebrate = (
 ) => void;
 
 function emitFromGamification(
-  payload: GamificationSideEffects | undefined,
+  payload: WorkRewards | undefined,
   celebrate: Celebrate,
 ) {
   if (!payload) return;
@@ -205,7 +191,8 @@ async function persistSection(
     }),
   });
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-  const body = await r.json();
+  const body: Answers["PATCH /api/pathways/student/milestones/section"] =
+    await r.json();
   emitFromGamification(body?.gamification, celebrate);
 }
 

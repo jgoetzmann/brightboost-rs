@@ -14,8 +14,12 @@ import LoginCard, {
   LoginDivider,
 } from "@/components/auth/LoginCard";
 import { track } from "@/lib/analytics";
+import type { Answers } from "@/types/answers";
 
 const API = "/api";
+
+/** Either comes; which one, `res.ok` says. */
+type Refusal = { error?: string };
 
 const LoginSelection: React.FC = () => {
   const { t } = useTranslation();
@@ -32,7 +36,9 @@ const LoginSelection: React.FC = () => {
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState("");
   const [codeLoading, setCodeLoading] = useState(false);
-  const [codeResult, setCodeResult] = useState<any>(null);
+  const [codeResult, setCodeResult] = useState<
+    Answers["POST /api/auth/lookup-code"] | null
+  >(null);
 
   // Pathways registration state
   const [regName, setRegName] = useState("");
@@ -43,7 +49,9 @@ const LoginSelection: React.FC = () => {
   const [regLoading, setRegLoading] = useState(false);
 
   // Pathways code login state (returning user without email)
-  const [roster, setRoster] = useState<{ id: string; name: string }[]>([]);
+  const [roster, setRoster] = useState<
+    Answers["GET /api/auth/cohort-roster/:code"]["students"]
+  >([]);
   const [selectedUser, setSelectedUser] = useState<string>("");
   const [rosterPassword, setRosterPassword] = useState("");
 
@@ -58,7 +66,7 @@ const LoginSelection: React.FC = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
+      const data: Answers["POST /api/login"] & Refusal = await res.json();
       if (!res.ok) throw new Error(data.error || "Login failed");
       login(data.token, data.user);
     } catch (err: any) {
@@ -81,7 +89,8 @@ const LoginSelection: React.FC = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: code.trim() }),
       });
-      const data = await res.json();
+      const data: Answers["POST /api/auth/lookup-code"] & Refusal =
+        await res.json();
       if (!res.ok) throw new Error(data.error || "Invalid code");
 
       if (data.type === "k8_class") {
@@ -96,7 +105,8 @@ const LoginSelection: React.FC = () => {
         const rosterRes = await fetch(
           `${API}/auth/cohort-roster/${code.trim()}`,
         );
-        const rosterData = await rosterRes.json();
+        const rosterData: Answers["GET /api/auth/cohort-roster/:code"] =
+          await rosterRes.json();
         if (rosterData.students?.length > 0) {
           setRoster(rosterData.students);
         }
@@ -125,7 +135,8 @@ const LoginSelection: React.FC = () => {
           birthYear: parseInt(regBirthYear),
         }),
       });
-      const data = await res.json();
+      const data: Answers["POST /api/auth/register-pathways"] & Refusal =
+        await res.json();
       if (!res.ok) throw new Error(data.error || "Registration failed");
       // Pathways students sign up via a cohort code, not email; the role is
       // always 'student' for this flow.
@@ -157,7 +168,8 @@ const LoginSelection: React.FC = () => {
           password: rosterPassword,
         }),
       });
-      const data = await res.json();
+      const data: Answers["POST /api/auth/pathways-code-login"] & Refusal =
+        await res.json();
       if (!res.ok) throw new Error(data.error || "Login failed");
       login(data.token, data.user, "/pathways");
     } catch (err: any) {

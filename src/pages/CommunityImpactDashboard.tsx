@@ -1,6 +1,7 @@
 // src/pages/CommunityImpactDashboard.tsx
 import { useEffect, useState, useCallback } from "react";
 import { useApi } from "../services/api";
+import type { ImpactReport } from "@/types/answers";
 import { useTranslation } from "react-i18next";
 import {
   BarChart,
@@ -25,27 +26,12 @@ import {
   Heart,
 } from "lucide-react";
 
-interface ImpactData {
-  totalStudents: number;
-  activitiesCompleted: number;
-  avgPreScore: number | null;
-  avgPostScore: number | null;
-  completionByModule: { module: string; completed: number }[];
-  activeStudents7d: number;
-  totalTimeSpentMinutes: number;
-  progressDistribution: {
-    notStarted: number;
-    inProgress: number;
-    completed: number;
-  };
-}
-
 const PIE_COLORS = ["#94a3b8", "#3b82f6", "#22c55e"];
 
 export default function CommunityImpactDashboard() {
   const api = useApi();
   const { t } = useTranslation();
-  const [data, setData] = useState<ImpactData | null>(null);
+  const [data, setData] = useState<ImpactReport | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -70,10 +56,7 @@ export default function CommunityImpactDashboard() {
       ["Avg Pre-Score", String(data.avgPreScore ?? "N/A")],
       ["Avg Post-Score", String(data.avgPostScore ?? "N/A")],
       ["Active Students (7d)", String(data.activeStudents7d)],
-      [
-        "Total Time (minutes)",
-        String(data.totalTimeSpentMinutes),
-      ],
+      ["Total Time (minutes)", String(data.totalTimeSpentMinutes)],
       [],
       ["Module", "Completed Activities"],
       ...data.completionByModule.map((m) => [m.module, String(m.completed)]),
@@ -98,7 +81,10 @@ export default function CommunityImpactDashboard() {
         <div className="h-8 bg-gray-300 animate-pulse w-1/3 mb-4 rounded" />
         <div className="grid grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-24 bg-gray-200 animate-pulse rounded-lg" />
+            <div
+              key={i}
+              className="h-24 bg-gray-200 animate-pulse rounded-lg"
+            />
           ))}
         </div>
       </div>
@@ -109,7 +95,9 @@ export default function CommunityImpactDashboard() {
     return (
       <div className="w-full p-6 text-center">
         <Globe className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-        <h2 className="text-xl font-bold text-gray-600">{t("impact.noData")}</h2>
+        <h2 className="text-xl font-bold text-gray-600">
+          {t("impact.noData")}
+        </h2>
       </div>
     );
   }
@@ -155,7 +143,9 @@ export default function CommunityImpactDashboard() {
         <div className="bg-white rounded-lg shadow p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">{t("impact.totalStudents")}</p>
+              <p className="text-sm text-gray-500">
+                {t("impact.totalStudents")}
+              </p>
               <p className="text-3xl font-bold text-brightboost-navy">
                 {data.totalStudents}
               </p>
@@ -193,7 +183,9 @@ export default function CommunityImpactDashboard() {
         <div className="bg-white rounded-lg shadow p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">{t("impact.avgPostScore")}</p>
+              <p className="text-sm text-gray-500">
+                {t("impact.avgPostScore")}
+              </p>
               <p className="text-3xl font-bold text-purple-600">
                 {data.avgPostScore ?? "—"}
               </p>
@@ -283,8 +275,7 @@ export default function CommunityImpactDashboard() {
             <p className="text-3xl font-bold text-blue-700">
               {data.totalStudents > 0
                 ? Math.round(
-                    (data.progressDistribution.completed /
-                      data.totalStudents) *
+                    (data.progressDistribution.completed / data.totalStudents) *
                       100,
                   )
                 : 0}

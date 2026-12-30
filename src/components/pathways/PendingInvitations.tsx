@@ -10,19 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UserPlus } from "lucide-react";
 import { PATHWAY_TRACKS } from "@/constants/pathwayTracks";
-
-interface Invitation {
-  id: string;
-  cohortId: string;
-  cohortName: string;
-  band: string;
-  sitePartner: string | null;
-  /** the cohort's tracks: what accepting shares, from today on */
-  trackIds?: string[];
-  facilitatorName: string;
-  invitedAt: string;
-  expiresAt: string;
-}
+import type { Answers, Invitation } from "@/types/answers";
 
 const trackName = (slug: string) =>
   PATHWAY_TRACKS.find((t) => t.slug === slug)?.name ?? slug;
@@ -47,7 +35,8 @@ export default function PendingInvitations({
         headers: authHeaders(),
       });
       if (!res.ok) return;
-      const body = (await res.json()) as { invitations?: Invitation[] };
+      const body =
+        (await res.json()) as Answers["GET /api/pathways/student/invitations"];
       setInvitations(body.invitations ?? []);
     } catch {
       // Invitations are optional on the home page; a failed load shows nothing.

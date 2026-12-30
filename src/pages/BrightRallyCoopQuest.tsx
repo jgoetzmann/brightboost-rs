@@ -527,9 +527,9 @@ export default function BrightRallyCoopQuest() {
             : [];
 
         const completed = progressList
-          .filter((entry: { status?: string }) => entry.status === "COMPLETED")
-          .map((entry: { activityId?: string }) => entry.activityId)
-          .filter((id: string | undefined): id is string => Boolean(id));
+          .filter((entry) => entry.status === "COMPLETED")
+          .map((entry) => entry.activityId)
+          .filter((id): id is string => Boolean(id));
 
         setCompletedActivityIds(completed);
         const canonicalSetOne = completed.filter((id: string) =>

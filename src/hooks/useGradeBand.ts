@@ -1,15 +1,12 @@
 /** One session-scoped course result for grade eligibility and dashboard extras. */
 import { useState, useEffect } from "react";
 import { api } from "@/services/api";
+import type { StudentCourse } from "@/types/answers";
 import { withRequestDeadline } from "@/lib/requestDeadline";
 
 export type GradeBand = "k2" | "g3_5";
 export type GradeBandStatus = "pending" | "resolved" | "failed";
-export type StudentCourse = {
-  courseId: string;
-  courseName: string;
-  gradeBand?: string;
-};
+export type { StudentCourse };
 type BandState = {
   band: GradeBand;
   status: GradeBandStatus;

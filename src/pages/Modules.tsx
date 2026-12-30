@@ -46,6 +46,7 @@ import {
   type StemSet3GameId,
 } from "@/constants/stemSets";
 import { useToast } from "@/hooks/use-toast";
+import type { ListedModule, ProgressWithUser } from "@/types/answers";
 
 const MODULE_THUMBNAILS: Record<string, ImageKey> = {
   "k2-stem-rhyme-ride": "type_game",
@@ -150,7 +151,7 @@ const GUIDED_CHOICE_BAND = "k2" as const;
  * comparator that throws would take the whole page down rather than skip one
  * bad record.
  */
-const byCanonicalOrder = (a: any, b: any) =>
+const byCanonicalOrder = (a: ListedModule, b: ListedModule) =>
   (MODULE_ORDER[a?.slug] ?? 999) - (MODULE_ORDER[b?.slug] ?? 999) ||
   String(a?.title ?? "").localeCompare(String(b?.title ?? ""));
 
@@ -191,7 +192,7 @@ const STRAND_COLORS: Record<string, string> = {
 export default function Modules() {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const [modules, setModules] = useState<any[]>([]);
+  const [modules, setModules] = useState<ListedModule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [set2Locked, setSet2Locked] = useState(true);
@@ -229,8 +230,8 @@ export default function Modules() {
       const archetype = getStudentArchetype(avatarData);
 
       const completedIds: string[] = (progressData?.progress ?? [])
-        .filter((p: any) => p.status === "COMPLETED")
-        .map((p: any) => String(p.activityId));
+        .filter((p) => p.status === "COMPLETED")
+        .map((p) => String(p.activityId));
 
       const locked = checkSet2Locked(completedIds);
       setSet2Locked(locked);
@@ -294,13 +295,13 @@ export default function Modules() {
      * panel appearing, never the module cards.
      */
     async function loadGuidedChoice(
-      data: any,
-      progressData: { progress?: any[] },
+      data: ListedModule[],
+      progressData: Pick<ProgressWithUser, "progress">,
       archetype: string | null,
     ) {
       const completedIds: string[] = (progressData?.progress ?? [])
-        .filter((p: any) => p.status === "COMPLETED")
-        .map((p: any) => String(p.activityId));
+        .filter((p) => p.status === "COMPLETED")
+        .map((p) => String(p.activityId));
       const all = Array.isArray(data) ? data : [];
       const progressList = Array.isArray(progressData?.progress)
         ? progressData.progress
@@ -344,7 +345,7 @@ export default function Modules() {
       // legitimately differ. See the parity note in `src/lib/guidedChoice.ts`.
       const accessOnly = (slug: string) =>
         resolveGuidedChoice({
-          modules: candidates.filter((m: any) => m.slug === slug),
+          modules: candidates.filter((m) => m.slug === slug),
           hiddenSlugs: HIDDEN_MODULE_SLUGS,
           completedActivityIds: completedIds,
           archetype,
@@ -770,7 +771,7 @@ function ModuleCard({
   strand,
   onLockedClick,
 }: {
-  module: any;
+  module: ListedModule;
   navigate: (path: string) => void;
   t: (key: string, opts?: any) => string;
   locked?: boolean;
@@ -824,6 +825,7 @@ function ModuleCard({
       </CardHeader>
       <CardContent className="flex-1 flex flex-col justify-between">
         <p className="text-sm text-gray-500 mb-6">
+          {/* @ts-expect-error The server sends no subtitle; the description is always there. */}
           {translateContentName(m.description ?? m.subtitle ?? "...")}
         </p>
         {locked ? (

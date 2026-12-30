@@ -15,6 +15,7 @@ import { useCallback, useMemo } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "@/components/ui/use-toast.ts";
 import { t } from "i18next";
+import type { Answers, AnswerTo, Narrowed } from "@/types/answers";
 
 export const join = (base: string, path: string): string =>
   `${base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
@@ -42,7 +43,7 @@ const extractErrorMessage = (data: any): string => {
 };
 
 /** Shared status handling for authenticated hooks and direct course requests. */
-const readApiJson = async (response: Response) => {
+const readApiJson = async (response: Response): Promise<any> => {
   if (!response.ok) {
     if (response.status === 401)
       throw new ApiError(t("api.sessionExpired"), 401);
@@ -64,7 +65,10 @@ const readApiJson = async (response: Response) => {
   return await response.json();
 };
 
-export type CourseBandResult = { id: string; gradeBand: "k2" | "g3_5" };
+export type CourseBandResult = Narrowed<
+  Answers["PUT /api/teacher/courses/:courseId/band"],
+  { gradeBand: "k2" | "g3_5" }
+>;
 
 const resolveApiBase = (): string => {
   const { VITE_API_BASE, VITE_AWS_API_URL, VITE_API_URL } = import.meta.env;
@@ -122,7 +126,7 @@ export const loginUser = async (
   email: string,
   password: string,
   retries = 2,
-): Promise<any> => {
+): Promise<Answers["POST /api/login"]> => {
   try {
     const response = await fetch(join(API_BASE, "/login"), {
       method: "POST",
@@ -243,7 +247,7 @@ export const signupTeacher = async (
   school?: string,
   subject?: string,
   retries = 2,
-): Promise<any> => {
+): Promise<Answers["POST /api/signup/teacher"]> => {
   try {
     const response = await fetch(join(API_BASE, "/signup/teacher"), {
       method: "POST",
@@ -308,7 +312,11 @@ export const useApi = () => {
   const { token } = useAuth();
 
   const authFetch = useCallback(
-    async (endpoint: string, options: RequestInit = {}, retries = 2) => {
+    async (
+      endpoint: string,
+      options: RequestInit = {},
+      retries = 2,
+    ): Promise<any> => {
       // Use logic similar to getHeaders() for MVP dev shim
       const headers: any = {
         "Content-Type": "application/json",
@@ -372,8 +380,12 @@ export const useApi = () => {
 
   const apiMethods = useMemo(
     () => ({
-      get: (endpoint: string) => authFetch(endpoint, {}, 2),
-      post: (endpoint: string, data: Record<string, unknown>) =>
+      get: <P extends string>(endpoint: P): Promise<AnswerTo<"GET", P>> =>
+        authFetch(endpoint, {}, 2),
+      post: <P extends string>(
+        endpoint: P,
+        data: Record<string, unknown>,
+      ): Promise<AnswerTo<"POST", P>> =>
         authFetch(
           endpoint,
           {
@@ -382,7 +394,10 @@ export const useApi = () => {
           },
           2,
         ),
-      put: (endpoint: string, data: Record<string, unknown>) =>
+      put: <P extends string>(
+        endpoint: P,
+        data: Record<string, unknown>,
+      ): Promise<AnswerTo<"PUT", P>> =>
         authFetch(
           endpoint,
           {
@@ -391,7 +406,10 @@ export const useApi = () => {
           },
           2,
         ),
-      patch: (endpoint: string, data: Record<string, unknown>) =>
+      patch: <P extends string>(
+        endpoint: P,
+        data: Record<string, unknown>,
+      ): Promise<AnswerTo<"PATCH", P>> =>
         authFetch(
           endpoint,
           {
@@ -400,7 +418,7 @@ export const useApi = () => {
           },
           2,
         ),
-      delete: (endpoint: string) =>
+      delete: <P extends string>(endpoint: P): Promise<AnswerTo<"DELETE", P>> =>
         authFetch(
           endpoint,
           {
@@ -431,8 +449,9 @@ const getHeaders = () => {
 // --- Simple in-memory cache for module detail ---
 // Prevents request storms when multiple components request the same module.
 const MODULE_TTL_MS = 30_000;
-const moduleCache = new Map<string, { ts: number; data: any }>();
-const moduleInFlight = new Map<string, Promise<any>>();
+type LoadedModule = Answers["GET /api/module/:slug"];
+const moduleCache = new Map<string, { ts: number; data: LoadedModule }>();
+const moduleInFlight = new Map<string, Promise<LoadedModule>>();
 
 async function safeJson(res: Response) {
   // If backend sends plain text (e.g. rate limit), this won't crash
@@ -444,14 +463,11 @@ async function safeJson(res: Response) {
   }
 }
 
-export interface WeeklyEvidenceSummary {
-  windowStart: string;
-  windowEnd: string;
-  rosterSize: number;
-  activeStudents: number;
-  gameCompletions: number;
-  studentsWithGameFinish: number;
-}
+/** The server only stores the bands and conditions that the shared code knows. */
+type ReedlightJournal = Narrowed<
+  Answers["GET /api/progress/reedlight/journal"],
+  { gradeBand: Band; completedConditions: Condition[] }
+>;
 
 export const api = {
   getSpecialtyStatus: async () => {
@@ -461,7 +477,10 @@ export const api = {
     if (!res.ok) throw new ApiError("Could not load specialty", res.status);
     return parseSpecialtyStatus(await res.json());
   },
-  getModules: async (params?: { level?: string; signal?: AbortSignal }) => {
+  getModules: async (params?: {
+    level?: string;
+    signal?: AbortSignal;
+  }): Promise<Answers["GET /api/modules"]> => {
     const url = new URL(join(API_BASE, "/modules"), window.location.origin);
     if (params?.level) {
       url.searchParams.append("level", params.level);
@@ -477,7 +496,7 @@ export const api = {
   getProgress: async (options?: {
     excludeUser?: boolean;
     signal?: AbortSignal;
-  }) => {
+  }): Promise<Answers["GET /api/get-progress"]> => {
     const url = new URL(
       join(API_BASE, "/get-progress"),
       window.location.origin,
@@ -497,7 +516,7 @@ export const api = {
   getModule: async (
     slug: string,
     options?: { structureOnly?: boolean; signal?: AbortSignal },
-  ) => {
+  ): Promise<LoadedModule> => {
     const cacheKey = options?.structureOnly ? `${slug}:structure` : slug;
 
     // cache hit
@@ -533,7 +552,7 @@ export const api = {
         throw new ApiError(msg, res.status);
       }
 
-      const data = await res.json();
+      const data: LoadedModule = await res.json();
       if (!options?.signal) moduleCache.set(cacheKey, { ts: Date.now(), data });
       return data;
     })();
@@ -548,9 +567,7 @@ export const api = {
     }
   },
 
-  getReedlightJournal: async (
-    signal: AbortSignal,
-  ): Promise<{ gradeBand: Band; completedConditions: Condition[] }> =>
+  getReedlightJournal: async (signal: AbortSignal): Promise<ReedlightJournal> =>
     readApiJson(
       await fetch(join(API_BASE, "/progress/reedlight/journal"), {
         headers: getHeaders(),
@@ -575,7 +592,7 @@ export const api = {
       greatWorkSave?: { id: string; revision: number };
       accuracy?: number;
     };
-  }) => {
+  }): Promise<Answers["POST /api/progress/complete-activity"]> => {
     const res = await fetch(join(API_BASE, "/progress/complete-activity"), {
       method: "POST",
       headers: getHeaders(),
@@ -603,12 +620,14 @@ export const api = {
       signal: options?.signal,
     });
     if (!res.ok) throw new ApiError("Could not load avatar", res.status);
-    const data = await res.json();
+    const data: Answers["GET /api/avatar/me"] = await res.json();
     // Backend returns { avatar }, but many frontend callers expect the avatar object directly.
     return data?.avatar ?? null;
   },
 
-  getGamePersonalBests: async (): Promise<any[]> => {
+  getGamePersonalBests: async (): Promise<
+    Answers["GET /api/game/personal-bests"]["bests"]
+  > => {
     const res = await fetch(join(API_BASE, "/game/personal-bests"), {
       headers: getHeaders(),
     });
@@ -618,7 +637,9 @@ export const api = {
 
   // ── Module Catalog & Assignments ──────────────────────────────────────
 
-  getModuleFamilies: async () => {
+  getModuleFamilies: async (): Promise<
+    Answers["GET /api/module-catalog/families"]
+  > => {
     const res = await fetch(join(API_BASE, "/module-catalog/families"), {
       headers: getHeaders(),
     });
@@ -629,7 +650,7 @@ export const api = {
     band?: string,
     signal?: AbortSignal,
     playableOnly = false,
-  ) => {
+  ): Promise<Answers["GET /api/module-catalog/variants"]> => {
     const url = new URL(
       join(API_BASE, "/module-catalog/variants"),
       window.location.origin,
@@ -652,7 +673,8 @@ export const api = {
         body: JSON.stringify({ gradeBand }),
       },
     );
-    const data = await readApiJson(res);
+    const data: Answers["PUT /api/teacher/courses/:courseId/band"] =
+      await readApiJson(res);
     if (
       data?.id !== courseId ||
       (data.gradeBand !== "k2" && data.gradeBand !== "g3_5")
@@ -665,7 +687,7 @@ export const api = {
   getWeeklyEvidence: async (
     courseId: string,
     signal?: AbortSignal,
-  ): Promise<WeeklyEvidenceSummary> => {
+  ): Promise<Answers["GET /api/teacher/courses/:courseId/weekly-evidence"]> => {
     const res = await fetch(
       join(
         API_BASE,
@@ -673,7 +695,8 @@ export const api = {
       ),
       { headers: getHeaders(), signal },
     );
-    const data = await readApiJson(res);
+    const data: Answers["GET /api/teacher/courses/:courseId/weekly-evidence"] =
+      await readApiJson(res);
     if (
       !data ||
       ![
@@ -690,7 +713,12 @@ export const api = {
     return data;
   },
 
-  getCourseAssignments: async (courseId: string, signal?: AbortSignal) => {
+  getCourseAssignments: async (
+    courseId: string,
+    signal?: AbortSignal,
+  ): Promise<
+    Answers["GET /api/teacher/courses/:courseId/module-assignments"]
+  > => {
     const res = await fetch(
       join(API_BASE, `/teacher/courses/${courseId}/module-assignments`),
       { headers: getHeaders(), signal },
@@ -702,7 +730,9 @@ export const api = {
     courseId: string,
     moduleVariantId: string,
     opts?: { orderIndex?: number; isLocked?: boolean },
-  ) => {
+  ): Promise<
+    Answers["POST /api/teacher/courses/:courseId/module-assignments"]
+  > => {
     const res = await fetch(
       join(API_BASE, `/teacher/courses/${courseId}/module-assignments`),
       {
@@ -718,7 +748,9 @@ export const api = {
     courseId: string,
     assignmentId: string,
     direction: "up" | "down",
-  ) =>
+  ): Promise<
+    Answers["POST /api/teacher/courses/:courseId/module-assignments/:assignmentId/move"]
+  > =>
     readApiJson(
       await fetch(
         join(
@@ -733,7 +765,12 @@ export const api = {
       ),
     ),
 
-  removeModuleAssignment: async (courseId: string, assignmentId: string) => {
+  removeModuleAssignment: async (
+    courseId: string,
+    assignmentId: string,
+  ): Promise<
+    Answers["DELETE /api/teacher/courses/:courseId/module-assignments/:assignmentId"]
+  > => {
     const res = await fetch(
       join(
         API_BASE,
@@ -747,7 +784,9 @@ export const api = {
     return readApiJson(res);
   },
 
-  getStudentCourses: async (options?: { signal?: AbortSignal }) => {
+  getStudentCourses: async (options?: {
+    signal?: AbortSignal;
+  }): Promise<Answers["GET /api/student/courses"]> => {
     const res = await fetch(join(API_BASE, "/student/courses"), {
       headers: getHeaders(),
       signal: options?.signal,
@@ -761,7 +800,9 @@ export const api = {
    * policy (#856) reads this so an assignment can lift a set lock for the
    * module it targets.
    */
-  getStudentAssignments: async (options?: { signal?: AbortSignal }) => {
+  getStudentAssignments: async (options?: {
+    signal?: AbortSignal;
+  }): Promise<Answers["GET /api/student/assignments"]> => {
     const res = await fetch(join(API_BASE, "/student/assignments"), {
       headers: getHeaders(),
       signal: options?.signal,
@@ -773,7 +814,7 @@ export const api = {
   getStudentBenchmarks: async (
     courseId: string,
     options?: { signal?: AbortSignal },
-  ) => {
+  ): Promise<Answers["GET /api/student/courses/:courseId/benchmarks"]> => {
     const res = await fetch(
       join(
         API_BASE,
@@ -788,7 +829,9 @@ export const api = {
     return res.json();
   },
 
-  getStudentAssignedModules: async (signal?: AbortSignal) => {
+  getStudentAssignedModules: async (
+    signal?: AbortSignal,
+  ): Promise<Answers["GET /api/student/assigned-modules"]> => {
     const res = await fetch(join(API_BASE, "/student/assigned-modules"), {
       headers: getHeaders(),
       signal,
@@ -796,7 +839,9 @@ export const api = {
     return readApiJson(res);
   },
 
-  selectArchetype: async (archetype: string) => {
+  selectArchetype: async (
+    archetype: string,
+  ): Promise<Answers["POST /api/avatar/select-archetype"]> => {
     const res = await fetch(join(API_BASE, "/avatar/select-archetype"), {
       method: "POST",
       headers: getHeaders(),

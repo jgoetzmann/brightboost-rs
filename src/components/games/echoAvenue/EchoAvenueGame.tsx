@@ -380,15 +380,13 @@ export function EchoStudioCore({
     let cancelled = false;
     (async () => {
       try {
-        const courses = (await api.get("/student/courses")) as {
-          courseId: string;
-        }[];
+        const courses = await api.get("/student/courses");
         if (!cancelled && Array.isArray(courses) && courses.length > 0) {
           setCourseId(courses[0].courseId);
           try {
-            const creations = (await api.get(
+            const creations = await api.get(
               `/creations?courseId=${courses[0].courseId}`,
-            )) as { type: string; title: string | null }[];
+            );
             if (!cancelled)
               setGalleryTitles(
                 creations
@@ -550,11 +548,11 @@ export function EchoStudioCore({
           content,
         });
       } else {
-        const created = (await api.post("/creations", {
+        const created = await api.post("/creations", {
           courseId,
           type: "sound_duet",
           content,
-        })) as { id: string };
+        });
         setCreationId(created.id);
       }
       setSaveNote("saved");

@@ -14,7 +14,11 @@ import { grantXp } from "../lib/xp";
 export function useStreak() {
   const [streak, setStreak] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const api = useApi();
+  // Nothing uses this hook, and the server has none of the endpoints that it asks for a streak.
+  const api = useApi() as Record<
+    "get" | "post",
+    (endpoint: string, data?: Record<string, unknown>) => Promise<any>
+  >;
 
   const formatUTCDateString = useCallback((date: Date): string => {
     return date.toISOString().split("T")[0];

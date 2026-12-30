@@ -13,25 +13,34 @@
  */
 import { Link } from "react-router-dom";
 import { ArrowRight, Play, BookOpen, Award, KeyRound } from "lucide-react";
-import { PATHWAY_TRACKS, type PathwayTrack, type PathwayModule } from "@/constants/pathwayTracks";
+import {
+  PATHWAY_TRACKS,
+  type PathwayTrack,
+  type PathwayModule,
+} from "@/constants/pathwayTracks";
+import type { HomeEnrollment, Milestone } from "@/types/answers";
 
-export interface NextTaskMilestone {
-  trackSlug: string;
-  moduleSlug: string;
-  status: string;
-  hookCompleted?: boolean;
-  readingCompleted?: boolean;
-  lessonCompleted?: boolean;
-  practiceCompleted?: boolean;
-  homeworkSubmitted?: boolean;
-  quizCompleted?: boolean;
-}
+export type NextTaskMilestone = Pick<
+  Milestone,
+  "trackSlug" | "moduleSlug" | "status"
+> &
+  Partial<
+    Pick<
+      Milestone,
+      | "hookCompleted"
+      | "readingCompleted"
+      | "lessonCompleted"
+      | "practiceCompleted"
+      | "homeworkSubmitted"
+      | "quizCompleted"
+    >
+  >;
 
-export interface NextTaskEnrollment {
-  cohortId: string;
-  cohortName: string;
-  trackIds?: string[];
-}
+export type NextTaskEnrollment = Pick<
+  HomeEnrollment,
+  "cohortId" | "cohortName"
+> &
+  Partial<Pick<HomeEnrollment, "trackIds">>;
 
 export type NextTask =
   | {
@@ -94,7 +103,9 @@ function pickActiveTrack(enrollments: NextTaskEnrollment[]): {
   for (const e of enrollments) {
     const ids = e.trackIds ?? [];
     for (const trackSlug of ids) {
-      const track = PATHWAY_TRACKS.find((t) => t.slug === trackSlug && t.status === "active");
+      const track = PATHWAY_TRACKS.find(
+        (t) => t.slug === trackSlug && t.status === "active",
+      );
       if (track) return { track, trackSlug };
     }
   }

@@ -1,12 +1,12 @@
 import { useContext, useEffect, useState } from "react";
 import { api } from "@/services/api";
 import { AuthContext } from "@/contexts/AuthContext";
+import type { PersonalBest as StoredBest } from "@/types/answers";
 
-export interface PersonalBest {
-  bestScore: number;
-  bestStreak: number;
-  playCount: number;
-}
+export type PersonalBest = Pick<
+  StoredBest,
+  "bestScore" | "bestStreak" | "playCount"
+>;
 
 export interface PersonalBestSession {
   readonly userId: string;

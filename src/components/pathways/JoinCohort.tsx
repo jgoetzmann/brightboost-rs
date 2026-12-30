@@ -13,26 +13,24 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, KeyRound, RefreshCw, ShieldCheck } from "lucide-react";
 import { PATHWAY_TRACKS } from "@/constants/pathwayTracks";
+import type {
+  ConsentPreview as ConsentPreviewAnswer,
+  EnrollmentConfirmed,
+  Narrowed,
+  PreviewEnrollment,
+} from "@/types/answers";
 
-export interface ConsentPreview {
-  cohort: {
-    id: string;
-    name: string;
-    band: string;
-    sitePartner: string | null;
-    facilitatorName: string | null;
-  };
-  tracks: { slug: string; consentedSince: string | null; requested: boolean }[];
-  enrollment: {
-    state: "none" | "legacy" | "trusted" | "revoked";
-    acceptedAt: string | null;
-    source: string | null;
-  };
-  newSharing: string[];
-  canConfirm: boolean;
-  reason: "enrollment_revoked" | "nothing_new" | null;
-  version: string;
-}
+/** The words that the server has for a state and for why there is nothing to confirm. */
+export type ConsentPreview = Narrowed<
+  ConsentPreviewAnswer,
+  {
+    enrollment: Narrowed<
+      PreviewEnrollment,
+      { state: "none" | "legacy" | "trusted" | "revoked" }
+    >;
+    reason: "enrollment_revoked" | "nothing_new" | null;
+  }
+>;
 
 type Phase = "enter" | "loading" | "preview" | "confirming" | "done";
 type FailureKind =
@@ -160,12 +158,9 @@ export default function JoinCohort() {
         headers: { ...authHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({ ...ref(), version: preview.version }),
       });
-      const data = (await res.json().catch(() => null)) as {
-        preview?: ConsentPreview;
-        cohortName?: string;
-        changed?: boolean;
-        error?: string;
-      } | null;
+      const data = (await res.json().catch(() => null)) as
+        | (Partial<EnrollmentConfirmed> & { error?: string })
+        | null;
       if (res.status === 409) {
         // The cohort changed since the preview: nothing was shared. Fetch
         // what it is now and ask again.

@@ -11,6 +11,8 @@
  * hidden, wrong-grade or locked-set content.
  */
 
+import type { Module } from "@/types/answers";
+
 export type ProgressEntry = {
   moduleSlug?: string | null;
   activityId?: unknown;
@@ -78,19 +80,19 @@ export function sortNum(n: unknown, fallback = 9999): number {
   return Number.isFinite(x) ? x : fallback;
 }
 
-export function flattenModule(module: any): NextActivity[] {
+export function flattenModule(module: Module): NextActivity[] {
   const out: NextActivity[] = [];
   const units = (module?.units || [])
     .slice()
-    .sort((a: any, b: any) => sortNum(a.order) - sortNum(b.order));
+    .sort((a, b) => sortNum(a.order) - sortNum(b.order));
   for (const u of units) {
     const lessons = (u?.lessons || [])
       .slice()
-      .sort((a: any, b: any) => sortNum(a.order) - sortNum(b.order));
+      .sort((a, b) => sortNum(a.order) - sortNum(b.order));
     for (const l of lessons) {
       const acts = (l?.activities || [])
         .slice()
-        .sort((a: any, b: any) => sortNum(a.order) - sortNum(b.order));
+        .sort((a, b) => sortNum(a.order) - sortNum(b.order));
       for (const a of acts) {
         out.push({
           moduleSlug: module.slug,
@@ -146,7 +148,7 @@ export interface ScanForNextActivityOptions {
   slugPriority: string[];
   progress: ProgressEntry[];
   /** Loads a module's structure; may reject (the slug is then skipped). */
-  loadModule: (slug: string) => Promise<any>;
+  loadModule: (slug: string) => Promise<Module>;
   /**
    * The access policy, applied *before* the module is fetched so refused
    * content costs nothing and can never become the Continue target.
@@ -183,9 +185,7 @@ export async function scanForNextActivity({
   const width = Number.isFinite(prefetch)
     ? Math.max(1, Math.min(3, Math.floor(prefetch)))
     : 1;
-  // The existing loader accepts heterogeneous curriculum JSON; preserve its
-  // shape across the prefetch boundary until flattenModule reads it.
-  const pending = new Map<number, Promise<PromiseSettledResult<any>>>();
+  const pending = new Map<number, Promise<PromiseSettledResult<Module>>>();
   const fillWindow = (from: number) => {
     for (let i = from; i < Math.min(allowed.length, from + width); i++) {
       if (isCancelled?.() || pending.has(i)) continue;

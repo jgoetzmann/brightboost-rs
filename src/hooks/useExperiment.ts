@@ -22,7 +22,7 @@ export function useExperiment(slug: string) {
     let cancelled = false;
     api
       .get(`/experiments/${slug}/variant`)
-      .then((data: { variant?: ExperimentVariant }) => {
+      .then((data) => {
         if (cancelled) return;
         setVariant(data?.variant === "variant" ? "variant" : "control");
       })

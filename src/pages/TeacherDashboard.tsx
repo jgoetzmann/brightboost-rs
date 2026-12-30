@@ -28,22 +28,14 @@ const TeacherDashboard: React.FC = () => {
     try {
       const response = await api.get("/teacher/courses");
       if (Array.isArray(response)) {
-        const formattedLessons = response.map(
-          (course: {
-            id: string;
-            name: string;
-            joinCode: string;
-            enrollmentCount: number;
-            createdAt: string;
-          }) => ({
-            id: String(course.id),
-            title: course.name,
-            content: `${t("teacher.classes.joinCode")} ${course.joinCode} · ${t("teacher.classDetail.students", { count: course.enrollmentCount })}`,
-            category: "Course",
-            date: course.createdAt,
-            status: "active",
-          }),
-        );
+        const formattedLessons = response.map((course) => ({
+          id: String(course.id),
+          title: course.name,
+          content: `${t("teacher.classes.joinCode")} ${course.joinCode} · ${t("teacher.classDetail.students", { count: course.enrollmentCount })}`,
+          category: "Course",
+          date: course.createdAt,
+          status: "active",
+        }));
         setLessonsData(formattedLessons);
       } else {
         setLessonsData([]);
@@ -70,7 +62,8 @@ const TeacherDashboard: React.FC = () => {
       });
       setLessonsData((prevLessons) => [
         ...prevLessons,
-        { ...createdLesson, id: String(createdLesson.id) },
+        // The server sends a class, not a row: no `title`, `category`, `date` or `status`.
+        { ...createdLesson, id: String(createdLesson.id) } as unknown as Lesson,
       ]);
     } catch (err) {
       console.error("Failed to add lesson:", err);

@@ -7,6 +7,7 @@ import LanguageToggle from "../components/LanguageToggle";
 import { PasswordInput } from "../components/ui/password-input";
 import { Button } from "../components/ui/button";
 import { API_BASE, join } from "../services/api";
+import type { Answers } from "@/types/answers";
 
 /**
  * Public accept page for a home-access invitation (#872).
@@ -16,11 +17,7 @@ import { API_BASE, join } from "../services/api";
  * token in this browser is irrelevant (the backend routes are public).
  */
 
-type InviteInfo = {
-  studentFirstName: string;
-  adultEmail: string;
-  expiresAt: string;
-};
+type InviteInfo = Answers["POST /api/auth/home-access/invite"];
 
 const HomeAccessAccept: React.FC = () => {
   const { t } = useTranslation();

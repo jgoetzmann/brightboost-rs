@@ -6,22 +6,11 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Search, Users } from "lucide-react";
 import Card from "../shared/Card";
-
-interface Learner {
-  id: string;
-  name: string | null;
-  email: string | null;
-  ageBand: string | null;
-  cohorts: { id: string; name: string; status: string }[];
-  completedCount: number;
-  totalModules: number;
-  lastActive: string | null;
-  status: string;
-}
+import type { ListedLearner } from "@/types/answers";
 
 export default function Learners() {
   const { t } = useTranslation();
-  const [learners, setLearners] = useState<Learner[]>([]);
+  const [learners, setLearners] = useState<ListedLearner[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [bandFilter, setBandFilter] = useState("all");
@@ -30,17 +19,22 @@ export default function Learners() {
 
   useEffect(() => {
     fetch("/api/pathways/facilitator/learners", {
-      headers: { Authorization: `Bearer ${localStorage.getItem("bb_access_token")}` },
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("bb_access_token")}`,
+      },
     })
       .then((r) => r.json())
-      .then((data) => setLearners(Array.isArray(data) ? data : []))
+      .then((data: ListedLearner[]) =>
+        setLearners(Array.isArray(data) ? data : []),
+      )
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
   const allCohorts = useMemo(() => {
     const seen = new Map<string, { id: string; name: string }>();
-    for (const l of learners) for (const c of l.cohorts) seen.set(c.id, { id: c.id, name: c.name });
+    for (const l of learners)
+      for (const c of l.cohorts) seen.set(c.id, { id: c.id, name: c.name });
     return Array.from(seen.values());
   }, [learners]);
 
@@ -48,7 +42,11 @@ export default function Learners() {
     return learners.filter((l) => {
       if (bandFilter !== "all" && l.ageBand !== bandFilter) return false;
       if (statusFilter !== "all" && l.status !== statusFilter) return false;
-      if (cohortFilter !== "all" && !l.cohorts.some((c) => c.id === cohortFilter)) return false;
+      if (
+        cohortFilter !== "all" &&
+        !l.cohorts.some((c) => c.id === cohortFilter)
+      )
+        return false;
       if (search) {
         const q = search.toLowerCase();
         const hay = `${l.name ?? ""} ${l.email ?? ""}`.toLowerCase();
@@ -74,7 +72,9 @@ export default function Learners() {
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder={t("pathways.facilitator.learners.searchPlaceholder") as string}
+            placeholder={
+              t("pathways.facilitator.learners.searchPlaceholder") as string
+            }
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9 pr-3 py-1.5 text-sm rounded-lg border bg-white border-slate-200 text-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -85,9 +85,13 @@ export default function Learners() {
           onChange={(e) => setCohortFilter(e.target.value)}
           className="px-3 py-1.5 text-sm rounded-lg border bg-white border-slate-200 text-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
         >
-          <option value="all">{t("pathways.facilitator.learners.filterCohortAll")}</option>
+          <option value="all">
+            {t("pathways.facilitator.learners.filterCohortAll")}
+          </option>
           {allCohorts.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
           ))}
         </select>
         <select
@@ -95,21 +99,35 @@ export default function Learners() {
           onChange={(e) => setBandFilter(e.target.value)}
           className="px-3 py-1.5 text-sm rounded-lg border bg-white border-slate-200 text-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
         >
-          <option value="all">{t("pathways.facilitator.cohorts.filterBandAll")}</option>
-          <option value="explorer">{t("pathways.facilitator.band.explorer")}</option>
-          <option value="launch">{t("pathways.facilitator.band.launch")}</option>
+          <option value="all">
+            {t("pathways.facilitator.cohorts.filterBandAll")}
+          </option>
+          <option value="explorer">
+            {t("pathways.facilitator.band.explorer")}
+          </option>
+          <option value="launch">
+            {t("pathways.facilitator.band.launch")}
+          </option>
         </select>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="px-3 py-1.5 text-sm rounded-lg border bg-white border-slate-200 text-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
         >
-          <option value="all">{t("pathways.facilitator.learners.filterStatusAll")}</option>
-          <option value="active">{t("pathways.facilitator.learners.statusActive")}</option>
-          <option value="completed">{t("pathways.facilitator.learners.statusCompleted")}</option>
+          <option value="all">
+            {t("pathways.facilitator.learners.filterStatusAll")}
+          </option>
+          <option value="active">
+            {t("pathways.facilitator.learners.statusActive")}
+          </option>
+          <option value="completed">
+            {t("pathways.facilitator.learners.statusCompleted")}
+          </option>
         </select>
         <span className="text-xs text-slate-500 ml-auto">
-          {t("pathways.facilitator.learners.resultCount", { count: filtered.length })}
+          {t("pathways.facilitator.learners.resultCount", {
+            count: filtered.length,
+          })}
         </span>
       </div>
 
@@ -146,7 +164,9 @@ export default function Learners() {
                       {l.name ?? l.email}
                     </p>
                     {l.email && l.name && (
-                      <p className="text-xs text-slate-600 dark:text-slate-500 truncate">{l.email}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-500 truncate">
+                        {l.email}
+                      </p>
                     )}
                   </div>
                   <span
@@ -166,14 +186,18 @@ export default function Learners() {
                     <span className="font-semibold text-slate-900 dark:text-slate-100">
                       {l.completedCount}
                     </span>
-                    <span className="text-slate-500">/{l.totalModules || 7}</span>
-                    {" "}modules
+                    <span className="text-slate-500">
+                      /{l.totalModules || 7}
+                    </span>{" "}
+                    modules
                   </span>
                   <span className="text-slate-600 dark:text-slate-500 capitalize">
                     {l.ageBand ?? "—"}
                   </span>
                   <span className="text-slate-500">
-                    {l.lastActive ? new Date(l.lastActive).toLocaleDateString() : "—"}
+                    {l.lastActive
+                      ? new Date(l.lastActive).toLocaleDateString()
+                      : "—"}
                   </span>
                 </div>
                 {l.cohorts.length > 0 && (
@@ -190,17 +214,32 @@ export default function Learners() {
             <table className="w-full text-sm">
               <thead className="bg-slate-50 dark:bg-slate-800/80 text-left text-xs uppercase tracking-wider text-slate-600 dark:text-slate-400">
                 <tr>
-                  <th className="px-5 py-3">{t("pathways.facilitator.learners.col.name")}</th>
-                  <th className="px-5 py-3">{t("pathways.facilitator.learners.col.cohorts")}</th>
-                  <th className="px-5 py-3">{t("pathways.facilitator.learners.col.band")}</th>
-                  <th className="px-5 py-3">{t("pathways.facilitator.learners.col.completion")}</th>
-                  <th className="px-5 py-3">{t("pathways.facilitator.learners.col.lastActive")}</th>
-                  <th className="px-5 py-3">{t("pathways.facilitator.learners.col.status")}</th>
+                  <th className="px-5 py-3">
+                    {t("pathways.facilitator.learners.col.name")}
+                  </th>
+                  <th className="px-5 py-3">
+                    {t("pathways.facilitator.learners.col.cohorts")}
+                  </th>
+                  <th className="px-5 py-3">
+                    {t("pathways.facilitator.learners.col.band")}
+                  </th>
+                  <th className="px-5 py-3">
+                    {t("pathways.facilitator.learners.col.completion")}
+                  </th>
+                  <th className="px-5 py-3">
+                    {t("pathways.facilitator.learners.col.lastActive")}
+                  </th>
+                  <th className="px-5 py-3">
+                    {t("pathways.facilitator.learners.col.status")}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-700/50">
                 {filtered.map((l) => (
-                  <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <tr
+                    key={l.id}
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                  >
                     <td className="px-5 py-3">
                       <Link
                         to={`/pathways/facilitator/learners/${l.id}`}
@@ -208,17 +247,26 @@ export default function Learners() {
                       >
                         {l.name ?? l.email}
                       </Link>
-                      <p className="text-xs text-slate-600 dark:text-slate-500">{l.email}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-500">
+                        {l.email}
+                      </p>
                     </td>
                     <td className="px-5 py-3 text-xs text-slate-700 dark:text-slate-400">
                       {l.cohorts.map((c) => c.name).join(", ")}
                     </td>
-                    <td className="px-5 py-3 text-slate-700 dark:text-slate-400 capitalize">{l.ageBand ?? "—"}</td>
+                    <td className="px-5 py-3 text-slate-700 dark:text-slate-400 capitalize">
+                      {l.ageBand ?? "—"}
+                    </td>
                     <td className="px-5 py-3 text-slate-900 dark:text-slate-100 font-medium">
-                      {l.completedCount}<span className="text-slate-500 font-normal">/{l.totalModules || 7}</span>
+                      {l.completedCount}
+                      <span className="text-slate-500 font-normal">
+                        /{l.totalModules || 7}
+                      </span>
                     </td>
                     <td className="px-5 py-3 text-xs text-slate-600 dark:text-slate-500">
-                      {l.lastActive ? new Date(l.lastActive).toLocaleDateString() : "—"}
+                      {l.lastActive
+                        ? new Date(l.lastActive).toLocaleDateString()
+                        : "—"}
                     </td>
                     <td className="px-5 py-3 text-xs">
                       <span

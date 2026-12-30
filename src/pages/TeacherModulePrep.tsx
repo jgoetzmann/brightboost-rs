@@ -13,32 +13,13 @@ import {
   Lightbulb,
   Loader2,
 } from "lucide-react";
+import type { Narrowed, PrepChecklist, PrepGuide } from "@/types/answers";
 
-interface PrepData {
-  moduleSlug: string;
-  title: string;
-  guideLanguage: "en" | "es";
-  prepMinutes: number;
-  instructions: string;
-  setup: string;
-  rephrase: string;
-  whenStuck: string;
-  readerSupport: string;
-  objectives: string[];
-  vocabulary: { term: string; definition: string }[];
-  prerequisites: string[];
-  estimatedMinutes: number;
-  misconceptions: string[];
-  discussionBefore: string[];
-  discussionAfter: string[];
-  turnAndTalk: string[];
-  materials: string[];
-  pacingGuide: { label: string; minutes: number }[];
-  checklist: {
-    items: Record<string, boolean>;
-    completedAt: string | null;
-  } | null;
-}
+type Checklist = Narrowed<PrepChecklist, { items: Record<string, boolean> }>;
+type PrepData = Narrowed<
+  PrepGuide,
+  { guideLanguage: "en" | "es"; checklist: Checklist | null }
+>;
 
 const MODULE_TITLE_KEYS: Record<string, string> = {
   "k2-stem-rhyme-ride": "teacher.modulePrep.module1",
@@ -88,13 +69,16 @@ const TeacherModulePrep: React.FC = () => {
     let active = true;
     setError("");
     setLoading(true);
-    api
-      .get(`/teacher/prep/${slug}${spanish ? "?lang=es" : ""}`)
-      .then((data: PrepData) => {
+    (
+      api.get(
+        `/teacher/prep/${slug}${spanish ? "?lang=es" : ""}`,
+      ) as Promise<PrepData>
+    )
+      .then((data) => {
         if (!active) return;
         setPrep(data);
         if (data.checklist?.items) {
-          setChecklistItems(data.checklist.items as Record<string, boolean>);
+          setChecklistItems(data.checklist.items);
         } else {
           const defaults: Record<string, boolean> = {};
           Object.keys(CHECKLIST_KEYS).forEach((k) => (defaults[k] = false));

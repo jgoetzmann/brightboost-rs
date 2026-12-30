@@ -16,42 +16,13 @@ import {
   GraduationCap,
 } from "lucide-react";
 import Card, { CardBody, CardHeader, StatTile } from "../shared/Card";
+import type {
+  EngagementReport,
+  OutcomesReport,
+  WeeklyReport,
+} from "@/types/answers";
 
 type ReportKey = "weekly" | "outcomes" | "engagement" | "cohort";
-
-interface WeeklyReport {
-  windowDays: number;
-  modulesCompleted: number;
-  newEnrollments: number;
-  inactiveLearners: { id: string; name: string | null }[];
-  capstonesInProgress: number;
-  recentActivity: Array<{
-    moduleSlug: string;
-    user?: { name: string | null };
-    score: number | null;
-    completedAt: string | null;
-    createdAt: string | null;
-  }>;
-}
-
-interface OutcomesReport {
-  totalCohorts: number;
-  activeCohorts: number;
-  endedCohorts: number;
-  totalEnrolled: number;
-  modulesCompleted: number;
-  capstonesProduced: number;
-  externalCourseworkStarted: number;
-  /** null when no completion in scope has a visible score (#874) */
-  averageScore: number | null;
-}
-
-interface EngagementReport {
-  totalLearners: number;
-  activeLast7Days: number;
-  activeLast30Days: number;
-  dailyActivity: { date: string; count: number }[];
-}
 
 export default function Reports() {
   const { t } = useTranslation();
@@ -65,7 +36,13 @@ export default function Reports() {
     const auth = {
       Authorization: `Bearer ${localStorage.getItem("bb_access_token")}`,
     };
-    Promise.all([
+    Promise.all<
+      [
+        Promise<WeeklyReport>,
+        Promise<OutcomesReport>,
+        Promise<EngagementReport>,
+      ]
+    >([
       fetch("/api/pathways/facilitator/reports/weekly", { headers: auth }).then(
         (r) => r.json(),
       ),

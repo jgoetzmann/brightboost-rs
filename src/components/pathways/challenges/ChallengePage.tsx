@@ -36,6 +36,7 @@ import Toolbox from "./Toolbox";
 import ScratchPad from "./ScratchPad";
 import MobileToolbox from "./MobileToolbox";
 import ToolboxIntro from "./ToolboxIntro";
+import type { ChallengeHint, FlagCaptured, FlagChecked } from "@/types/answers";
 
 const DIFFICULTY_BG: Record<CtfDifficulty, string> = {
   easy: "bg-emerald-600",
@@ -49,29 +50,17 @@ function authHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-interface SubmitResponse {
-  correct: boolean;
-  message: string;
-  alreadySolved?: boolean;
-  xpAwarded?: number;
-  gamification?: {
-    award: { leveledUp?: boolean; newLevel?: number; tier?: { tier: string; color: string } } | null;
-    badges: Array<{ slug: string; name: string; description: string; icon: string }>;
-    moduleCompleted: boolean;
-  };
-}
-
-interface HintResponse {
-  hint: string | null;
-  hintsUsed: number;
-  hintsRemaining: number;
-  hintsExhausted?: boolean;
-}
+/** A flag that was not right, or was before, comes without the rewards. */
+type SubmitResponse = FlagChecked &
+  Partial<Omit<FlagCaptured, keyof FlagChecked>>;
 
 export default function ChallengePage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const challenge = useMemo(() => (slug ? getChallengeBySlug(slug) : undefined), [slug]);
+  const challenge = useMemo(
+    () => (slug ? getChallengeBySlug(slug) : undefined),
+    [slug],
+  );
   const { progress, refresh } = useChallenges();
   const { celebrate } = useCelebrate();
   const { state: onboarding, patch: patchOnboarding } = useOnboarding();
@@ -123,7 +112,9 @@ export default function ChallengePage() {
   if (!challenge) {
     return (
       <div className="text-center py-20">
-        <p className="text-slate-600 dark:text-slate-400">Challenge not found.</p>
+        <p className="text-slate-600 dark:text-slate-400">
+          Challenge not found.
+        </p>
         <button
           onClick={() => navigate("/pathways/challenges")}
           className="mt-3 text-sm text-indigo-700 dark:text-indigo-400 hover:underline"
@@ -152,7 +143,9 @@ export default function ChallengePage() {
           body: JSON.stringify({ submittedFlag }),
         },
       );
-      const body = (await res.json().catch(() => null)) as SubmitResponse | null;
+      const body = (await res
+        .json()
+        .catch(() => null)) as SubmitResponse | null;
       if (!body) throw new Error("Network error");
       setResult(body);
 
@@ -160,7 +153,13 @@ export default function ChallengePage() {
       if (body.correct && !body.alreadySolved && body.gamification) {
         const events: Array<
           | { type: "level"; newLevel: number; tier: string }
-          | { type: "badge"; slug: string; name: string; description: string; icon: string }
+          | {
+              type: "badge";
+              slug: string;
+              name: string;
+              description: string;
+              icon: string;
+            }
         > = [];
         const g = body.gamification;
         if (g.award?.leveledUp && g.award.newLevel && g.award.tier) {
@@ -181,7 +180,8 @@ export default function ChallengePage() {
     } catch (err) {
       setResult({
         correct: false,
-        message: err instanceof Error ? err.message : "Couldn't submit. Try again.",
+        message:
+          err instanceof Error ? err.message : "Couldn't submit. Try again.",
       });
     } finally {
       setSubmitting(false);
@@ -201,7 +201,7 @@ export default function ChallengePage() {
         },
       );
       const body = (await res.json().catch(() => null)) as
-        | (HintResponse & { error?: string })
+        | (ChallengeHint & { error?: string })
         | null;
       if (!res.ok) {
         // Server returned a non-2xx; surface its error or a fallback.
@@ -237,209 +237,224 @@ export default function ChallengePage() {
     <div className="flex flex-col lg:flex-row gap-6 max-w-7xl mx-auto">
       {/* MAIN COLUMN — challenge content */}
       <div className="flex-1 min-w-0 space-y-5">
-      {/* Header */}
-      <div>
-        <Link
-          to="/pathways/challenges"
-          className="inline-flex items-center gap-1 text-sm text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-        >
-          <ArrowLeft className="w-4 h-4" /> Back to challenges
-        </Link>
-        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 mt-2">
-          {challenge.title}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-          {challenge.description}
-        </p>
-        <div className="flex flex-wrap gap-2 mt-3 text-xs sm:text-sm">
-          <Chip className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 capitalize">
-            {challenge.category}
-          </Chip>
-          <Chip className={`${DIFFICULTY_BG[challenge.difficulty]} text-white capitalize`}>
-            {challenge.difficulty}
-          </Chip>
-          <Chip className="bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
-            +{challenge.xpReward} XP
-          </Chip>
-          {alreadySolved && (
-            <Chip className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-              ✓ Already solved
+        {/* Header */}
+        <div>
+          <Link
+            to="/pathways/challenges"
+            className="inline-flex items-center gap-1 text-sm text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to challenges
+          </Link>
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 mt-2">
+            {challenge.title}
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+            {challenge.description}
+          </p>
+          <div className="flex flex-wrap gap-2 mt-3 text-xs sm:text-sm">
+            <Chip className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 capitalize">
+              {challenge.category}
             </Chip>
-          )}
-        </div>
-      </div>
-
-      {/* Solo / Team toggle (Team is stubbed for 2.0) */}
-      <div className="flex items-center gap-2 text-sm">
-        <button
-          onClick={() => setTeamMode("solo")}
-          className={`px-3 py-2 min-h-[40px] rounded-lg border text-sm font-medium ${
-            teamMode === "solo"
-              ? "bg-indigo-600 text-white border-indigo-600"
-              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-          }`}
-        >
-          Solo
-        </button>
-        <button
-          disabled
-          title="Team mode launching in the next update"
-          className="px-3 py-2 min-h-[40px] rounded-lg border text-sm font-medium bg-slate-50 dark:bg-slate-800/40 text-slate-400 dark:text-slate-600 border-slate-200 dark:border-slate-700 cursor-not-allowed inline-flex items-center gap-1.5"
-        >
-          <Users className="w-3.5 h-3.5" /> Team · coming soon
-        </button>
-      </div>
-
-      {/* Before You Start */}
-      <details className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 p-4">
-        <summary className="font-semibold text-slate-900 dark:text-slate-100 cursor-pointer flex items-center gap-2">
-          <ListChecks className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-          Before You Start
-        </summary>
-        <div className="mt-3 space-y-3 text-sm text-slate-700 dark:text-slate-300">
-          {challenge.beforeYouStart.length > 0 && (
-            <ul className="space-y-1 pl-1">
-              {challenge.beforeYouStart.map((s, i) => (
-                <li key={i} className="flex gap-2">
-                  <span className="text-slate-400 dark:text-slate-600 shrink-0">·</span>
-                  <span>{s}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="text-xs text-slate-500 dark:text-slate-500 inline-flex items-center gap-1.5">
-            <Clock className="w-3 h-3" /> ~{challenge.estimatedMinutes} minutes
-          </p>
-        </div>
-      </details>
-
-      {/* Scenario */}
-      <div className="rounded-xl border-l-4 border-indigo-500 bg-indigo-50 dark:bg-indigo-950/30 p-4">
-        <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
-          {challenge.scenario}
-        </p>
-      </div>
-
-      {/* Mission */}
-      <div>
-        <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 mb-2">
-          Your Mission
-        </h2>
-        <p className="text-sm text-slate-800 dark:text-slate-200">{challenge.prompt}</p>
-      </div>
-
-      {/* Materials */}
-      <div className="space-y-3">
-        {challenge.materials.map((m, i) => (
-          <MaterialBlock key={i} material={m} />
-        ))}
-      </div>
-
-      {/* Hints */}
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
-          <Lightbulb className="w-4 h-4 text-amber-500" /> Hints
-        </h3>
-        {hintsRevealed.map((hint, i) => (
-          <div
-            key={i}
-            className="rounded-lg border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-950/30 p-3"
-          >
-            <p className="text-[10px] uppercase tracking-wider font-semibold text-amber-700 dark:text-amber-400">
-              Hint {i + 1}
-            </p>
-            <p className="text-sm text-amber-900 dark:text-amber-200 mt-1">{hint}</p>
+            <Chip
+              className={`${DIFFICULTY_BG[challenge.difficulty]} text-white capitalize`}
+            >
+              {challenge.difficulty}
+            </Chip>
+            <Chip className="bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+              +{challenge.xpReward} XP
+            </Chip>
+            {alreadySolved && (
+              <Chip className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                ✓ Already solved
+              </Chip>
+            )}
           </div>
-        ))}
-        {hintRemaining > 0 && (
-          <button
-            onClick={revealNextHint}
-            disabled={hintLoading}
-            className="text-sm text-amber-700 dark:text-amber-300 hover:text-amber-800 dark:hover:text-amber-200 disabled:opacity-60 disabled:cursor-wait inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg border border-dashed border-amber-400 dark:border-amber-700 active:scale-[0.98] transition-all"
-          >
-            💡{" "}
-            {hintLoading
-              ? "Loading…"
-              : `Reveal next hint (${hintRemaining} remaining)`}
-          </button>
-        )}
-        {hintError && (
-          <p className="text-xs text-rose-700 dark:text-rose-400" role="alert">
-            {hintError}
-          </p>
-        )}
-        {hintRemaining === 0 && hintsRevealed.length === 3 && (
-          <p className="text-xs text-slate-500 dark:text-slate-500">
-            All hints revealed. Hints don't deduct XP — they just help you learn.
-          </p>
-        )}
-      </div>
-
-      {/* Flag submission */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 p-4">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2 mb-2">
-          <Flag className="w-4 h-4 text-rose-500" />
-          Submit Flag
-        </h3>
-        <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
-          Format: {challenge.flagFormat}
-        </p>
-        <div className="flex gap-2 flex-col sm:flex-row">
-          <input
-            type="text"
-            value={submittedFlag}
-            onChange={(e) => setSubmittedFlag(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") submitFlag();
-            }}
-            placeholder="Enter your flag here…"
-            autoComplete="off"
-            spellCheck={false}
-            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-3 min-h-[44px] text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-          />
-          <button
-            onClick={submitFlag}
-            disabled={submitting || !submittedFlag.trim()}
-            className="px-5 py-3 min-h-[44px] rounded-lg bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-slate-700 text-white text-sm font-semibold transition-all"
-          >
-            {submitting ? "Checking…" : "Submit"}
-          </button>
         </div>
 
-        {result && (
-          <div
-            className={`mt-3 rounded-lg p-3 flex items-start gap-2 ${
-              result.correct
-                ? "bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40"
-                : "bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40"
+        {/* Solo / Team toggle (Team is stubbed for 2.0) */}
+        <div className="flex items-center gap-2 text-sm">
+          <button
+            onClick={() => setTeamMode("solo")}
+            className={`px-3 py-2 min-h-[40px] rounded-lg border text-sm font-medium ${
+              teamMode === "solo"
+                ? "bg-indigo-600 text-white border-indigo-600"
+                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
             }`}
           >
-            {result.correct ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-            ) : (
-              <XCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            )}
-            <div className="text-sm">
-              <p
-                className={
-                  result.correct
-                    ? "text-emerald-900 dark:text-emerald-200 font-semibold"
-                    : "text-amber-900 dark:text-amber-200"
-                }
-              >
-                {result.message}
-              </p>
-              {result.correct && !result.alreadySolved && result.xpAwarded && (
-                <p className="text-xs text-emerald-800 dark:text-emerald-300 mt-1">
-                  +{result.xpAwarded} XP earned
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+            Solo
+          </button>
+          <button
+            disabled
+            title="Team mode launching in the next update"
+            className="px-3 py-2 min-h-[40px] rounded-lg border text-sm font-medium bg-slate-50 dark:bg-slate-800/40 text-slate-400 dark:text-slate-600 border-slate-200 dark:border-slate-700 cursor-not-allowed inline-flex items-center gap-1.5"
+          >
+            <Users className="w-3.5 h-3.5" /> Team · coming soon
+          </button>
+        </div>
 
-      </div>{/* /MAIN COLUMN */}
+        {/* Before You Start */}
+        <details className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 p-4">
+          <summary className="font-semibold text-slate-900 dark:text-slate-100 cursor-pointer flex items-center gap-2">
+            <ListChecks className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            Before You Start
+          </summary>
+          <div className="mt-3 space-y-3 text-sm text-slate-700 dark:text-slate-300">
+            {challenge.beforeYouStart.length > 0 && (
+              <ul className="space-y-1 pl-1">
+                {challenge.beforeYouStart.map((s, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="text-slate-400 dark:text-slate-600 shrink-0">
+                      ·
+                    </span>
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-slate-500 dark:text-slate-500 inline-flex items-center gap-1.5">
+              <Clock className="w-3 h-3" /> ~{challenge.estimatedMinutes}
+              {" minutes"}
+            </p>
+          </div>
+        </details>
+
+        {/* Scenario */}
+        <div className="rounded-xl border-l-4 border-indigo-500 bg-indigo-50 dark:bg-indigo-950/30 p-4">
+          <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+            {challenge.scenario}
+          </p>
+        </div>
+
+        {/* Mission */}
+        <div>
+          <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 mb-2">
+            Your Mission
+          </h2>
+          <p className="text-sm text-slate-800 dark:text-slate-200">
+            {challenge.prompt}
+          </p>
+        </div>
+
+        {/* Materials */}
+        <div className="space-y-3">
+          {challenge.materials.map((m, i) => (
+            <MaterialBlock key={i} material={m} />
+          ))}
+        </div>
+
+        {/* Hints */}
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
+            <Lightbulb className="w-4 h-4 text-amber-500" /> Hints
+          </h3>
+          {hintsRevealed.map((hint, i) => (
+            <div
+              key={i}
+              className="rounded-lg border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-950/30 p-3"
+            >
+              <p className="text-[10px] uppercase tracking-wider font-semibold text-amber-700 dark:text-amber-400">
+                Hint {i + 1}
+              </p>
+              <p className="text-sm text-amber-900 dark:text-amber-200 mt-1">
+                {hint}
+              </p>
+            </div>
+          ))}
+          {hintRemaining > 0 && (
+            <button
+              onClick={revealNextHint}
+              disabled={hintLoading}
+              className="text-sm text-amber-700 dark:text-amber-300 hover:text-amber-800 dark:hover:text-amber-200 disabled:opacity-60 disabled:cursor-wait inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg border border-dashed border-amber-400 dark:border-amber-700 active:scale-[0.98] transition-all"
+            >
+              💡{" "}
+              {hintLoading
+                ? "Loading…"
+                : `Reveal next hint (${hintRemaining} remaining)`}
+            </button>
+          )}
+          {hintError && (
+            <p
+              className="text-xs text-rose-700 dark:text-rose-400"
+              role="alert"
+            >
+              {hintError}
+            </p>
+          )}
+          {hintRemaining === 0 && hintsRevealed.length === 3 && (
+            <p className="text-xs text-slate-500 dark:text-slate-500">
+              All hints revealed. Hints don't deduct XP — they just help you
+              learn.
+            </p>
+          )}
+        </div>
+
+        {/* Flag submission */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 p-4">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2 mb-2">
+            <Flag className="w-4 h-4 text-rose-500" />
+            Submit Flag
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mb-3">
+            Format: {challenge.flagFormat}
+          </p>
+          <div className="flex gap-2 flex-col sm:flex-row">
+            <input
+              type="text"
+              value={submittedFlag}
+              onChange={(e) => setSubmittedFlag(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") submitFlag();
+              }}
+              placeholder="Enter your flag here…"
+              autoComplete="off"
+              spellCheck={false}
+              className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-3 py-3 min-h-[44px] text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+            />
+            <button
+              onClick={submitFlag}
+              disabled={submitting || !submittedFlag.trim()}
+              className="px-5 py-3 min-h-[44px] rounded-lg bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-slate-700 text-white text-sm font-semibold transition-all"
+            >
+              {submitting ? "Checking…" : "Submit"}
+            </button>
+          </div>
+
+          {result && (
+            <div
+              className={`mt-3 rounded-lg p-3 flex items-start gap-2 ${
+                result.correct
+                  ? "bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40"
+                  : "bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40"
+              }`}
+            >
+              {result.correct ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+              ) : (
+                <XCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              )}
+              <div className="text-sm">
+                <p
+                  className={
+                    result.correct
+                      ? "text-emerald-900 dark:text-emerald-200 font-semibold"
+                      : "text-amber-900 dark:text-amber-200"
+                  }
+                >
+                  {result.message}
+                </p>
+                {result.correct &&
+                  !result.alreadySolved &&
+                  result.xpAwarded && (
+                    <p className="text-xs text-emerald-800 dark:text-emerald-300 mt-1">
+                      +{result.xpAwarded} XP earned
+                    </p>
+                  )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+      {/* /MAIN COLUMN */}
 
       {/* RIGHT SIDEBAR — sticky on desktop, hidden on mobile (drawer below).
           Internal overflow so the sidebar itself scrolls when tools +
@@ -484,7 +499,13 @@ export default function ChallengePage() {
   );
 }
 
-function Chip({ children, className }: { children: React.ReactNode; className?: string }) {
+function Chip({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold ${className ?? ""}`}
@@ -518,7 +539,9 @@ function MaterialBlock({ material }: { material: CtfMaterial }) {
             <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
               {material.caption}
               {material.language && (
-                <span className="ml-2 text-slate-500 lowercase">· {material.language}</span>
+                <span className="ml-2 text-slate-500 lowercase">
+                  · {material.language}
+                </span>
               )}
             </p>
           </div>

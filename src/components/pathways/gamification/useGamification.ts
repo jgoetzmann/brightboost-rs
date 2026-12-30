@@ -6,11 +6,12 @@
  * (lab outputs, module completion, etc.) can re-pull after server-side awards.
  */
 import { useCallback, useEffect, useState } from "react";
-
-export interface LevelTier {
-  tier: string;
-  color: string;
-}
+import type {
+  Answers,
+  DailyGoals,
+  GamificationState,
+  Narrowed,
+} from "@/types/answers";
 
 export interface DailyGoalItem {
   slug: "complete_section" | "earn_xp" | "try_lab_or_quiz";
@@ -20,34 +21,13 @@ export interface DailyGoalItem {
   completed: boolean;
 }
 
-export interface DailyGoalsPayload {
-  id: string;
-  date: string;
-  goals: DailyGoalItem[];
-  allComplete: boolean;
-  bonusAwarded: boolean;
-}
+/** The server stores the goals as JSON; an answer without a database says so with one more key. */
+export type DailyGoalsPayload = Narrowed<
+  Pick<DailyGoals, "id" | "date" | "goals" | "allComplete" | "bonusAwarded">,
+  { goals: DailyGoalItem[] }
+>;
 
-export interface RecentBadge {
-  slug: string;
-  name: string;
-  description: string;
-  icon: string;
-  earnedAt: string | null;
-}
-
-export interface GamificationState {
-  totalXp: number;
-  currentLevel: number;
-  levelTier: LevelTier;
-  xpProgress: { current: number; needed: number };
-  currentStreak: number;
-  longestStreak: number;
-  streakFreezesAvailable: number;
-  lastActiveDate: string | null;
-  badgesEarned: number;
-  recentBadges: RecentBadge[];
-}
+export type { GamificationState };
 
 function authHeader(): Record<string, string> {
   const token = localStorage.getItem("bb_access_token");
@@ -59,6 +39,10 @@ const ACTIVITY_KEY = "bb_pathways_activity_ts";
 // own 5s timeout; this is just defense-in-depth so a TCP/proxy hang can't
 // leave the home page stuck on the loading skeleton.
 const FETCH_TIMEOUT_MS = 6000;
+
+type Got<P extends string> = `GET ${P}` extends keyof Answers
+  ? Answers[`GET ${P}`]
+  : never;
 
 /** Safe defaults so the dashboard always has something to render. */
 const FALLBACK_STATE: GamificationState = {
@@ -78,18 +62,36 @@ const FALLBACK_GOALS: DailyGoalsPayload = {
   id: "ephemeral",
   date: new Date().toISOString().slice(0, 10),
   goals: [
-    { slug: "complete_section", label: "Complete 1 section", target: 1, current: 0, completed: false },
-    { slug: "earn_xp", label: "Earn 50 XP", target: 50, current: 0, completed: false },
-    { slug: "try_lab_or_quiz", label: "Try 1 lab or quiz", target: 1, current: 0, completed: false },
+    {
+      slug: "complete_section",
+      label: "Complete 1 section",
+      target: 1,
+      current: 0,
+      completed: false,
+    },
+    {
+      slug: "earn_xp",
+      label: "Earn 50 XP",
+      target: 50,
+      current: 0,
+      completed: false,
+    },
+    {
+      slug: "try_lab_or_quiz",
+      label: "Try 1 lab or quiz",
+      target: 1,
+      current: 0,
+      completed: false,
+    },
   ],
   allComplete: false,
   bonusAwarded: false,
 };
 
-async function fetchJson<T>(
-  url: string,
+async function fetchJson<P extends string>(
+  url: P,
   init?: RequestInit & { timeoutMs?: number },
-): Promise<T | null> {
+): Promise<Got<P> | null> {
   const controller = new AbortController();
   const timeoutId = setTimeout(
     () => controller.abort(),
@@ -102,7 +104,7 @@ async function fetchJson<T>(
       headers: { ...(init?.headers ?? {}), ...authHeader() },
     });
     if (!res.ok) return null;
-    return (await res.json()) as T;
+    return (await res.json()) as Got<P>;
   } catch {
     return null;
   } finally {
@@ -119,11 +121,11 @@ export function useGamification() {
 
   const load = useCallback(async () => {
     const [s, g] = await Promise.all([
-      fetchJson<GamificationState>("/api/pathways/gamification/me"),
-      fetchJson<DailyGoalsPayload>("/api/pathways/gamification/me/daily-goals"),
+      fetchJson("/api/pathways/gamification/me"),
+      fetchJson("/api/pathways/gamification/me/daily-goals"),
     ]);
     if (s) setState(s);
-    if (g) setGoals(g);
+    if (g) setGoals(g as DailyGoalsPayload);
   }, []);
 
   useEffect(() => {
@@ -142,7 +144,10 @@ export function useGamification() {
         const today = new Date().toISOString().slice(0, 10);
         if (lastPing !== today) {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+          const timeoutId = setTimeout(
+            () => controller.abort(),
+            FETCH_TIMEOUT_MS,
+          );
           await fetch("/api/pathways/gamification/me/activity", {
             method: "POST",
             headers: { "Content-Type": "application/json", ...authHeader() },

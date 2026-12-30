@@ -4,6 +4,7 @@ import BrightBoostRobot from "../components/BrightBoostRobot";
 import { Plus, Users, Copy, Check, Zap, Trash2 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useApi, ApiError } from "../services/api";
+import type { TeacherCourse } from "@/types/answers";
 import { track } from "../lib/analytics";
 import {
   Dialog,
@@ -24,19 +25,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-interface CourseListItem {
-  id: string;
-  name: string;
-  joinCode: string;
-  kind?: "class" | "home";
-  enrollmentCount: number;
-  createdAt: string;
-}
-
 const ClassesPage: React.FC = () => {
   const { t } = useTranslation();
   const api = useApi();
-  const [courses, setCourses] = useState<CourseListItem[] | null>(null);
+  const [courses, setCourses] = useState<TeacherCourse[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const loadVersion = useRef<symbol | null>(null);

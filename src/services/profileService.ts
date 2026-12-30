@@ -1,28 +1,17 @@
 // src/services/profileService.ts
 import { API_BASE, join } from "./api";
+import type { Answers } from "@/types/answers";
 
-interface UserProfile {
-  id: string;
-  name: string;
-  email: string;
-  school?: string;
-  subject?: string;
-  role: string;
-  avatar?: string;
-  created_at: string;
-}
+type EditedProfile = Answers["POST /api/edit-profile"]["user"];
+type UserProfile =
+  | Answers["GET /api/profile"]
+  | Answers["GET /api/users/:id"]
+  | EditedProfile;
 
 interface UpdateProfileData {
   name: string;
   school?: string;
   subject?: string;
-}
-
-interface ApiResponse<T> {
-  data?: T;
-  error?: string;
-  success?: boolean;
-  user?: T;
 }
 
 class ProfileService {
@@ -76,7 +65,7 @@ class ProfileService {
     }
   }
 
-  async updateProfile(profileData: UpdateProfileData): Promise<UserProfile> {
+  async updateProfile(profileData: UpdateProfileData): Promise<EditedProfile> {
     try {
       const url = join(this.baseUrl, "/edit-profile");
 
@@ -101,7 +90,7 @@ class ProfileService {
         throw new Error(`Failed to update profile: ${response.statusText}`);
       }
 
-      const data: ApiResponse<UserProfile> = await response.json();
+      const data: Answers["POST /api/edit-profile"] = await response.json();
       if (data.success && data.user) {
         return data.user;
       }

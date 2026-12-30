@@ -3,6 +3,7 @@ export type Specialty = (typeof SPECIALTIES)[number];
 export function isSpecialty(value: unknown): value is Specialty {
   return SPECIALTIES.some((item) => item === value);
 }
+import type { Answers } from "@/types/answers";
 import {
   LAGOON_SLUG,
   LAGOON_LESSON_ID,
@@ -41,7 +42,10 @@ export type SpecialtyStatus = {
 export function parseSpecialtyStatus(value: unknown): SpecialtyStatus {
   if (!value || typeof value !== "object")
     throw new Error("Invalid specialty status");
-  const v = value as Record<string, unknown>;
+  const v = value as Record<
+    keyof Answers["GET /api/avatar/specialty-status"],
+    unknown
+  >;
   if (
     typeof v.unlocked !== "boolean" ||
     !(v.specialty === null || isSpecialty(v.specialty)) ||

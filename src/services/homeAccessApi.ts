@@ -1,4 +1,5 @@
 import { API_BASE, join } from "./api";
+import type { AnswerTo } from "@/types/answers";
 
 /**
  * Minimal fetch helper for the #872 home-access routes.
@@ -18,11 +19,11 @@ export class HomeAccessRequestError extends Error {
   }
 }
 
-export async function postHomeAccess<T = unknown>(
-  endpoint: string,
+export async function postHomeAccess<P extends string>(
+  endpoint: P,
   body: Record<string, unknown>,
   token: string | null | undefined,
-): Promise<T> {
+): Promise<AnswerTo<"POST", P>> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -39,5 +40,5 @@ export async function postHomeAccess<T = unknown>(
       typeof data.error === "string" && data.error ? data.error : "generic";
     throw new HomeAccessRequestError(code, res.status);
   }
-  return data as T;
+  return data as AnswerTo<"POST", P>;
 }

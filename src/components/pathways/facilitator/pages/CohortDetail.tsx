@@ -33,6 +33,14 @@ import {
 } from "lucide-react";
 import Card, { CardBody, CardHeader, StatTile } from "../shared/Card";
 import { StatusPill } from "../FacilitatorLayout";
+import type {
+  CohortChallenges,
+  CohortDetail as CohortDetailAnswer,
+  CohortProgress,
+  GamificationSummary,
+  LearnerProgress,
+  Narrowed,
+} from "@/types/answers";
 
 type TabKey =
   | "overview"
@@ -43,69 +51,16 @@ type TabKey =
   | "notes"
   | "settings";
 
-interface Cohort {
-  id: string;
-  name: string;
-  band: string;
-  sitePartner: string | null;
-  facilitatorId: string;
-  joinCode: string;
-  status: string;
-  description: string | null;
-  maxEnrollment: number | null;
-  startDate: string | null;
-  endDate: string | null;
-  trackIds: string[];
-  notes: Array<{ text: string; author: string; ts: string }> | null;
-  createdAt: string;
-  updatedAt: string;
-  enrollments: Array<{
-    id: string;
-    userId: string;
-    enrolledAt: string;
-    status: string;
-    user: {
-      id: string;
-      name: string | null;
-      email: string | null;
-      ageBand: string | null;
-    };
-  }>;
-  // #874: invitations by email (as typed) awaiting the learner's acceptance,
-  // and rows from before consent tracking that grant no visibility yet.
-  pendingInvites?: Array<{
-    id: string;
-    email: string;
-    status: "pending" | "declined" | "expired" | string;
-    expiresAt: string;
-    createdAt: string;
-  }>;
-  unconfirmedLegacyCount?: number;
-}
-
-interface CohortProgress {
-  enrolledCount: number;
-  learners: Array<{
-    id: string;
-    name: string | null;
-    ageBand: string | null;
-    milestones: Array<{
-      moduleSlug: string;
-      status: string;
-      score: number | null;
-      completedAt: string | null;
-    }>;
-    completedCount: number;
-    totalModules: number;
-    lastActive: string | null;
-    onboardingStatus?: "completed" | "in_progress" | "not_started";
-  }>;
-}
+/** The notes are JSON that only this page writes. */
+type Cohort = Narrowed<
+  CohortDetailAnswer,
+  { notes: Array<{ text: string; author: string; ts: string }> | null }
+>;
 
 function OnboardingDot({
   status,
 }: {
-  status?: "completed" | "in_progress" | "not_started";
+  status?: LearnerProgress["onboardingStatus"];
 }) {
   const s = status ?? "not_started";
   const cls =
@@ -146,12 +101,12 @@ export default function CohortDetail() {
     if (!id) return;
     try {
       const [c, p] = await Promise.all([
-        fetch(`/api/pathways/cohorts/${id}`, { headers: auth }).then((r) =>
-          r.json(),
+        fetch(`/api/pathways/cohorts/${id}`, { headers: auth }).then(
+          (r): Promise<Cohort> => r.json(),
         ),
         fetch(`/api/pathways/facilitator/cohort/${id}/progress`, {
           headers: auth,
-        }).then((r) => r.json()),
+        }).then((r): Promise<CohortProgress> => r.json()),
       ]);
       setCohort(c);
       setProgress(p);
@@ -288,42 +243,6 @@ export default function CohortDetail() {
 
 // ─── Engagement Tab ─────────────────────────────────────────────────────
 
-interface CohortEngagement {
-  enrolled: number;
-  avgLevel: number;
-  totalXp: number;
-  topBadge: { slug: string; name: string; count: number } | null;
-  streakBuckets: {
-    zero: number;
-    oneToThree: number;
-    fourToSeven: number;
-    eightToFourteen: number;
-    fifteenPlus: number;
-  };
-  dailyGoalRateToday: { complete: number; total: number };
-  topByXpThisWeek: Array<{
-    userId: string;
-    name: string | null;
-    email: string | null;
-    xp: number;
-  }>;
-}
-
-interface CohortChallenges {
-  totalFlags: number;
-  averageHintsPerSolve: number;
-  mostAttempted: { slug: string; attempts: number } | null;
-  challengeCatalogSize?: number;
-  perStudent: Array<{
-    userId: string;
-    name: string | null;
-    email: string | null;
-    totalFlags: number;
-    attempts: number;
-    byCategory: Record<string, number>;
-  }>;
-}
-
 function EngagementTab({
   cohortId,
   progress,
@@ -331,7 +250,7 @@ function EngagementTab({
   cohortId: string;
   progress: CohortProgress | null;
 }) {
-  const [data, setData] = useState<CohortEngagement | null>(null);
+  const [data, setData] = useState<GamificationSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [subTab, setSubTab] = useState<"overview" | "challenges">("overview");
 
@@ -342,7 +261,7 @@ function EngagementTab({
       },
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setData(d))
+      .then((d: GamificationSummary | null) => setData(d))
       .finally(() => setLoading(false));
   }, [cohortId]);
 
@@ -559,7 +478,7 @@ function EngagementChallengesPanel({ cohortId }: { cohortId: string }) {
       },
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setData(d))
+      .then((d: CohortChallenges | null) => setData(d))
       .finally(() => setLoading(false));
   }, [cohortId]);
 

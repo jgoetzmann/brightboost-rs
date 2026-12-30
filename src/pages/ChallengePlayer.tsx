@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Sparkles } from "lucide-react";
 import { useApi } from "../services/api";
+import type { Creation } from "@/types/answers";
 const TrackMakerGame = lazy(() => import("../components/games/TrackMakerGame"));
 const EchoAvenueGame = lazy(
   () => import("../components/games/echoAvenue/EchoAvenueGame"),
@@ -15,17 +16,17 @@ export default function ChallengePlayer() {
   const api = useApi();
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [creation, setCreation] = useState<{
-    type: string;
-    content: unknown;
-  } | null>(null);
+  const [creation, setCreation] = useState<Pick<
+    Creation,
+    "type" | "content"
+  > | null>(null);
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
 
   useEffect(() => {
     if (!id) return;
     api
       .get(`/creations/${id}`)
-      .then((res: { type?: string; content?: unknown } | null) => {
+      .then((res) => {
         setCreation(
           res?.content !== undefined && res?.content !== null
             ? { type: res.type ?? "", content: res.content }

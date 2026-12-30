@@ -18,6 +18,12 @@ import {
   RefreshCw,
   BookOpen,
 } from "lucide-react";
+import type {
+  CohortDetail,
+  CohortProgress,
+  LearnerProgress,
+  ListedCohort,
+} from "@/types/answers";
 
 const NOTES_STORAGE_KEY = "brightboost.pathways.facilitator.notes";
 
@@ -42,22 +48,14 @@ function persistNotes(notes: Record<string, string>): void {
 
 const TOTAL_MODULES = 7;
 
-type Learner = {
-  id: string;
-  name: string;
-  ageBand: string | null;
-  completedCount: number;
-  totalModules: number;
-  lastActive: string | null;
-  milestones: any[];
-};
-
 type StatusKey = "onTrack" | "needsCheckIn" | "notStarted";
 
-function getStatusKey(learner: Learner): StatusKey {
+function getStatusKey(learner: LearnerProgress): StatusKey {
   if (learner.completedCount === 0 && !learner.lastActive) return "notStarted";
   if (learner.lastActive) {
-    const daysSince = Math.floor((Date.now() - new Date(learner.lastActive).getTime()) / 86400000);
+    const daysSince = Math.floor(
+      (Date.now() - new Date(learner.lastActive).getTime()) / 86400000,
+    );
     if (daysSince >= 5) return "needsCheckIn";
   }
   return "onTrack";
@@ -80,12 +78,17 @@ const STATUS_PRESENT = {
 
 export default function FacilitatorDashboard() {
   const { t } = useTranslation();
-  const [cohorts, setCohorts] = useState<any[]>([]);
-  const [selectedCohort, setSelectedCohort] = useState<any>(null);
-  const [progress, setProgress] = useState<any>(null);
+  const [cohorts, setCohorts] = useState<ListedCohort[]>([]);
+  const [selectedCohort, setSelectedCohort] = useState<CohortDetail | null>(
+    null,
+  );
+  const [progress, setProgress] = useState<CohortProgress | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedLearner, setSelectedLearner] = useState<Learner | null>(null);
-  const [notes, setNotes] = useState<Record<string, string>>(() => loadStoredNotes());
+  const [selectedLearner, setSelectedLearner] =
+    useState<LearnerProgress | null>(null);
+  const [notes, setNotes] = useState<Record<string, string>>(() =>
+    loadStoredNotes(),
+  );
 
   const updateNote = (learnerId: string, value: string) => {
     setNotes((prev) => {
@@ -95,12 +98,14 @@ export default function FacilitatorDashboard() {
     });
   };
 
-  const headers = { Authorization: `Bearer ${localStorage.getItem("bb_access_token")}` };
+  const headers = {
+    Authorization: `Bearer ${localStorage.getItem("bb_access_token")}`,
+  };
 
   useEffect(() => {
     fetch("/api/pathways/cohorts", { headers })
       .then((r) => r.json())
-      .then((data) => {
+      .then((data: ListedCohort[]) => {
         const arr = Array.isArray(data) ? data : [];
         setCohorts(arr);
         if (arr.length > 0) loadCohort(arr[0].id);
@@ -114,7 +119,9 @@ export default function FacilitatorDashboard() {
     try {
       const [cohortRes, progressRes] = await Promise.all([
         fetch(`/api/pathways/cohorts/${id}`, { headers }).then((r) => r.json()),
-        fetch(`/api/pathways/facilitator/cohort/${id}/progress`, { headers }).then((r) => r.json()),
+        fetch(`/api/pathways/facilitator/cohort/${id}/progress`, {
+          headers,
+        }).then((r) => r.json()),
       ]);
       setSelectedCohort(cohortRes);
       setProgress(progressRes);
@@ -176,10 +183,14 @@ export default function FacilitatorDashboard() {
     );
   }
 
-  const learners: Learner[] = progress?.learners ?? [];
+  const learners: LearnerProgress[] = progress?.learners ?? [];
   const onTrack = learners.filter((l) => getStatusKey(l) === "onTrack").length;
-  const needsCheckIn = learners.filter((l) => getStatusKey(l) === "needsCheckIn").length;
-  const notStarted = learners.filter((l) => getStatusKey(l) === "notStarted").length;
+  const needsCheckIn = learners.filter(
+    (l) => getStatusKey(l) === "needsCheckIn",
+  ).length;
+  const notStarted = learners.filter(
+    (l) => getStatusKey(l) === "notStarted",
+  ).length;
 
   // ── Learner Detail View ──
   if (selectedLearner) {
@@ -195,7 +206,9 @@ export default function FacilitatorDashboard() {
       "capstone-security-plan",
     ];
     const moduleStatuses = slugs.map((slug, i) => {
-      const m = selectedLearner.milestones?.find((ms: any) => ms.moduleSlug === slug);
+      const m = selectedLearner.milestones?.find(
+        (ms) => ms.moduleSlug === slug,
+      );
       return {
         name: t(`pathways.tracks.modules.${slug}.name`),
         status: m?.status ?? "not_started",
@@ -210,13 +223,16 @@ export default function FacilitatorDashboard() {
           onClick={() => setSelectedLearner(null)}
           className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
         >
-          <ArrowLeft className="w-4 h-4" /> {t("pathways.facilitator.backToRoster")}
+          <ArrowLeft className="w-4 h-4" />{" "}
+          {t("pathways.facilitator.backToRoster")}
         </button>
 
         <div className="rounded-2xl border bg-white border-slate-200 dark:bg-slate-800/80 dark:border-slate-700 p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{selectedLearner.name}</h2>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                {selectedLearner.name}
+              </h2>
               <p className="text-sm text-slate-600 dark:text-slate-400">
                 {bandLabel(selectedLearner.ageBand)}
                 {" • "}
@@ -226,8 +242,11 @@ export default function FacilitatorDashboard() {
                 })}
               </p>
             </div>
-            <span className={`flex items-center gap-1.5 text-sm font-medium ${statusPresent.color}`}>
-              {statusPresent.icon} {t(`pathways.facilitator.status.${statusKey}`)}
+            <span
+              className={`flex items-center gap-1.5 text-sm font-medium ${statusPresent.color}`}
+            >
+              {statusPresent.icon}{" "}
+              {t(`pathways.facilitator.status.${statusKey}`)}
             </span>
           </div>
         </div>
@@ -254,7 +273,9 @@ export default function FacilitatorDashboard() {
                   {m.status === "completed" ? "✓" : m.idx + 1}
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm text-slate-800 dark:text-slate-200">{m.name}</p>
+                  <p className="text-sm text-slate-800 dark:text-slate-200">
+                    {m.name}
+                  </p>
                 </div>
                 <span
                   className={`text-xs ${
@@ -270,7 +291,9 @@ export default function FacilitatorDashboard() {
                     : m.status === "in_progress"
                       ? t("pathways.facilitator.module.inProgress")
                       : m.score
-                        ? t("pathways.facilitator.module.doneScoreFmt", { score: m.score })
+                        ? t("pathways.facilitator.module.doneScoreFmt", {
+                            score: m.score,
+                          })
                         : t("pathways.facilitator.module.done")}
                 </span>
               </div>
@@ -310,7 +333,9 @@ export default function FacilitatorDashboard() {
             {selectedCohort?.name ?? t("pathways.facilitator.yourCohort")}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            {t("pathways.facilitator.learnersEnrolled", { count: learners.length })}
+            {t("pathways.facilitator.learnersEnrolled", {
+              count: learners.length,
+            })}
             {selectedCohort?.sitePartner && ` • ${selectedCohort.sitePartner}`}
           </p>
         </div>
@@ -321,7 +346,7 @@ export default function FacilitatorDashboard() {
               value={selectedCohort?.id}
               onChange={(e) => loadCohort(e.target.value)}
             >
-              {cohorts.map((c: any) => (
+              {cohorts.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -333,10 +358,11 @@ export default function FacilitatorDashboard() {
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg border bg-white border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700 text-sm transition-colors"
             title={t("pathways.facilitator.resourcesTitle")}
           >
-            <BookOpen className="w-4 h-4" /> {t("pathways.layout.nav.resources")}
+            <BookOpen className="w-4 h-4" />{" "}
+            {t("pathways.layout.nav.resources")}
           </Link>
           <button
-            onClick={() => loadCohort(selectedCohort?.id)}
+            onClick={() => loadCohort(selectedCohort?.id as string)}
             className="p-2 rounded-lg border bg-white border-slate-200 text-slate-600 hover:text-slate-900 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
             title={t("pathways.common.refresh")}
             aria-label={t("pathways.common.refresh")}
@@ -395,7 +421,7 @@ export default function FacilitatorDashboard() {
         </div>
 
         <div className="divide-y divide-slate-200 dark:divide-slate-700/50">
-          {learners.map((l: Learner) => {
+          {learners.map((l) => {
             const sk = getStatusKey(l);
             const sp = STATUS_PRESENT[sk];
             return (
@@ -406,14 +432,17 @@ export default function FacilitatorDashboard() {
               >
                 <span className={sp.color}>{sp.icon}</span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{l.name}</p>
+                  <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                    {l.name}
+                  </p>
                   <p className="text-xs text-slate-600 dark:text-slate-500">
                     {bandLabel(l.ageBand)} •{" "}
                     {t("pathways.facilitator.modulesCompletedFmt", {
                       done: l.completedCount,
                       total: TOTAL_MODULES,
                     })}
-                    {l.lastActive && ` • ${new Date(l.lastActive).toLocaleDateString()}`}
+                    {l.lastActive &&
+                      ` • ${new Date(l.lastActive).toLocaleDateString()}`}
                   </p>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-600" />

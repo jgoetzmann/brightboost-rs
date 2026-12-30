@@ -2,25 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useApi } from "../../services/api";
-import CreationStatusChip, { type CreationStatus } from "./CreationStatusChip";
+import type { Creation } from "@/types/answers";
+import CreationStatusChip from "./CreationStatusChip";
 import { trackToPolylinePoints } from "../games/trackMakerModel";
 
 // Phase 0 — group-scoped gallery of kid creations. Read path is GET
 // /creations?courseId= (server enforces group membership + visibility: shared/
 // complete to the group, plus the viewer's own drafts). Adults (canEncourage)
 // get a text-free "give a boost"; kids get "play". No kid-to-kid comments.
-
-type GalleryCreation = {
-  id: string;
-  type: string;
-  title: string | null;
-  status: CreationStatus;
-  encouragements: number;
-  authorId: string;
-  authorName: string | null;
-  /** Present for thumbnail-bearing types such as race_track and sound_duet. */
-  content?: unknown;
-};
 
 /** Playable creation types share the /student/challenge/:id player route. */
 const PLAYABLE_TYPES = new Set(["race_track", "sound_duet"]);
@@ -101,17 +90,17 @@ export default function GroupGallery({
 }) {
   const { t } = useTranslation();
   const api = useApi();
-  const [items, setItems] = useState<GalleryCreation[]>([]);
+  const [items, setItems] = useState<Creation[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
 
   useEffect(() => {
     if (!courseId) return;
     api
       .get(`/creations?courseId=${courseId}`)
-      .then((res: unknown) => {
+      .then((res) => {
         setItems(
           (Array.isArray(res) ? res : []).filter(
-            (item: GalleryCreation) =>
+            (item) =>
               !["data_dash_challenge", "gear_pair", "coach_card"].includes(
                 item.type,
               ),
@@ -124,9 +113,7 @@ export default function GroupGallery({
 
   const encourage = async (id: string) => {
     try {
-      const res = (await api.post(`/creations/${id}/encourage`, {})) as {
-        encouragements: number;
-      };
+      const res = await api.post(`/creations/${id}/encourage`, {});
       setItems((prev) =>
         prev.map((c) =>
           c.id === id ? { ...c, encouragements: res.encouragements } : c,
