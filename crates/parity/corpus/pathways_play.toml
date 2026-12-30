@@ -106,6 +106,23 @@ step = [
   { get = ["/api/pathways/student/milestones", "/api/pathways/gamification/me/events", "/api/pathways/gamification/me/badges"], as = { learner = 200, new_learner = 200, home = 200 } },
 ]
 
+# Work from before the learner agreed to share stays hidden. Done again after that, the facilitator sees it,
+# because the payment of the repeat is the proof: a repeat that wrote no event would stay hidden too.
+[[scenario]]
+name = "work done again after consent, as the facilitator sees it"
+step = [
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", completed = false }, but = [{ section = "hook" }, { section = "quiz" }, { section = "homework" }] },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", completed = true }, but = [{ section = "hook" }, { section = "quiz" }] },
+  { post = "/api/pathways/student/milestones/homework", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", response = "Before" } },
+  # The learner did that long ago, and agreed to share yesterday.
+  { sql = '''UPDATE "PathwayXpEvent" SET "createdAt" = "createdAt" - interval '100 days' WHERE "userId" = 'px-learner'; UPDATE "PathwayEnrollment" SET "acceptedAt" = now() - interval '1 day', "trackBoundaries" = jsonb_build_object('cyber-launch', to_char(now() - interval '1 day', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) WHERE "userId" = 'px-learner' AND "cohortId" = 'px-co-main'''' },
+  { get = ["/api/pathways/facilitator/learners/px-learner", "/api/pathways/facilitator/learners"], as = "facilitator", expect = 200 },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", completed = false }, but = [{ section = "hook" }, { section = "quiz" }, { section = "homework" }] },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", completed = true }, but = [{ section = "hook" }, { section = "quiz" }] },
+  { post = "/api/pathways/student/milestones/homework", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "cyber-foundations", response = "After" } },
+  { get = ["/api/pathways/facilitator/learners/px-learner", "/api/pathways/facilitator/learners"], as = "facilitator", expect = 200 },
+]
+
 # --- labs -----------------------------------------------------------------------------------------
 
 [[scenario]]
