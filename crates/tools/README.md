@@ -25,7 +25,7 @@
 | `seed --e2e --forget` | Takes back what those accounts finished. A running server keeps a module in memory, so a reset would confuse it                                     | It is not a local test database                                     |
 | `node [--commit]`     | Builds the Node server that ours is compared with, once, and prints where it is                                                                     | The commit is nowhere, or does not build                            |
 | `verify URL`          | Signs in to a running server as each role, reads, finishes an activity, ends the session                                                            | A step fails; it says which                                         |
-| `sync`                | Compares the Node sources of a commit, the last with Node unless named, with the recorded ones                                                      | A source changed; it names the routes                               |
+| `sync COMMIT`         | Compares the Node sources of a commit, such as upstream's newest, with the recorded ones                                                            | A source changed; it names the routes                               |
 
 After an upstream change, port it first. `ledger --write` then accepts the new hashes and keeps the statement
 counts; `parity --write-statements` measures those again from a whole run.
