@@ -1,11 +1,14 @@
-//! The client's built files, as Express serves them: `express.static` (send
-//! 0.19), then `index.html` for every other page.
+//! The client's built files. Which file an address gets follows the nginx that
+//! stood before Node (`docs/nginx.conf` in the commit `node-final`): the build
+//! writes a page for each public address, one empty page for the app, and one for
+//! an address that is wrong. How a file is sent (conditions, ranges) follows
+//! `express.static` (send 0.19).
 //!
 //! The folder is read once, at the start: a release never changes it. A request
 //! is looked up in that list and nowhere else, so no path can lead out of the
 //! folder. Compressed forms are made by [`pack`] when the image is built.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -21,7 +24,8 @@ use time::macros::format_description;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 use super::encode::{self, Encoding};
-use super::reply::{Content, Reply, Stop};
+use super::policy;
+use super::reply::{Content, Reply};
 use crate::js::decode_uri_component;
 
 /// Where the client is built, seen from where the server starts.
@@ -29,6 +33,36 @@ pub const FOLDER: &str = "dist";
 /// Holds the compressed forms, below the folder. Never served by name.
 const PACKED: &str = ".packed";
 const INDEX: &str = "index.html";
+/// The page without content in which the app starts, and the page for a wrong
+/// address. Neither has an address of its own.
+const SHELL: &str = "app-shell.html";
+const MISSING: &str = "404.html";
+/// Everything below these is a page of the app.
+const APP: [&str; 4] = ["admin", "pathways", "student", "teacher"];
+/// So are these, but nothing below them.
+const APP_PAGES: [&str; 11] = [
+    "arena",
+    "avatar",
+    "class-login",
+    "forgot-password",
+    "home-access/accept",
+    "login",
+    "modules",
+    "reset-password",
+    "signup",
+    "student-login",
+    "teacher-login",
+];
+/// An address that has moved, and where to.
+const MOVED: (&str, &str) = ("teachers", "/for-teachers");
+/// Endings that are never a page.
+const NO_PAGES: [&str; 7] = ["css", "gif", "ico", "jpeg", "jpg", "js", "png"];
+/// Vite puts a hash of what is in a file into its name here, so a name never
+/// gets another content and nobody has to ask again.
+const HASHED: &str = "assets/";
+const FOREVER: &str = "public, max-age=31536000, immutable";
+/// Asks whether the file is still the same, which takes a short answer.
+const ASK_AGAIN: &str = "public, max-age=0";
 /// What is read, and held for a slow client, at a time.
 const CHUNK: usize = 64 * 1024;
 /// Chunks read ahead of the network.
@@ -167,6 +201,7 @@ struct File {
     path: PathBuf,
     size: u64,
     kind: HeaderValue,
+    kept: &'static str,
     etag: String,
     /// In seconds, which is all that `Last-Modified` can say.
     modified: i64,
@@ -198,6 +233,11 @@ impl File {
             path: folder.join(name),
             size: about.len(),
             kind: HeaderValue::from_static(type_of(name)),
+            kept: if name.starts_with(HASHED) {
+                FOREVER
+            } else {
+                ASK_AGAIN
+            },
             etag: format!("W/\"{:x}-{ms:x}\"", about.len()),
             modified,
             last_modified: HeaderValue::from_str(&date).map_err(|e| odd(&e))?,
@@ -234,7 +274,7 @@ impl File {
         let modified = Some(self.last_modified.clone());
         reply.headers.push((header::LAST_MODIFIED, modified));
         if !so_far.contains_key(header::CACHE_CONTROL) {
-            reply = reply.header(header::CACHE_CONTROL, "public, max-age=0");
+            reply = reply.header(header::CACHE_CONTROL, self.kept);
         }
         reply
     }
@@ -354,12 +394,14 @@ impl Asked<'_> {
 #[derive(Debug)]
 pub struct Files {
     files: HashMap<String, Arc<File>>,
-    folders: HashSet<String>,
+    shell: Arc<File>,
+    missing: Arc<File>,
+    policy: String,
 }
 
 enum Found<'a> {
     File(&'a Arc<File>),
-    Folder,
+    Moved(&'static str),
     Nothing,
 }
 
@@ -397,20 +439,30 @@ impl Files {
             return Ok(None);
         }
         let mut files = HashMap::new();
-        let mut folders = HashSet::from([String::new()]);
+        let mut scripts = BTreeSet::new();
         walk(folder, "", &mut |name| {
-            let about = fs::metadata(folder.join(name))?;
-            let file = File::read(folder, name, &about).map_err(io::Error::other)?;
+            let path = folder.join(name);
+            let file = File::read(folder, name, &fs::metadata(&path)?).map_err(io::Error::other)?;
             files.insert(name.to_owned(), Arc::new(file));
-            let mut parent = name;
-            while let Some((folder, _)) = parent.rsplit_once('/') {
-                folders.insert(folder.to_owned());
-                parent = folder;
+            if [INDEX, SHELL, MISSING]
+                .iter()
+                .any(|page| name.ends_with(page))
+            {
+                scripts.extend(policy::inline_scripts(&fs::read_to_string(path)?));
             }
             Ok(())
         })
         .map_err(|e| format!("{}: {e}", folder.display()))?;
-        Ok(Some(Self { files, folders }))
+        let page = |name: &str| {
+            let page = files.get(name).cloned();
+            page.ok_or_else(|| format!("{}/{name} is missing: `npm run build`", folder.display()))
+        };
+        Ok(Some(Self {
+            shell: page(SHELL)?,
+            missing: page(MISSING)?,
+            policy: policy::client(&scripts.into_iter().collect::<Vec<_>>()),
+            files,
+        }))
     }
 
     pub fn len(&self) -> usize {
@@ -422,36 +474,31 @@ impl Files {
     }
 
     fn find(&self, path: &str) -> Found<'_> {
-        let Some(decoded) = decode_uri_component(path) else {
+        let Some((name, is_folder)) = clean(path) else {
             return Found::Nothing;
         };
-        let mut parts: Vec<&str> = Vec::new();
-        for part in decoded.split('/') {
-            match part {
-                "" | "." => {}
-                ".." => {
-                    if parts.pop().is_none() {
-                        return Found::Nothing;
-                    }
-                }
-                part => parts.push(part),
-            }
+        let file = |name: &str| self.files.get(name);
+        let last = name.rsplit('/').next().unwrap_or_default();
+        if name == MOVED.0 {
+            return Found::Moved(MOVED.1);
         }
-        let name = parts.join("/");
-        if path.ends_with('/') {
-            let index = parts.iter().chain(&[INDEX]).copied().collect::<Vec<_>>();
-            let index = self.files.get(&index.join("/"));
-            return index.map_or(Found::Nothing, Found::File);
-        }
-        let as_folder = decoded.ends_with('/');
-        if !as_folder && parts.last().is_some_and(|last| last.starts_with('.')) {
+        if last.starts_with('.') || [SHELL, MISSING].contains(&name.as_str()) {
             return Found::Nothing;
         }
-        match self.files.get(&name) {
-            Some(file) if !as_folder => Found::File(file),
-            None if self.folders.contains(&name) => Found::Folder,
-            _ => Found::Nothing,
-        }
+        let ending = last.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+        let is_page = is_folder || !ending.is_some_and(|e| NO_PAGES.contains(&e.as_str()));
+        let page = || match name.as_str() {
+            "" => file(INDEX),
+            name => file(&format!("{name}/{INDEX}")),
+        };
+        let app = || {
+            let first = name.split('/').next().unwrap_or_default();
+            APP.contains(&first) || APP_PAGES.contains(&name.as_str())
+        };
+        let found = is_page.then(page).flatten();
+        let found = found.or_else(|| file(&name).filter(|_| !is_folder));
+        let found = found.or_else(|| (is_page && app()).then_some(&self.shell));
+        found.map_or(Found::Nothing, Found::File)
     }
 
     /// What a GET or HEAD that no route takes is answered with.
@@ -461,23 +508,40 @@ impl Files {
         query: Option<&str>,
         request: &HeaderMap,
         so_far: &HeaderMap,
-    ) -> Result<Reply, Stop> {
-        let file = match self.find(path) {
-            Found::File(file) => file,
-            Found::Folder => {
+    ) -> Reply {
+        if path == "/api" || path.starts_with("/api/") {
+            return Reply::empty(404);
+        }
+        let reply = match self.find(path) {
+            Found::File(file) => file.send(request, so_far),
+            Found::Moved(to) => {
                 let query = query.map(|q| format!("?{q}")).unwrap_or_default();
-                let path = path.trim_start_matches('/');
-                return Ok(Reply::redirect(&format!("/{path}/{query}")));
+                return Reply::redirect(&format!("{to}{query}"));
             }
-            // The client shows its own page for a wrong address.
-            Found::Nothing if !path.starts_with("/api") => self
-                .files
-                .get(INDEX)
-                .ok_or_else(|| Stop::Unexpected("index.html is gone".to_owned()))?,
-            Found::Nothing => return Ok(Reply::empty(404)),
+            Found::Nothing => {
+                let page = self.missing.part(404, 0, self.missing.size);
+                page.header(header::CACHE_CONTROL, ASK_AGAIN)
+            }
         };
-        Ok(file.send(request, so_far))
+        reply.header(header::CONTENT_SECURITY_POLICY, &self.policy)
     }
+}
+
+/// The path from the client's folder that an address names, and whether it ends
+/// like a folder. Nothing for one that leads out of it.
+fn clean(path: &str) -> Option<(String, bool)> {
+    let decoded = decode_uri_component(path)?;
+    let mut parts: Vec<&str> = Vec::new();
+    for part in decoded.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            part => parts.push(part),
+        }
+    }
+    Some((parts.join("/"), decoded.ends_with('/')))
 }
 
 /// Compresses what is worth it, once and as small as it gets: a Unity game's code

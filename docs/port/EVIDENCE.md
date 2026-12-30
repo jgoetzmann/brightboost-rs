@@ -148,9 +148,8 @@ prerequisite gates that would have paid students for locked activities.
 
 - **In the browser, nothing to gain.** The spike's module was 106 KB gzipped against 9.9 KB for the TypeScript. Built
   again for Step 1 with its own small sort and no formatter, it was 45.8 KB, inside the budget, and saved a guest at most
-  1.5 ms for each machine saved. But production serves `script-src` without `'wasm-unsafe-eval'`, and Chromium then
-  answers `WebAssembly.instantiate` with a `CompileError`; without the header the same module runs. Weakening the policy
-  of a children's site for 1.5 ms is a bad trade, so the client keeps its TypeScript engine.
+  1.5 ms for each machine saved. That is no reason to load it, so the client keeps its TypeScript engine. Node's
+  `script-src` does not allow WebAssembly either; the client's pages do now, because the Unity games are nothing else.
 - **Builds are slower.** Clean release build 92 s on 4 cores; after one edit, 39 s for release and 0.3 s for
   `cargo check`.
 - **Part of the engine's gain is algorithm.** The TypeScript copies its whole state each tick for replay. A

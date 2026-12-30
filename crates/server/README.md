@@ -6,21 +6,22 @@
 Answers as the Express app did, byte for byte where a client can tell. The parity corpus
 (`crates/parity`) decides whether it does; this page only says where things are.
 
-| Module          | Holds                                                                                                                |
-| --------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `app`           | One request through every stage, in Express's order: headers, limits, CORS, body, session, guards, route             |
-| `http::route`   | The table. A route lists its guards in the order they run                                                            |
-| `http::reply`   | `Reply`, what a handler answers, and `Stop`, why it ended early. `?` on a database error is a logged 500             |
-| `http::encode`  | ETags and compression. `Shared` keeps answers that are the same for everybody, `Opening` the start of one            |
-| `http::limit`   | Every rate limiter, each with its own count                                                                          |
-| `http::files`   | The built client, as `express.static` sends it, compressed once by `brightboost-server pack` when the image is built |
-| `auth`          | Tokens, the session check, and who may read whose data                                                               |
-| `js`, `js_date` | JSON, numbers, text and dates as V8 reads and writes them, tested against its output                                 |
-| `zod`           | The validation errors of Zod 3, word for word                                                                        |
-| `db`            | The pool, `Date` (prints as `toISOString`), `cuid()`, `rows!` for lists and the time limit of a transaction          |
-| `routes/*`      | One file per file of `backend/src/routes`, with its queries; a folder for Pathways, the largest                      |
-| `services/*`    | What several routes use. Mail, Slack and analytics leave through here, never inside a transaction                    |
-| `release`       | What a deploy does first: the migrations, then `schema` compares the database with `migrations/schema.txt`           |
+| Module          | Holds                                                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------------------------- |
+| `app`           | One request through every stage, in Express's order: headers, limits, CORS, body, session, guards, route    |
+| `http::route`   | The table. A route lists its guards in the order they run                                                   |
+| `http::reply`   | `Reply`, what a handler answers, and `Stop`, why it ended early. `?` on a database error is a logged 500    |
+| `http::encode`  | ETags and compression. `Shared` keeps answers that are the same for everybody, `Opening` the start of one   |
+| `http::limit`   | Every rate limiter, each with its own count                                                                 |
+| `http::files`   | The built client: which page an address gets, as nginx chose it, and how `pack` compresses it for the image |
+| `http::policy`  | What a browser may load and run: one policy for the API, as on Node, and one for the pages                  |
+| `auth`          | Tokens, the session check, and who may read whose data                                                      |
+| `js`, `js_date` | JSON, numbers, text and dates as V8 reads and writes them, tested against its output                        |
+| `zod`           | The validation errors of Zod 3, word for word                                                               |
+| `db`            | The pool, `Date` (prints as `toISOString`), `cuid()`, `rows!` for lists and the time limit of a transaction |
+| `routes/*`      | One file per file of `backend/src/routes`, with its queries; a folder for Pathways, the largest             |
+| `services/*`    | What several routes use. Mail, Slack and analytics leave through here, never inside a transaction           |
+| `release`       | What a deploy does first: the migrations, then `schema` compares the database with `migrations/schema.txt`  |
 
 ## Rules
 

@@ -18,6 +18,7 @@ use crate::config::{Config, Mode};
 use crate::db::{self, Db};
 use crate::http::files::Files;
 use crate::http::limit::{Limiter, Limits, client_ip, ip_key};
+use crate::http::policy;
 use crate::http::reply::{Reply, Stop, withhold_credentials};
 use crate::http::route::{By, Guard, Params, Req, Route, SessionState, Table};
 use crate::http::{body, encode, query};
@@ -89,7 +90,7 @@ fn security(mode: Mode) -> HeaderMap {
     // Room for the headers a stage adds: a copy has as much, and need not grow.
     let mut out = HeaderMap::with_capacity(32);
     let headers = [
-        ("content-security-policy", CSP),
+        ("content-security-policy", policy::API),
         ("cross-origin-opener-policy", "same-origin"),
         ("cross-origin-resource-policy", "cross-origin"),
         ("origin-agent-cluster", "?1"),
@@ -115,20 +116,13 @@ fn security(mode: Mode) -> HeaderMap {
         (name, HeaderValue::from_static(value))
     }));
     if mode != Mode::Production {
-        let csp = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
+        let csp = policy::API.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
         if let Ok(csp) = HeaderValue::from_str(&csp) {
             out.insert(header::CONTENT_SECURITY_POLICY, csp);
         }
     }
     out
 }
-
-const CSP: &str = "default-src 'self';img-src 'self' data: cdn.gpteng.co api.dicebear.com \
-    stub-bucket.s3.amazonaws.com quantumai.google;script-src 'self' cdn.gpteng.co \
-    quantumai.google;style-src 'self' 'unsafe-inline';connect-src 'self' \
-    cl-quantum-game.appspot.com;object-src 'none';frame-ancestors 'none';base-uri 'self';\
-    form-action 'self';upgrade-insecure-requests;font-src 'self' https: data:;\
-    script-src-attr 'none'";
 
 /// Whether `app.use(mount, …)` sees this path.
 fn under(mount: &str, path: &str) -> bool {
@@ -323,7 +317,7 @@ async fn respond(
         }
         None => match &app.client {
             Some(client) if *method == Method::GET || *method == Method::HEAD => {
-                client.answer(path, parts.uri.query(), &parts.headers, out)
+                Ok(client.answer(path, parts.uri.query(), &parts.headers, out))
             }
             _ => Err(Reply::not_found(method.as_str(), path).into()),
         },

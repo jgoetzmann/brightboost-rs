@@ -43,7 +43,7 @@ browser tests, and the jobs on GitHub's machines.
 | 1    | `29bb072` | The engine in Rust, the harness, the rules as tests, the `rust` and `parity` jobs      | None                                                                                           | None: nothing calls it   | Revert the merge                                                  |
 | 2    | `78ffae6` | The whole server, `migrations/`, `seed/`, the newer harness, the image and its job     | The Rust service takes the public port; Node becomes private; `NODE_ROUTES` keeps step 3 there | 7 days                   | `NODE_ROUTES`, or point the domain at Node                        |
 | 3    | `78ffae6` | CI runs the browser tests against the Rust server                                      | `NODE_ROUTES` empty; mail, Slack and PostHog variables on the Rust service too                 | 14 days                  | `NODE_ROUTES`                                                     |
-| 4    | `main`    | The fork's whole tree without `docs/port`: Node, Prisma, the proxy and the old docs go | One service                                                                                    | 14 days before, 14 after | Deploy the images of step 3 again, with `NODE_UPSTREAM` as it was |
+| 4    | `main`    | The fork's whole tree without `docs/port`: Node, Prisma, the proxy and the old docs go | One service, which sends the pages too                                                         | 14 days before, 14 after | Deploy the images of step 3 again, with `NODE_UPSTREAM` as it was |
 
 **Why these commits.** `29bb072` is the last one without the server. `main` has no proxy, so steps 2 and 3 come from the
 last commit that has it, on which every check was green. The server came to the fork in one piece, and its migrations and
@@ -62,7 +62,12 @@ its seed are compiled into it. So step 2 brings the code of step 3 too, and what
   Step 4 replaces `coverage` by `pooler` and `traffic`.
 - _Step 4 changes the server too._ Pull requests #33 to #44 came after `78ffae6`: fixes, faster reads, and the deliberate
   changes in `port/differences.md`. Name them in the pull request.
-- _Pages come from Node_ while `NODE_UPSTREAM` is set, also when the Rust image has the client. Give the Rust service
+- _If nginx sends the pages,_ leave that service public until step 4, and in step 2 point its `BACKEND_URL` at the Rust
+  service instead of giving that one the public port. The server of `78ffae6` sends pages as Node does, and Node's
+  `Content-Security-Policy` stops the Unity games, the choice of a photo and `/qubitgame`. From step 4 on the one service
+  sends them as nginx did ([why](../../port/differences.md#changed)). To see which one a site has:
+  `curl -sI https://the-site/ | grep -i content-security-policy` prints nothing for nginx.
+- _If Node sends the pages, they come from Node_ while `NODE_UPSTREAM` is set, also when the Rust image has the client. Give the Rust service
   the `SERVE_FRONTEND` that Node has. If only Node has it, `/` answers `{"status":"ok","service":"backend"}` instead of
   the first page.
 - _Donations are read in step 2:_ `DONATION_CAMPAIGN_ID`, `DONATION_SYNC_START` and `DONATION_CHECKOUT_URL` go on both
@@ -207,7 +212,9 @@ already run.
 3. Run `cargo bright verify <url>`: sign in as each role, read, complete an activity on a test account, check
    the reward, end the session with a new PIN, and confirm the old token is refused
    ([the accounts it needs](../../crates/tools/README.md)).
-4. Watch for 60 minutes.
+4. Where this server sends the pages, run `node scripts/verify-served-pages.mjs <url>` from `main`: it opens them in
+   Chromium and starts each Unity game. Of `78ffae6`, it reports what the policy stops.
+5. Watch for 60 minutes.
 
 **Call it off** at any of these, without discussion:
 

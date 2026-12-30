@@ -1,4 +1,5 @@
-//! The client's files: every answer recorded from Node (`golden/files.mjs`), given again.
+//! The client's files: which one an address gets, as recorded from nginx (`golden/pages.mjs`), and how it is
+//! sent, as recorded from Node (`golden/files.mjs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -13,7 +14,8 @@ use axum::http::{HeaderMap, Request, StatusCode};
 use brightboost_server::app::{App, handle};
 use brightboost_server::config::{Config, Mode};
 use brightboost_server::db::Db;
-use brightboost_server::http::files::pack;
+use brightboost_server::http::files::{Files, pack};
+use brightboost_server::http::policy;
 use http_body_util::BodyExt;
 use serde_json::Value;
 
@@ -27,6 +29,18 @@ const CHANCE: [&str; 6] = [
     "transfer-encoding",
 ];
 
+/// nginx sends these too. Nothing that a client needs has such a name.
+const HIDDEN: [&str; 2] = ["/.env", "/games/x/Build/.gitkeep"];
+/// Of the addresses that Node answers, those where it sends the file that nginx sends too.
+const SENT_ALIKE: usize = 108;
+
+/// The pages that every build has.
+const PAGES: [(&str, &str); 3] = [
+    ("index.html", "home"),
+    ("app-shell.html", "app"),
+    ("404.html", "missing"),
+];
+
 /// A folder that goes with the test.
 struct Folder(PathBuf);
 
@@ -35,6 +49,15 @@ impl Folder {
         let path = std::env::temp_dir().join(format!("client-{name}-{}", std::process::id()));
         fs::create_dir_all(&path).expect("a folder");
         Self(path)
+    }
+
+    /// One with the pages of a build in `below`.
+    fn with_pages(name: &str, below: &str) -> Self {
+        let folder = Self::new(name);
+        for (page, text) in PAGES {
+            folder.write(&format!("{below}{page}"), text, 1);
+        }
+        folder
     }
 
     fn write(&self, name: &str, text: &str, written_ms: u64) {
@@ -102,22 +125,72 @@ fn texts(headers: &Value) -> BTreeMap<String, String> {
     headers.iter().map(|(k, v)| (k.clone(), text(v))).collect()
 }
 
-#[tokio::test]
-async fn the_client_is_served_as_node_serves_it() {
-    let golden =
-        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/files.json"));
-    let golden: Value = serde_json::from_str(&golden.expect("the recording")).expect("JSON");
-    let files = golden["files"].as_object().expect("files");
-    let folder = Folder::new("golden");
+fn recorded(name: &str) -> Value {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
+    let text = fs::read_to_string(folder.join(name)).expect("the recording");
+    serde_json::from_str(&text).expect("JSON")
+}
+
+/// The files of the recordings.
+fn recorded_client(name: &str, golden: &Value) -> Folder {
+    let folder = Folder::with_pages(name, "");
     let written = golden["written"].as_u64().expect("a time");
-    for (name, text) in files {
+    for (name, text) in golden["files"].as_object().expect("files") {
         folder.write(name, text.as_str().expect("text"), written);
     }
+    folder
+}
+
+#[tokio::test]
+async fn an_address_gets_the_page_that_nginx_gave_it() {
+    let golden = recorded("files.json");
+    let folder = recorded_client("pages", &golden);
+    let app = app(&folder.0);
+    let mut wrong = Vec::new();
+    for (target, page) in recorded("pages.json").as_object().expect("addresses") {
+        let page = page.as_array().expect("a status and a file");
+        let (status, page) = (page[0].as_u64().expect("a status"), page[1].as_str());
+        let (got, headers, body) = ask(&app, "GET", target, &serde_json::json!({})).await;
+        // nginx refuses an address that no file can have, with a page of its own.
+        if status == 400 {
+            if !got.is_client_error() {
+                wrong.push(format!("{target}: {got}"));
+            }
+            continue;
+        }
+        let (status, page) = if HIDDEN.contains(&target.as_str()) {
+            (404, Some("404.html"))
+        } else {
+            (status, page)
+        };
+        let page = page.expect("a file or a place");
+        let as_expected = if status == 301 {
+            headers.get("location").is_some_and(|to| to == page)
+        } else {
+            let own = PAGES.iter().find(|(name, _)| *name == page);
+            let own = own.map(|(_, text)| *text);
+            let text = golden["files"][page].as_str().or(own).expect(page);
+            body == text.as_bytes()
+        };
+        if u64::from(got.as_u16()) != status || !as_expected {
+            wrong.push(format!("{target}: {got}, not {status} with {page}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[tokio::test]
+async fn a_file_is_sent_as_node_sends_it() {
+    let golden = recorded("files.json");
+    let pages = recorded("pages.json");
+    let files = golden["files"].as_object().expect("files");
+    let folder = recorded_client("golden", &golden);
     let told = pack(&folder.0).expect("packed");
     assert!(told.contains(" files: "), "{told}");
     let app = app(&folder.0);
 
     let mut wrong = Vec::new();
+    let mut alike = 0;
     let rows = golden["rows"].as_array().expect("rows");
     for row in rows {
         let [method, target, asked, status, sent, body] = &row.as_array().expect("a row")[..]
@@ -125,9 +198,24 @@ async fn the_client_is_served_as_node_serves_it() {
             panic!("a row of another shape: {row}");
         };
         let (method, target) = (method.as_str().expect("one"), target.as_str().expect("one"));
-        let (got, headers, bytes) = ask(&app, method, target, asked).await;
         let mut want = texts(&golden["every"]);
         want.extend(texts(sent));
+        let is_read = matches!(method, "GET" | "HEAD");
+        if is_read && !target.starts_with("/api/nothing") {
+            // The file that Node took: its tag names it, also where the answer has no body.
+            let file = files.keys().find(|name| {
+                want.get("etag") == Some(&tag_of(files, name, &golden["written"]))
+                    && pages[target] == serde_json::json!([200, name])
+            });
+            let Some(file) = file else { continue };
+            alike += 1;
+            want.insert("content-security-policy".to_owned(), policy::client(&[]));
+            if file.starts_with("assets/") {
+                let forever = "public, max-age=31536000, immutable";
+                want.insert("cache-control".to_owned(), forever.to_owned());
+            }
+        }
+        let (got, headers, bytes) = ask(&app, method, target, asked).await;
         let mut have: BTreeMap<String, String> = headers
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_str().expect("text").to_owned()))
@@ -193,6 +281,13 @@ async fn the_client_is_served_as_node_serves_it() {
         rows.len(),
         wrong.join("\n")
     );
+    assert_eq!(alike, SENT_ALIKE);
+}
+
+/// `ETag` as Node makes it, of what is in a file and when it was written.
+fn tag_of(files: &serde_json::Map<String, Value>, name: &str, written: &Value) -> String {
+    let size = files[name].as_str().expect("text").len();
+    format!("W/\"{size:x}-{:x}\"", written.as_u64().expect("a time"))
 }
 
 #[tokio::test]
@@ -208,9 +303,8 @@ async fn without_a_client_the_server_answers_the_api_alone() {
 
 #[tokio::test]
 async fn nothing_outside_the_folder_is_ever_served() {
-    let folder = Folder::new("inside");
+    let folder = Folder::with_pages("inside", "dist/");
     folder.write("secret.txt", "outside", 1);
-    folder.write("dist/index.html", "home", 1);
     folder.write("dist/.packed/index.html.br", "packed", 1);
     let app = app(&folder.0.join("dist"));
     for target in [
@@ -222,17 +316,20 @@ async fn nothing_outside_the_folder_is_ever_served() {
         "/.packed/index.html.br",
         "//secret.txt",
     ] {
-        let (_, _, body) = ask(&app, "GET", target, &serde_json::json!({})).await;
-        assert_eq!(body, b"home", "{target}");
+        let (status, _, body) = ask(&app, "GET", target, &serde_json::json!({})).await;
+        assert_eq!(
+            (status, &body[..]),
+            (StatusCode::NOT_FOUND, &b"missing"[..]),
+            "{target}"
+        );
     }
 }
 
 /// Node would compress it, and a player that asked for these bytes would get others.
 #[tokio::test]
 async fn a_part_is_never_compressed() {
-    let folder = Folder::new("part");
+    let folder = Folder::with_pages("part", "");
     let text = "0123456789".repeat(500);
-    folder.write("index.html", "home", 1);
     folder.write("game.js", &text, 1);
     pack(&folder.0).expect("packed");
     let app = app(&folder.0);
@@ -246,4 +343,62 @@ async fn a_part_is_never_compressed() {
     assert_eq!(headers["content-length"], "2000");
     assert_eq!(headers["content-range"], "bytes 1005-3004/5000");
     assert_eq!(body, &text.as_bytes()[1005..3005]);
+}
+
+/// Vite names a file in `assets` after what is in it. Any other can change under its name.
+#[tokio::test]
+async fn only_a_file_named_after_its_content_is_kept() {
+    let folder = Folder::with_pages("kept", "");
+    for name in [
+        "assets/app-1a2b.js",
+        "logo.png",
+        "games/x/Build/x.loader.js",
+    ] {
+        folder.write(name, "x", 1);
+    }
+    let app = app(&folder.0);
+    for (target, kept) in [
+        ("/assets/app-1a2b.js", "public, max-age=31536000, immutable"),
+        ("/assets/gone-1a2b.js", "public, max-age=0"),
+        ("/logo.png", "public, max-age=0"),
+        ("/games/x/Build/x.loader.js", "public, max-age=0"),
+        ("/", "public, max-age=0"),
+    ] {
+        let (_, headers, _) = ask(&app, "GET", target, &serde_json::json!({})).await;
+        assert_eq!(headers["cache-control"], kept, "{target}");
+    }
+}
+
+/// A build without the page of the app would show the front page to everybody who signs in.
+#[test]
+fn a_client_without_its_pages_is_no_client() {
+    let folder = Folder::new("half");
+    folder.write("index.html", "home", 1);
+    let error = Files::open(&folder.0).expect_err("two pages are missing");
+    assert!(
+        error.ends_with("app-shell.html is missing: `npm run build`"),
+        "{error}"
+    );
+}
+
+/// The scripts in the pages themselves may run, and no other.
+#[tokio::test]
+async fn the_policy_names_the_scripts_of_the_pages() {
+    let folder = Folder::with_pages("policy", "");
+    let page = "<script>alert(1)</script>";
+    folder.write("app-shell.html", page, 1);
+    folder.write("es/index.html", page, 1);
+    folder.write("report.html", "<script>alert(2)</script>", 1);
+    let app = app(&folder.0);
+    let (_, headers, _) = ask(&app, "GET", "/", &serde_json::json!({})).await;
+    let policy = headers["content-security-policy"].to_str().expect("text");
+    let hash = "'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI='";
+    assert_eq!(policy.matches("sha256").count(), 1);
+    assert!(policy.contains(hash), "{policy}");
+    let (_, headers, _) = ask(&app, "GET", "/health", &serde_json::json!({})).await;
+    let policy = headers["content-security-policy"].to_str().expect("text");
+    assert!(
+        !policy.contains("wasm"),
+        "the API's stays as it is: {policy}"
+    );
 }

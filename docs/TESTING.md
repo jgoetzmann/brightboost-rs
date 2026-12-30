@@ -51,6 +51,14 @@ npm run test:e2e:ci && npm run test:e2e:ci:waterworks && npm run test:e2e:ci:flo
 `npm run e2e:reset` makes the accounts anew, `npm run e2e:forget` only takes back what they finished. `npm run cy:open`
 opens Cypress with its window. Specs in `cypress/e2e/legacy` test pages that are gone; nothing runs them.
 
+Cypress takes the `Content-Security-Policy` off every page. Whether the browser allows what the pages use, and whether
+the Unity games start, is the job of a script. When the client loads something from a new place, add it to
+`crates/server/src/http/policy.rs` and to the script:
+
+```bash
+node scripts/verify-served-pages.mjs http://localhost:3000
+```
+
 **A spec never passes by saying nothing.** A missing setting throws (`cypress/support/requireEnv.ts`); a part that is
 turned off on purpose is `this.skip()`.
 
