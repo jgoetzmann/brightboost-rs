@@ -4,6 +4,10 @@ use std::{
     sync::Arc,
 };
 
+use serde::{
+    Deserialize, Deserializer,
+    de::{MapAccess, Visitor},
+};
 use serde_json::value::RawValue;
 use sqlx::{AssertSqlSafe, Connection as _, PgConnection, Row as _};
 
@@ -141,16 +145,77 @@ async fn contents(db: &mut PgConnection, table: &Table) -> Result<Rows> {
         r#"SELECT {} AS key, row_to_json(t)::text AS row, t::text AS exact FROM "{}" t ORDER BY t.ctid"#,
         table.key, table.name
     );
-    Ok(sqlx::query(sql(text))
+    sqlx::query(sql(text))
         .fetch_all(db)
         .await?
         .iter()
         .enumerate()
         .map(|(i, r)| {
-            let row: String = r.get("row");
-            (r.get("key"), (i, normalise_pg_times(&row), r.get("exact")))
+            let (row, exact): (String, String) = (r.get("row"), r.get("exact"));
+            let row = normalise_pg_times(&with_json_nulls(&row, &exact)?);
+            Ok((r.get("key"), (i, row, exact)))
         })
-        .collect())
+        .collect()
+}
+
+/// How a report shows a JSON `null` that is stored in a column.
+const JSON_NULL: &str = r#""a JSON null""#;
+
+/// The columns of a row in their own order.
+struct Columns<'a>(Vec<(String, &'a RawValue)>);
+
+impl<'de: 'a, 'a> Deserialize<'de> for Columns<'a> {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> std::result::Result<Self, D::Error> {
+        struct InOrder;
+        impl<'de> Visitor<'de> for InOrder {
+            type Value = Vec<(String, &'de RawValue)>;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a row")
+            }
+
+            fn visit_map<M: MapAccess<'de>>(
+                self,
+                mut row: M,
+            ) -> std::result::Result<Self::Value, M::Error> {
+                let mut columns = Vec::new();
+                while let Some(column) = row.next_entry()? {
+                    columns.push(column);
+                }
+                Ok(columns)
+            }
+        }
+        from.deserialize_map(InOrder).map(Self)
+    }
+}
+
+/// A JSON `null` and no value look the same in a row written as JSON. This writes the first as
+/// [`JSON_NULL`]. Postgres's own form of a row has the columns in the same order, and nothing at all
+/// between the commas for one without a value.
+pub fn with_json_nulls(row: &str, exact: &str) -> Result<String> {
+    if !["(null", ",null"].iter().any(|start| exact.contains(start)) {
+        return Ok(row.to_owned());
+    }
+    let mut quoted = false;
+    let inner = exact.get(1..exact.len() - 1).ok_or("not a row")?;
+    let mut values = inner.split(|c| {
+        quoted ^= c == '"';
+        c == ',' && !quoted
+    });
+    let mut out = String::with_capacity(row.len());
+    let columns: Columns = serde_json::from_str(row)?;
+    for (column, value) in columns.0 {
+        let stored = values.next().ok_or("a column without a value")?;
+        let value = match value.get() {
+            "null" if !stored.is_empty() => JSON_NULL,
+            value => value,
+        };
+        out += &format!(
+            "{}{column:?}:{value}",
+            if out.is_empty() { '{' } else { ',' }
+        );
+    }
+    Ok(out + "}")
 }
 
 impl Tracker {
@@ -352,5 +417,18 @@ mod tests {
     fn an_update_shows_both_values() {
         let line = update(r#"{"id":"a","xp":1}"#, r#"{"id":"a","xp":2}"#).unwrap();
         assert_eq!(line, r#"[xp: 1 => 2] {"id":"a"}"#);
+    }
+
+    #[test]
+    fn a_json_null_is_not_the_same_as_no_value() {
+        let shown = |exact| with_json_nulls(r#"{"z":"a, (null","b":null,"c":null}"#, exact);
+        let row = shown(r#"("a, (null",null,)"#).unwrap();
+        assert_eq!(row, r#"{"z":"a, (null","b":"a JSON null","c":null}"#);
+        let row = shown(r#"("a, (null",,null)"#).unwrap();
+        assert_eq!(row, r#"{"z":"a, (null","b":null,"c":"a JSON null"}"#);
+        let row = shown(r#"("a, (null",,)"#).unwrap();
+        assert_eq!(row, r#"{"z":"a, (null","b":null,"c":null}"#);
+        let quotes = with_json_nulls(r#"{"a":"x\",","b":null}"#, r#"("x"",",null)"#).unwrap();
+        assert_eq!(quotes, r#"{"a":"x\",","b":"a JSON null"}"#);
     }
 }

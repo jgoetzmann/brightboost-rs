@@ -292,7 +292,8 @@ async fn event(req: Req) -> Answer {
         ok: bool,
     }
     let body = parsed(&EVENT, &req.body)?;
-    let metadata = body.get("metadata").filter(|value| !value.is_null());
+    // Prisma stores a `null` as one of JSON, and what is absent as nothing.
+    let metadata = body.get("metadata");
     let user = req.user()?;
     let row = sqlx::query!(
         r#"WITH x AS (

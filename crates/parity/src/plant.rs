@@ -192,6 +192,14 @@ pub const PLANTS: &[Plant] = &[
         found_as: &["rows"],
     },
     Plant {
+        name: "a JSON null where nothing was stored",
+        scenario: PROFILE,
+        how: How::Rows(
+            r#"UPDATE "PathwayEnrollment" SET "trackBoundaries" = 'null' WHERE "trackBoundaries" IS NULL"#,
+        ),
+        found_as: &["rows"],
+    },
+    Plant {
         name: "missing mail",
         scenario: RESET,
         how: How::Lose(Lose::Mail),
