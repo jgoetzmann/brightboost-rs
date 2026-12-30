@@ -1,9 +1,10 @@
 // src/pages/Profile.tsx
 import { useEffect, useState, useCallback } from "react";
 import { useApi } from "../services/api";
+import type { OwnProfile } from "@/types/answers";
 
 const Profile = () => {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState<OwnProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const api = useApi();
   const fetchdata = useCallback(async () => {

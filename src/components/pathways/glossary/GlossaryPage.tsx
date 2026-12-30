@@ -16,11 +16,7 @@ import {
   CATEGORY_ORDER,
   type GlossaryCategory,
 } from "@/data/glossary";
-
-interface StatsResponse {
-  totalViewed: number;
-  viewedSlugs: string[];
-}
+import type { GlossaryStats } from "@/types/answers";
 
 function authHeader(): Record<string, string> {
   const token = localStorage.getItem("bb_access_token");
@@ -40,7 +36,7 @@ export default function GlossaryPage() {
           headers: authHeader(),
         });
         if (!res.ok) return;
-        const body = (await res.json()) as StatsResponse;
+        const body = (await res.json()) as GlossaryStats;
         if (!cancelled) setViewed(new Set(body.viewedSlugs));
       } catch {
         /* fall back to empty Set — terms render without checkmarks */
@@ -85,7 +81,10 @@ export default function GlossaryPage() {
               <div>
                 <p className="text-3xl font-bold text-white font-mono">
                   {totalViewed}
-                  <span className="text-white/60 text-lg font-normal"> / {totalTerms}</span>
+                  <span className="text-white/60 text-lg font-normal">
+                    {" / "}
+                    {totalTerms}
+                  </span>
                 </p>
                 <p className="text-xs text-white/80">
                   {t("pathways.glossary.page.progressFooter")}

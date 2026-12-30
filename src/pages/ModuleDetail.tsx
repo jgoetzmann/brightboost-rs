@@ -12,12 +12,13 @@ import ModuleUnavailable from "@/components/modules/ModuleUnavailable";
 import { useModuleAccess } from "@/hooks/useModuleAccess";
 import { completedIdsFromProgressResponse } from "@/lib/progressResponse";
 import { translateContentName } from "@/utils/localizedContent";
+import type { Activity, Module } from "@/types/answers";
 
 export default function ModuleDetail() {
   const { slug } = useParams();
   // `undefined` = not loaded yet; the access policy treats `null` as
   // "the catalog has no such module".
-  const [module, setModule] = useState<any>(undefined);
+  const [module, setModule] = useState<Module | null | undefined>(undefined);
   const [completedIds, setCompletedIds] = useState<string[] | undefined>(
     undefined,
   );
@@ -156,10 +157,10 @@ export default function ModuleDetail() {
       <div className="space-y-3">
         {(() => {
           // Flatten units → lessons → activities into a single numbered list
-          const allActivities: { a: any; lessonId: string }[] = [];
-          module.units?.forEach((u: any) =>
-            u.lessons?.forEach((l: any) =>
-              l.activities?.forEach((a: any) =>
+          const allActivities: { a: Activity; lessonId: string }[] = [];
+          module.units?.forEach((u) =>
+            u.lessons?.forEach((l) =>
+              l.activities?.forEach((a) =>
                 allActivities.push({ a, lessonId: l.id }),
               ),
             ),

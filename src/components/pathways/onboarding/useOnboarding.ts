@@ -7,19 +7,12 @@
  * first visit, before completedAt is set).
  */
 import { useCallback, useEffect, useState } from "react";
+import type { Answers, Narrowed, Onboarding } from "@/types/answers";
 
-export interface OnboardingState {
-  userId: string;
-  startedAt: string;
-  completedAt: string | null;
-  avatarChosen: boolean;
-  skillsTourViewed: boolean;
-  skillsTourSkipped: boolean;
-  missionStatement: string | null;
-  dailyGoalLevel: "light" | "medium" | "heavy" | null;
-  avatarSlug: string | null;
-  toolboxIntroSeen?: boolean;
-}
+export type OnboardingState = Narrowed<
+  Onboarding,
+  { dailyGoalLevel: "light" | "medium" | "heavy" | null }
+>;
 
 export interface OnboardingPatch {
   avatarChosen?: boolean;
@@ -39,7 +32,10 @@ function authHeader(): Record<string, string> {
 
 const FETCH_TIMEOUT_MS = 6000;
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T | null> {
+async function fetchJson<T>(
+  url: string,
+  init?: RequestInit,
+): Promise<T | null> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
@@ -62,8 +58,10 @@ export function useOnboarding() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const data = await fetchJson<OnboardingState>("/api/pathways/onboarding/me");
-    if (data) setState(data);
+    const data = await fetchJson<Answers["GET /api/pathways/onboarding/me"]>(
+      "/api/pathways/onboarding/me",
+    );
+    if (data) setState(data as OnboardingState);
   }, []);
 
   useEffect(() => {
@@ -73,26 +71,18 @@ export function useOnboarding() {
     })();
   }, [load]);
 
-  const patch = useCallback(
-    async (changes: OnboardingPatch) => {
-      const res = await fetchJson<{
-        onboarding: OnboardingState;
-        badgeAwarded?: {
-          slug: string;
-          name: string;
-          description: string;
-          icon: string;
-        } | null;
-      }>("/api/pathways/onboarding/me", {
+  const patch = useCallback(async (changes: OnboardingPatch) => {
+    const res = await fetchJson<Answers["PATCH /api/pathways/onboarding/me"]>(
+      "/api/pathways/onboarding/me",
+      {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(changes),
-      });
-      if (res?.onboarding) setState(res.onboarding);
-      return res;
-    },
-    [],
-  );
+      },
+    );
+    if (res?.onboarding) setState(res.onboarding as OnboardingState);
+    return res;
+  }, []);
 
   return { state, loading, patch, refresh: load };
 }

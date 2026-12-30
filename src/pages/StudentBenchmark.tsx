@@ -2,8 +2,15 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useApi } from "../services/api";
-import { CheckCircle2, ChevronRight, Loader2, AlertTriangle } from "lucide-react";
+import type { BenchmarkAttempt, BenchmarkQuestions } from "@/types/answers";
+import {
+  CheckCircle2,
+  ChevronRight,
+  Loader2,
+  AlertTriangle,
+} from "lucide-react";
 
+/** As the template of the benchmark has them. */
 interface Question {
   id: string;
   prompt: string;
@@ -11,12 +18,9 @@ interface Question {
   skillTag: string;
 }
 
-interface BenchmarkData {
-  assignmentId: string;
-  kind: string;
-  templateTitle: string;
+type BenchmarkData = Omit<BenchmarkQuestions, "questions"> & {
   questions: Question[];
-}
+};
 
 const StudentBenchmark: React.FC = () => {
   const { assignmentId } = useParams<{ assignmentId: string }>();
@@ -30,14 +34,17 @@ const StudentBenchmark: React.FC = () => {
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<{ score: number; totalQuestions: number } | null>(null);
+  const [result, setResult] = useState<Pick<
+    BenchmarkAttempt,
+    "score" | "totalQuestions"
+  > | null>(null);
   const [startTime] = useState(Date.now());
 
   useEffect(() => {
     if (!assignmentId) return;
     api
       .get(`/student/benchmarks/${assignmentId}`)
-      .then((d: BenchmarkData) => setData(d))
+      .then((d) => setData(d as unknown as BenchmarkData))
       .catch((err: any) => {
         if (err?.status === 409) {
           setError(t("benchmark.student.alreadyCompleted"));
@@ -99,7 +106,9 @@ const StudentBenchmark: React.FC = () => {
     return (
       <div className="max-w-lg mx-auto mt-12 text-center">
         <CheckCircle2 className="w-16 h-16 mx-auto mb-4 text-green-500" />
-        <h2 className="text-2xl font-bold text-slate-800 mb-2">{t("benchmark.student.allDone")}</h2>
+        <h2 className="text-2xl font-bold text-slate-800 mb-2">
+          {t("benchmark.student.allDone")}
+        </h2>
         <p className="text-4xl font-bold text-brightboost-navy mb-1">
           {result.score} / {result.totalQuestions}
         </p>
@@ -118,23 +127,34 @@ const StudentBenchmark: React.FC = () => {
 
   const q = data.questions[current];
   const isLast = current === data.questions.length - 1;
-  const allAnswered = data.questions.every((qq) => selected[qq.id] !== undefined);
+  const allAnswered = data.questions.every(
+    (qq) => selected[qq.id] !== undefined,
+  );
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-6">
       {/* Header */}
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-brightboost-navy">{data.templateTitle}</h1>
+        <h1 className="text-xl font-bold text-brightboost-navy">
+          {data.templateTitle}
+        </h1>
         <p className="text-sm text-slate-500">
-          {data.kind === "PRE" ? t("benchmark.student.preLabel") : t("benchmark.student.postLabel")}
+          {data.kind === "PRE"
+            ? t("benchmark.student.preLabel")
+            : t("benchmark.student.postLabel")}
           {" · "}
-          {t("benchmark.student.questionOf", { current: current + 1, total: data.questions.length })}
+          {t("benchmark.student.questionOf", {
+            current: current + 1,
+            total: data.questions.length,
+          })}
         </p>
         {/* Progress bar */}
         <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
           <div
             className="bg-brightboost-blue h-2 rounded-full transition-all"
-            style={{ width: `${((current + 1) / data.questions.length) * 100}%` }}
+            style={{
+              width: `${((current + 1) / data.questions.length) * 100}%`,
+            }}
           />
         </div>
       </div>
@@ -184,7 +204,9 @@ const StudentBenchmark: React.FC = () => {
           </button>
         ) : (
           <button
-            onClick={() => setCurrent((c) => Math.min(data.questions.length - 1, c + 1))}
+            onClick={() =>
+              setCurrent((c) => Math.min(data.questions.length - 1, c + 1))
+            }
             className="px-4 py-2 bg-brightboost-blue text-white rounded-lg hover:bg-brightboost-navy flex items-center gap-1"
           >
             {t("benchmark.student.next")} <ChevronRight className="w-4 h-4" />

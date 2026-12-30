@@ -35,12 +35,12 @@ const JoinClass: React.FC = () => {
       invalidateGradeBandCache();
       track({
         kind: "student_joined_class",
-        class_id: result.courseId as string,
+        class_id: result.courseId,
         join_method: "class_code",
       });
       setSuccess(t("joinClass.success", { name: result.courseName }));
-      setJoinedCourseId(result.courseId as string);
-      setJoinedCourseName(result.courseName as string);
+      setJoinedCourseId(result.courseId);
+      setJoinedCourseName(result.courseName);
       setPulseOpen(true);
     } catch (err) {
       setError(

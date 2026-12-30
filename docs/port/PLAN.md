@@ -21,9 +21,9 @@ The client is not rewritten. It renders React in four languages; Rust would slow
 down and buy no speed. So most of the repository stays TypeScript: 5.9 MB of it, beside 2.0 MB of Rust. Before
 the port the Node backend was 1.5 of 7.3 MB, half of that its tests.
 
-**Not done yet: types for the client generated from the server** (`ts-rs`), so that a changed answer fails the client's
-typecheck. Until then only the Parity workflow sees such a change: on each pull request it compares the server's
-answers with those of the last Node server.
+**The client's types come from the server.** A test writes `src/types/api.ts` from the Rust types of the answers
+(`ts-rs`), and the Parity workflow holds them against what the server sent. A changed answer fails the client's
+typecheck.
 
 **Not ported: `src/lambda`,** 13 older AWS handlers. Upstream's deployment page calls them no longer the production
 path, and nothing in this repository builds or deploys them. Whether they can go is upstream's to say.

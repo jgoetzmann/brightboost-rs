@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import type { CreationStatus } from "@/types/answers";
 
 // Phase 0 — status chip for a kid's Creation.
 //
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils";
 // Copy is K-2-friendly and always positive ("Still working" — never "unfinished"
 // or "incomplete"). All strings go through i18n.
 
-export type CreationStatus = "IN_PROGRESS" | "SHARED" | "COMPLETE";
+export type { CreationStatus };
 
 const STATUS_STYLES: Record<CreationStatus, string> = {
   IN_PROGRESS: "bg-amber-100 text-amber-800 border-amber-200",

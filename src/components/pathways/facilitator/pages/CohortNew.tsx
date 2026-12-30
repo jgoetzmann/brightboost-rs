@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { PATHWAY_TRACKS } from "@/constants/pathwayTracks";
 import { ArrowLeft } from "lucide-react";
 import Card, { CardBody } from "../shared/Card";
+import type { Answers } from "@/types/answers";
 
 const ALL_TRACKS = PATHWAY_TRACKS.filter((t) => t.status === "active");
 
@@ -29,7 +30,9 @@ export default function CohortNew() {
   const [submitting, setSubmitting] = useState(false);
 
   const toggleTrack = (slug: string) => {
-    setTrackIds((prev) => (prev.includes(slug) ? prev.filter((t) => t !== slug) : [...prev, slug]));
+    setTrackIds((prev) =>
+      prev.includes(slug) ? prev.filter((t) => t !== slug) : [...prev, slug],
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -68,7 +71,7 @@ export default function CohortNew() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Failed to create cohort");
       }
-      const created = await res.json();
+      const created: Answers["POST /api/pathways/cohorts"] = await res.json();
       navigate(`/pathways/facilitator/cohorts/${created.id}`);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to create cohort");
@@ -83,7 +86,8 @@ export default function CohortNew() {
         onClick={() => navigate("/pathways/facilitator/cohorts")}
         className="flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
       >
-        <ArrowLeft className="w-4 h-4" /> {t("pathways.facilitator.create.backToCohorts")}
+        <ArrowLeft className="w-4 h-4" />{" "}
+        {t("pathways.facilitator.create.backToCohorts")}
       </button>
 
       <div>
@@ -103,7 +107,9 @@ export default function CohortNew() {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={t("pathways.facilitator.create.namePlaceholder") as string}
+                placeholder={
+                  t("pathways.facilitator.create.namePlaceholder") as string
+                }
                 required
                 maxLength={200}
                 className="w-full px-3 py-2 rounded-lg border bg-white border-slate-200 text-slate-900 placeholder-slate-400 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -115,7 +121,9 @@ export default function CohortNew() {
                 type="text"
                 value={sitePartner}
                 onChange={(e) => setSitePartner(e.target.value)}
-                placeholder={t("pathways.facilitator.create.sitePlaceholder") as string}
+                placeholder={
+                  t("pathways.facilitator.create.sitePlaceholder") as string
+                }
                 maxLength={200}
                 className="w-full px-3 py-2 rounded-lg border bg-white border-slate-200 text-slate-900 placeholder-slate-400 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
@@ -159,7 +167,10 @@ export default function CohortNew() {
               </Field>
             </div>
 
-            <Field label={t("pathways.facilitator.create.fieldTracks")} required>
+            <Field
+              label={t("pathways.facilitator.create.fieldTracks")}
+              required
+            >
               <div className="space-y-2">
                 {ALL_TRACKS.map((track) => (
                   <label
@@ -174,28 +185,41 @@ export default function CohortNew() {
                     />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                        {t(`pathways.tracks.items.${track.slug}.name`, track.name)}
+                        {t(
+                          `pathways.tracks.items.${track.slug}.name`,
+                          track.name,
+                        )}
                       </p>
                       <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
-                        {t(`pathways.tracks.items.${track.slug}.tagline`, track.tagline)}
+                        {t(
+                          `pathways.tracks.items.${track.slug}.tagline`,
+                          track.tagline,
+                        )}
                       </p>
                     </div>
                   </label>
                 ))}
-                {PATHWAY_TRACKS.filter((t) => t.status === "coming_soon").map((track) => (
-                  <div
-                    key={track.slug}
-                    className="flex items-center gap-3 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/30 opacity-60"
-                  >
-                    <input type="checkbox" disabled className="w-4 h-4" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-slate-700 dark:text-slate-400">
-                        {t(`pathways.tracks.items.${track.slug}.name`, track.name)}
-                      </p>
-                      <p className="text-xs text-slate-500">{t("pathways.common.comingSoon")}</p>
+                {PATHWAY_TRACKS.filter((t) => t.status === "coming_soon").map(
+                  (track) => (
+                    <div
+                      key={track.slug}
+                      className="flex items-center gap-3 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/30 opacity-60"
+                    >
+                      <input type="checkbox" disabled className="w-4 h-4" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-slate-700 dark:text-slate-400">
+                          {t(
+                            `pathways.tracks.items.${track.slug}.name`,
+                            track.name,
+                          )}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {t("pathways.common.comingSoon")}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ),
+                )}
               </div>
             </Field>
 
@@ -203,7 +227,9 @@ export default function CohortNew() {
               <input
                 type="number"
                 value={maxEnrollment}
-                onChange={(e) => setMaxEnrollment(parseInt(e.target.value, 10) || 25)}
+                onChange={(e) =>
+                  setMaxEnrollment(parseInt(e.target.value, 10) || 25)
+                }
                 min={1}
                 max={500}
                 className="w-32 px-3 py-2 rounded-lg border bg-white border-slate-200 text-slate-900 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -216,7 +242,11 @@ export default function CohortNew() {
                 onChange={(e) => setDescription(e.target.value)}
                 rows={3}
                 maxLength={2000}
-                placeholder={t("pathways.facilitator.create.descriptionPlaceholder") as string}
+                placeholder={
+                  t(
+                    "pathways.facilitator.create.descriptionPlaceholder",
+                  ) as string
+                }
                 className="w-full px-3 py-2 rounded-lg border bg-white border-slate-200 text-slate-900 placeholder-slate-400 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
               />
             </Field>
@@ -240,7 +270,9 @@ export default function CohortNew() {
                 disabled={submitting}
                 className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white text-sm font-medium transition-colors"
               >
-                {submitting ? t("pathways.common.loading") : t("pathways.facilitator.create.createCohort")}
+                {submitting
+                  ? t("pathways.common.loading")
+                  : t("pathways.facilitator.create.createCohort")}
               </button>
             </div>
           </CardBody>
@@ -263,7 +295,9 @@ function Field({
     <div>
       <label className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
         {label}
-        {required && <span className="text-red-600 dark:text-red-400 ml-1">*</span>}
+        {required && (
+          <span className="text-red-600 dark:text-red-400 ml-1">*</span>
+        )}
       </label>
       {children}
     </div>

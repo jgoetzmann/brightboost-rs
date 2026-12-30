@@ -4,7 +4,7 @@ import { useApi } from "../services/api";
 const Edit = () => {
   const api = useApi();
 
-  const [profileUrl, setProfileUrl] = useState(
+  const [profileUrl, setProfileUrl] = useState<string | undefined>(
     "https://api.dicebear.com/7.x/identicon/svg?seed=default",
   );
   const [role, setRole] = useState("blank");

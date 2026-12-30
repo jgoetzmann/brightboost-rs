@@ -377,16 +377,14 @@ function TrackMakerCore({
       try {
         // GET /student/courses returns enrollment rows shaped
         // { courseId, courseName, gradeBand, ... } — the id field is courseId.
-        const courses = (await api.get("/student/courses")) as {
-          courseId: string;
-        }[];
+        const courses = await api.get("/student/courses");
         const list = Array.isArray(courses) ? courses : [];
         if (!cancelled && list.length > 0) {
           setCourseId(list[0].courseId);
           try {
-            const creations = (await api.get(
+            const creations = await api.get(
               `/creations?courseId=${list[0].courseId}`,
-            )) as { type: string; title: string | null }[];
+            );
             if (!cancelled) {
               setExistingTitles(
                 creations
@@ -468,11 +466,11 @@ function TrackMakerCore({
         setSaveNote("saved");
         return s.creationId;
       }
-      const created = (await api.post("/creations", {
+      const created = await api.post("/creations", {
         courseId,
         type: "race_track",
         content: c,
-      })) as { id: string };
+      });
       setCreationId(created.id);
       setSaveNote("saved");
       return created.id;

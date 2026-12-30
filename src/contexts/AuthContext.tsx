@@ -11,6 +11,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { join } from "../services/api";
 import RecoveryScreen from "@/components/RecoveryScreen";
+import type { Account, Answers } from "@/types/answers";
 import {
   identifyUser,
   resetAnalytics,
@@ -27,20 +28,25 @@ interface SessionValidation {
   timeout?: ReturnType<typeof setTimeout>;
 }
 
-interface User {
-  id: string;
-  name: string;
-  email?: string | null;
-  role: string;
-  xp?: number;
-  level?: string;
-  streak?: number;
-  avatarUrl?: string | null;
-  badges?: Array<{ id: string; name: string; awardedAt: string }>;
-  homeAccessEnabled?: boolean;
-  accountMode?: string;
-  loginIcon?: string;
-}
+/**
+ * Whoever signed in. Each way to sign in, and the session check, answers with other keys of the account, and an older
+ * release may have stored fewer: only what `isCachedUser` tests is certain.
+ */
+type User = Pick<Account, "id" | "name" | "role"> &
+  Partial<
+    Pick<
+      Account,
+      | "email"
+      | "xp"
+      | "level"
+      | "streak"
+      | "avatarUrl"
+      | "homeAccessEnabled"
+      | "accountMode"
+      | "loginIcon"
+      | "userType"
+    >
+  >;
 
 function isCachedUser(value: unknown): value is User {
   if (!value || typeof value !== "object") return false;
@@ -146,7 +152,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           },
         );
         if (!isCurrent()) return;
-        const data =
+        const data:
+          | (Partial<Answers["GET /api/get-progress"]> & { error?: string })
+          | null =
           res.status === 401 ? null : await res.json().catch(() => null);
         if (!isCurrent()) return;
         // authenticateToken returns this specific 403 for invalid JWTs.
@@ -242,7 +250,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (user && !isLoading && shouldRedirect) {
       // Route by userType first (pathways vs k8), then by role
-      const isPathways = (user as any).userType === "pathways";
+      const isPathways = user.userType === "pathways";
       const isTeacher = user.role === "TEACHER" || user.role === "teacher";
       const byRole = isPathways
         ? isTeacher

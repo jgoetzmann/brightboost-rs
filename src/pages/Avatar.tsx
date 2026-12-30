@@ -9,26 +9,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "../contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { getStudentArchetype } from "@/lib/moduleAccess";
+import type { AvatarWithAbilities, StudentStats } from "@/types/answers";
 import {
   STEM_SET_1_IDS,
   STEM_SET_2_IDS,
   STEM_SET_3_IDS,
 } from "@/constants/stemSets";
 
-type Stats = {
-  heartPower: number;
-  brainJuice: number;
-  lightningFast: number;
-  superFocus: number;
-  starPower: number;
-  powerLevel: number;
-  stage: string;
-  specialtyProgress: {
-    set1: { current: number; target: number; complete: boolean };
-    set2: { current: number; target: number; complete: boolean };
-    set3: { current: number; target: number; complete: boolean };
-  };
-};
+type Stats = Omit<StudentStats, "xp" | "level">;
 
 const SUPERPOWERS = [
   {
@@ -126,7 +114,10 @@ export default function Avatar() {
   const { user } = useAuth();
   const authApi = useApi();
   const [stats, setStats] = useState<Stats | null>(null);
-  const [avatar, setAvatar] = useState<any>(null);
+  // The answer never nests one avatar in another.
+  const [avatar, setAvatar] = useState<
+    (AvatarWithAbilities & { avatar?: AvatarWithAbilities }) | null
+  >(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -189,7 +180,7 @@ export default function Avatar() {
         : s.stage === "Explorer"
           ? "🚀"
           : "🌟";
-  const loginIcon = (user as any)?.loginIcon;
+  const loginIcon = user?.loginIcon;
   const xp = avatar?.avatar?.xp ?? avatar?.xp ?? 0;
   const level = avatar?.avatar?.level ?? avatar?.level ?? 1;
   const currentArchetype = getStudentArchetype(avatar);

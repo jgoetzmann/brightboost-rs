@@ -20,40 +20,13 @@ import {
   AlertTriangle,
   KeyRound,
 } from "lucide-react";
-import {
-  NextTaskCard,
-  computeNextTask,
-  type NextTaskMilestone,
-  type NextTaskEnrollment,
-} from "./NextTaskCard";
+import { NextTaskCard, computeNextTask } from "./NextTaskCard";
 import GamificationStrip from "./gamification/GamificationStrip";
 import DailyGoalsCard from "./gamification/DailyGoalsCard";
 import PendingInvitations from "./PendingInvitations";
 import { useGamification } from "./gamification/useGamification";
 import { useOnboarding } from "./onboarding/useOnboarding";
-
-interface HomeData {
-  user?: {
-    name?: string | null;
-    ageBand?: string | null;
-    userType?: string | null;
-    streak?: number;
-  };
-  enrollments?: Array<{
-    cohortId: string;
-    cohortName: string;
-    band: string;
-    trackIds: string[];
-    sitePartner: string | null;
-    /** #874: what this learner has consented to share with the cohort */
-    consent?: { accepted: boolean; newTracks: string[] };
-  }>;
-  milestones?: Array<
-    NextTaskMilestone & { id: string; score: number | null; createdAt?: string }
-  >;
-  /** the server could not load enrollments; treat consent state as unknown */
-  degraded?: boolean;
-}
+import type { PathwaysHome as PathwaysHomeAnswer } from "@/types/answers";
 
 /** Set once the welcome flow was offered (or consent was just confirmed). */
 const WELCOME_REDIRECT_KEY = "bb_pathways_welcome_offered";
@@ -61,7 +34,7 @@ const WELCOME_REDIRECT_KEY = "bb_pathways_welcome_offered";
 export default function PathwaysHome() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [homeData, setHomeData] = useState<HomeData | null>(null);
+  const [homeData, setHomeData] = useState<PathwaysHomeAnswer | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // #874: bumped when the learner accepts a cohort invitation so the home
@@ -130,7 +103,7 @@ export default function PathwaysHome() {
           );
         }
         if (!cancelled) {
-          setHomeData(body as HomeData);
+          setHomeData(body as PathwaysHomeAnswer);
           setError(null);
         }
       } catch (err) {
@@ -166,7 +139,7 @@ export default function PathwaysHome() {
   const band = homeData?.user?.ageBand ?? "explorer";
 
   const nextTask = useMemo(
-    () => computeNextTask(milestones, enrollments as NextTaskEnrollment[]),
+    () => computeNextTask(milestones, enrollments),
     [milestones, enrollments],
   );
 
@@ -318,7 +291,10 @@ export default function PathwaysHome() {
         />
         <StatCard
           label={t("pathways.home.stats.streak")}
-          value={homeData?.user?.streak ?? 0}
+          value={
+            // @ts-expect-error The server sends no streak with the user, so this shows 0; `gamification` has it.
+            homeData?.user?.streak ?? 0
+          }
         />
       </div>
 

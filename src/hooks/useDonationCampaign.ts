@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { API_BASE, join } from "@/services/api";
+import type { DonationProgress, Narrowed } from "@/types/answers";
 
 export const OPENING_CENTS = 202_300;
 export const GOAL_CENTS = 300_000;
@@ -35,7 +36,11 @@ export function useDonationCampaign() {
           signal: controller.signal,
         });
         if (!response.ok) return;
-        const data = await response.json();
+        // `null`, for no total, does not pass `isSafeInteger` below.
+        const data: Narrowed<
+          DonationProgress,
+          { additionalCents: number }
+        > | null = await response.json();
         if (!data || controller.signal.aborted) return;
         if ("checkoutUrl" in data)
           setCheckoutUrl(resolveDonationUrl(data.checkoutUrl) ?? fallbackUrl);

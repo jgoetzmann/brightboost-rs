@@ -1,14 +1,13 @@
 // src/components/teacher/ShowcaseStats.tsx
 import { useEffect, useState } from "react";
 import { useApi } from "../../services/api";
+import type { ImpactReport } from "@/types/answers";
 import { Users, BookOpen, TrendingUp } from "lucide-react";
 
-interface StatsData {
-  totalStudents: number;
-  activitiesCompleted: number;
-  avgPreScore: number | null;
-  avgPostScore: number | null;
-}
+type StatsData = Pick<
+  ImpactReport,
+  "totalStudents" | "activitiesCompleted" | "avgPreScore" | "avgPostScore"
+>;
 
 interface ShowcaseStatsProps {
   staticData?: StatsData;
@@ -53,9 +52,7 @@ export default function ShowcaseStats({ staticData }: ShowcaseStatsProps = {}) {
       </div>
       <div className="text-center">
         <TrendingUp className="w-12 h-12 mx-auto mb-3 text-purple-400" />
-        <p className="text-6xl font-bold text-white">
-          {improvement ?? "—"}
-        </p>
+        <p className="text-6xl font-bold text-white">{improvement ?? "—"}</p>
         <p className="text-xl text-purple-200 mt-2">Confidence Growth</p>
       </div>
     </div>

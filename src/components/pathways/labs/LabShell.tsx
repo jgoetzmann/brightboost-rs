@@ -15,6 +15,7 @@ import { ArrowLeft, Clock, ListChecks, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import EthicsFraming from "./EthicsFraming";
 import { useCelebrate } from "../gamification/CelebrationContext";
+import type { Answers } from "@/types/answers";
 
 export interface LabBriefing {
   /** Lab title shown in the header. */
@@ -53,7 +54,11 @@ function authHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-export default function LabShell({ briefing, onExit, children }: LabShellProps) {
+export default function LabShell({
+  briefing,
+  onExit,
+  children,
+}: LabShellProps) {
   const { t } = useTranslation();
   const [ethicsAcked, setEthicsAcked] = useState(false);
   const [briefed, setBriefed] = useState(false);
@@ -69,19 +74,7 @@ export default function LabShell({ briefing, onExit, children }: LabShellProps) 
         });
         const body = await res.json().catch(() => null);
         const gam = body?.gamification as
-          | {
-              award: {
-                leveledUp?: boolean;
-                newLevel?: number;
-                tier?: { tier: string; color: string };
-              } | null;
-              badges: Array<{
-                slug: string;
-                name: string;
-                description: string;
-                icon: string;
-              }>;
-            }
+          | Answers["POST /api/pathways/student/labs/attempt"]["gamification"]
           | undefined;
         if (gam) {
           const events: Array<
@@ -127,7 +120,8 @@ export default function LabShell({ briefing, onExit, children }: LabShellProps) 
             onClick={onExit}
             className="flex items-center gap-1 px-2 py-2 min-h-[44px] text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
           >
-            <ArrowLeft className="w-4 h-4" /> {t("pathways.labs.shell.backToTrack")}
+            <ArrowLeft className="w-4 h-4" />{" "}
+            {t("pathways.labs.shell.backToTrack")}
           </button>
 
           <div>
@@ -137,7 +131,9 @@ export default function LabShell({ briefing, onExit, children }: LabShellProps) 
             <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
               {briefing.title}
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{briefing.subtitle}</p>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+              {briefing.subtitle}
+            </p>
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 p-4 space-y-4">
@@ -150,21 +146,27 @@ export default function LabShell({ briefing, onExit, children }: LabShellProps) 
 
             <div>
               <p className="flex items-center gap-2 text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                <Clock className="w-3 h-3" /> {t("pathways.labs.shell.timeLabel")}
+                <Clock className="w-3 h-3" />{" "}
+                {t("pathways.labs.shell.timeLabel")}
               </p>
               <p className="text-sm text-slate-800 dark:text-slate-200">
-                {t("pathways.labs.shell.timeValue", { minutes: briefing.estMinutes })}
+                {t("pathways.labs.shell.timeValue", {
+                  minutes: briefing.estMinutes,
+                })}
               </p>
             </div>
 
             <div>
               <p className="flex items-center gap-2 text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                <ListChecks className="w-3 h-3" /> {t("pathways.labs.shell.assumesLabel")}
+                <ListChecks className="w-3 h-3" />{" "}
+                {t("pathways.labs.shell.assumesLabel")}
               </p>
               <ul className="text-sm text-slate-800 dark:text-slate-200 space-y-1 pl-1">
                 {briefing.assumes.map((a, i) => (
                   <li key={i} className="flex gap-2">
-                    <span className="text-slate-400 dark:text-slate-600 shrink-0">·</span>
+                    <span className="text-slate-400 dark:text-slate-600 shrink-0">
+                      ·
+                    </span>
                     <span>{a}</span>
                   </li>
                 ))}

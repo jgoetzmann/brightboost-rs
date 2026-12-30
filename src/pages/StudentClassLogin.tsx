@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../contexts/AuthContext";
 import { API_BASE, join } from "../services/api";
+import type { Answers } from "@/types/answers";
 import GameBackground from "../components/GameBackground";
 import LanguageToggle from "../components/LanguageToggle";
 import {
@@ -17,18 +18,7 @@ import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 // Types
 // ---------------------------------------------------------------------------
 
-interface ClassInfo {
-  courseId: string;
-  className: string;
-  teacherName: string;
-  defaultLanguage: string;
-  students: {
-    id: string;
-    name: string;
-    loginIcon: string;
-    hasPin: boolean;
-  }[];
-}
+type ClassInfo = Answers["GET /api/classes/by-code/:code"];
 
 // ---------------------------------------------------------------------------
 // API helpers (pre-auth, no token needed)
@@ -47,7 +37,7 @@ async function classLogin(
   courseId: string,
   studentId: string,
   pin?: string,
-): Promise<{ token: string; user: any }> {
+): Promise<Answers["POST /api/auth/class-login"]> {
   const res = await fetch(join(API_BASE, "/auth/class-login"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },

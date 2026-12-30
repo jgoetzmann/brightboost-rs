@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi, API_BASE, join } from "../services/api";
+import type { TeacherResource } from "@/types/answers";
 import {
   ExternalLink,
   Printer,
@@ -10,18 +11,6 @@ import {
   Loader2,
   FolderOpen,
 } from "lucide-react";
-
-interface Resource {
-  id: string;
-  title: string;
-  description: string;
-  type: string;
-  moduleSlug: string | null;
-  category: string;
-  contentHtml: string | null;
-  contentUrl: string | null;
-  printable: boolean;
-}
 
 const TYPE_KEYS: Record<string, string> = {
   WORKSHEET: "teacher.resources.typeWorksheet",
@@ -55,14 +44,15 @@ const TeacherResources: React.FC = () => {
   const { t, i18n } = useTranslation();
   const api = useApi();
   const lang = i18n.resolvedLanguage ?? i18n.language;
-  const [resources, setResources] = useState<Resource[]>([]);
+  const [resources, setResources] = useState<TeacherResource[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filterModule, setFilterModule] = useState("all");
   const [filterType, setFilterType] = useState("all");
   const [filterCategory, setFilterCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [previewResource, setPreviewResource] = useState<Resource | null>(null);
+  const [previewResource, setPreviewResource] =
+    useState<TeacherResource | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -74,7 +64,7 @@ const TeacherResources: React.FC = () => {
 
     api
       .get(`/teacher/resources?${params.toString()}`)
-      .then((data: Resource[]) => setResources(data))
+      .then((data) => setResources(data))
       .catch(() => setError(t("teacher.resources.failedLoad")))
       .finally(() => setLoading(false));
   }, [filterModule, filterType, filterCategory, lang]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -88,7 +78,7 @@ const TeacherResources: React.FC = () => {
     );
   });
 
-  const handlePrint = (resource: Resource) => {
+  const handlePrint = (resource: TeacherResource) => {
     const token = localStorage.getItem("bb_access_token");
     const url = join(
       API_BASE,

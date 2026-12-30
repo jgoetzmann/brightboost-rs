@@ -1,10 +1,5 @@
 import React from "react";
-
-interface LoginCard {
-  name: string;
-  icon: string;
-  hasPin: boolean;
-}
+import type { LoginCard } from "@/types/answers";
 
 interface PrintLoginCardsProps {
   className: string;
@@ -76,7 +71,8 @@ const PrintLoginCards: React.FC<PrintLoginCardsProps> = ({
             )}
             {/* Instructions */}
             <p className="text-xs text-gray-500 mt-2">
-              Go to BrightBoost → "I'm a Student!" → Type the code → Find your icon
+              Go to BrightBoost → "I'm a Student!" → Type the code → Find your
+              icon
             </p>
           </div>
         ))}

@@ -17,6 +17,13 @@ import {
   FolderOpen,
   Lock,
 } from "lucide-react";
+import type { Answers, Milestone } from "@/types/answers";
+
+/** What a finished external module adds here before the next load is only this. */
+type TrackMilestone = Pick<
+  Milestone,
+  "trackSlug" | "moduleSlug" | "status" | "score"
+>;
 
 const TYPE_ICONS: Record<string, React.ReactNode> = {
   lesson: <BookOpen className="w-4 h-4" />,
@@ -31,15 +38,21 @@ export default function TrackDetail() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const track = getTrackBySlug(trackSlug ?? "");
-  const [milestones, setMilestones] = useState<any[]>([]);
+  const [milestones, setMilestones] = useState<TrackMilestone[]>([]);
 
   useEffect(() => {
     fetch("/api/pathways/student/milestones", {
-      headers: { Authorization: `Bearer ${localStorage.getItem("bb_access_token")}` },
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("bb_access_token")}`,
+      },
     })
       .then((r) => r.json())
-      .then((data) =>
-        setMilestones(Array.isArray(data) ? data.filter((m: any) => m.trackSlug === trackSlug) : []),
+      .then((data: Answers["GET /api/pathways/student/milestones"]) =>
+        setMilestones(
+          Array.isArray(data)
+            ? data.filter((m) => m.trackSlug === trackSlug)
+            : [],
+        ),
       )
       .catch(() => {});
   }, [trackSlug]);
@@ -47,7 +60,9 @@ export default function TrackDetail() {
   if (!track) {
     return (
       <div className="text-center py-20">
-        <p className="text-slate-600 dark:text-slate-400">{t("pathways.trackDetail.notFound")}</p>
+        <p className="text-slate-600 dark:text-slate-400">
+          {t("pathways.trackDetail.notFound")}
+        </p>
         <button
           onClick={() => navigate("/pathways/tracks")}
           className="mt-4 text-indigo-700 dark:text-indigo-400 text-sm"
@@ -59,14 +74,19 @@ export default function TrackDetail() {
   }
 
   const trackName = t(`pathways.tracks.items.${track.slug}.name`, track.name);
-  const trackDescription = t(`pathways.tracks.items.${track.slug}.description`, track.description);
+  const trackDescription = t(
+    `pathways.tracks.items.${track.slug}.description`,
+    track.description,
+  );
 
   const getStatus = (moduleSlug: string) => {
     const m = milestones.find((ms) => ms.moduleSlug === moduleSlug);
     return m?.status ?? "not_started";
   };
 
-  const completedCount = track.modules.filter((m) => getStatus(m.slug) === "completed").length;
+  const completedCount = track.modules.filter(
+    (m) => getStatus(m.slug) === "completed",
+  ).length;
   const pct = Math.round((completedCount / track.modules.length) * 100);
 
   return (
@@ -87,12 +107,20 @@ export default function TrackDetail() {
             style={{ backgroundColor: track.color + "20", color: track.color }}
           >
             <span className="text-3xl">
-              {track.icon === "Shield" ? "🛡" : track.icon === "Rocket" ? "🚀" : "📦"}
+              {track.icon === "Shield"
+                ? "🛡"
+                : track.icon === "Rocket"
+                  ? "🚀"
+                  : "📦"}
             </span>
           </div>
           <div className="flex-1">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{trackName}</h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{trackDescription}</p>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+              {trackName}
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+              {trackDescription}
+            </p>
             <div className="mt-3 flex items-center gap-4">
               <div className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden max-w-xs">
                 <div
@@ -101,7 +129,10 @@ export default function TrackDetail() {
                 />
               </div>
               <span className="text-xs text-slate-600 dark:text-slate-400">
-                {t("pathways.trackDetail.completedCount", { done: completedCount, total: track.modules.length })}
+                {t("pathways.trackDetail.completedCount", {
+                  done: completedCount,
+                  total: track.modules.length,
+                })}
               </span>
             </div>
           </div>
@@ -114,8 +145,14 @@ export default function TrackDetail() {
           const status = getStatus(mod.slug);
           const isExternal = mod.type === "external";
           const isComingSoon = mod.status === "coming_soon";
-          const modName = t(`pathways.tracks.modules.${mod.slug}.name`, mod.name);
-          const modDesc = t(`pathways.tracks.modules.${mod.slug}.description`, mod.description);
+          const modName = t(
+            `pathways.tracks.modules.${mod.slug}.name`,
+            mod.name,
+          );
+          const modDesc = t(
+            `pathways.tracks.modules.${mod.slug}.description`,
+            mod.description,
+          );
 
           return (
             <div
@@ -146,7 +183,12 @@ export default function TrackDetail() {
                   }).then(() =>
                     setMilestones((prev) => [
                       ...prev,
-                      { moduleSlug: mod.slug, status: "completed", score: 100, trackSlug: track.slug },
+                      {
+                        moduleSlug: mod.slug,
+                        status: "completed",
+                        score: 100,
+                        trackSlug: track.slug,
+                      },
                     ]),
                   );
                   return;
@@ -164,18 +206,30 @@ export default function TrackDetail() {
                       : "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400"
                 }`}
               >
-                {status === "completed" ? <CheckCircle2 className="w-4 h-4" /> : i + 1}
+                {status === "completed" ? (
+                  <CheckCircle2 className="w-4 h-4" />
+                ) : (
+                  i + 1
+                )}
               </div>
 
               {/* Content */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-slate-500">{TYPE_ICONS[mod.type]}</span>
-                  <h3 className="font-medium text-slate-900 dark:text-slate-200 text-sm">{modName}</h3>
-                  {isExternal && <ExternalLink className="w-3 h-3 text-slate-500" />}
-                  {isComingSoon && <Lock className="w-3 h-3 text-slate-500 dark:text-slate-600" />}
+                  <h3 className="font-medium text-slate-900 dark:text-slate-200 text-sm">
+                    {modName}
+                  </h3>
+                  {isExternal && (
+                    <ExternalLink className="w-3 h-3 text-slate-500" />
+                  )}
+                  {isComingSoon && (
+                    <Lock className="w-3 h-3 text-slate-500 dark:text-slate-600" />
+                  )}
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-500 mt-0.5">{modDesc}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-500 mt-0.5">
+                  {modDesc}
+                </p>
                 <div className="flex items-center gap-3 mt-2 text-[10px] text-slate-600 dark:text-slate-500">
                   <span className="flex items-center gap-1">
                     <Clock className="w-3 h-3" />

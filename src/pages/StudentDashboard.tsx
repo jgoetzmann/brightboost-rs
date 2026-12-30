@@ -56,18 +56,9 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import PulseSurveyDialog from "@/components/student/PulseSurveyDialog";
+import type { Answers, AvatarWithAbilities } from "@/types/answers";
 
-type AssignedSession = {
-  id: string;
-  title: string;
-  activityId?: string;
-  activityTitle: string;
-  moduleSlug?: string | null;
-  lessonId?: string | null;
-  dueDate: string;
-  courseName: string;
-  completed: boolean;
-};
+type AssignedSession = Answers["GET /api/student/assignments"][number];
 
 /**
  * An assignment plus the access answer for its target.
@@ -96,9 +87,13 @@ export default function StudentDashboard() {
     localStorage.getItem("bb_access_token"),
   ]);
 
-  const [avatar, setAvatar] = useState<any>(null);
-  const [allowedModules, setModules] = useState<any[]>([]);
-  const [progressList, setProgressList] = useState<any[]>([]);
+  const [avatar, setAvatar] = useState<AvatarWithAbilities | null>(null);
+  const [allowedModules, setModules] = useState<Answers["GET /api/modules"]>(
+    [],
+  );
+  const [progressList, setProgressList] = useState<
+    Answers["GET /api/get-progress"]["progress"]
+  >([]);
   const [upNext, setUpNext] = useState<NextActivity[]>([]);
   const [nextOne, setNextOne] = useState<NextActivity | null>(null);
   const [completedModules, setCompletedModules] = useState<CompletedModule[]>(
@@ -213,8 +208,8 @@ export default function StudentDashboard() {
 
         // Count completed activities
         const completedActivityIds = progList
-          .filter((p: any) => p?.status === "COMPLETED")
-          .map((p: any) => String(p.activityId));
+          .filter((p) => p?.status === "COMPLETED")
+          .map((p) => String(p.activityId));
         setCompletedActivitiesCount(completedActivityIds.length);
 
         const assignedModuleSlugs = new Set(
@@ -222,9 +217,7 @@ export default function StudentDashboard() {
             .map((s) => s.moduleSlug)
             .filter((s): s is string => typeof s === "string" && !!s),
         );
-        const catalogBySlug = new Map<string, any>(
-          allMods.map((m: any) => [m.slug, m]),
-        );
+        const catalogBySlug = new Map(allMods.map((m) => [m.slug, m]));
         // #856: one front door — registration, visibility, grade eligibility,
         // specialization and set progression, with the assignment override.
         const accessFor = (slug: string | null | undefined) =>
@@ -239,7 +232,7 @@ export default function StudentDashboard() {
           });
         const isAllowed = (slug: string) => accessFor(slug).allowed;
 
-        setModules(allMods.filter((m: any) => isAllowed(m.slug)));
+        setModules(allMods.filter((m) => isAllowed(m.slug)));
         // Refused assignments stay on the page with their reason (a11y §7);
         // only the action is disabled.
         setAssignedSessions(
@@ -335,24 +328,16 @@ export default function StudentDashboard() {
           );
           if (signal.aborted) return;
           if (Array.isArray(benchmarks)) {
-            results[index] = benchmarks.map(
-              (b: {
-                id: string;
-                kind: string;
-                template?: { title?: string } | null;
-                completed?: boolean;
-                locked?: boolean;
-              }) => ({
-                id: b.id,
-                kind: b.kind,
-                courseName: course.courseName,
-                courseId: course.courseId,
-                templateTitle:
-                  b.template?.title ?? t("benchmark.student.sectionTitle"),
-                completed: !!b.completed,
-                locked: !!b.locked,
-              }),
-            );
+            results[index] = benchmarks.map((b) => ({
+              id: b.id,
+              kind: b.kind,
+              courseName: course.courseName,
+              courseId: course.courseId,
+              templateTitle:
+                b.template?.title ?? t("benchmark.student.sectionTitle"),
+              completed: !!b.completed,
+              locked: !!b.locked,
+            }));
             setStudentBenchmarks(results.flat());
           }
         } catch {
@@ -509,9 +494,9 @@ export default function StudentDashboard() {
                   }
                 }}
               >
-                {(user as any)?.loginIcon ? (
+                {user?.loginIcon ? (
                   <span className="text-3xl w-10 h-10 flex items-center justify-center">
-                    {(user as any).loginIcon}
+                    {user.loginIcon}
                   </span>
                 ) : (
                   <Avatar className="w-10 h-10 border-2 border-slate-200">

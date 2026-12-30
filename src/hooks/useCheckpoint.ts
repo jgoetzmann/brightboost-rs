@@ -1,4 +1,5 @@
 import { join } from "../services/api";
+import type { Answers } from "@/types/answers";
 
 export async function submitCheckpoint(input: {
   studentId: string;
@@ -7,7 +8,7 @@ export async function submitCheckpoint(input: {
   activityId?: string;
   status: "IN_PROGRESS" | "COMPLETED";
   timeDeltaS?: number;
-}) {
+}): Promise<Answers["POST /api/progress/checkpoint"]> {
   const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
   const token = localStorage.getItem("bb_access_token");
   const headers: HeadersInit = { "Content-Type": "application/json" };

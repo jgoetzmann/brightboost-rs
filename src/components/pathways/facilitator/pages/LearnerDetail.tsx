@@ -15,71 +15,13 @@ import {
 } from "lucide-react";
 import Card, { CardBody, CardHeader } from "../shared/Card";
 import { StatusPill } from "../FacilitatorLayout";
+import type {
+  LearnerDetail as LearnerDetailAnswer,
+  LearnerGamification,
+  VisibleMilestone,
+} from "@/types/answers";
 
-interface LearnerGamification {
-  state: {
-    totalXp: number;
-    currentLevel: number;
-    levelTier: { tier: string; color: string };
-    xpProgress: { current: number; needed: number };
-    currentStreak: number;
-    // #874: lifetime best is not shared with facilitators (null); XP and
-    // level are counted since the learner accepted the relationship.
-    longestStreak: number | null;
-    lastActiveDate?: string | null;
-  };
-  badges: Array<{
-    slug: string;
-    name: string;
-    description: string;
-    icon: string;
-    earnedAt: string;
-  }>;
-  recentEvents: Array<{
-    id: string;
-    amount: number;
-    source: string;
-    sourceRefId: string | null;
-    createdAt: string;
-  }>;
-}
-
-interface Milestone {
-  moduleSlug: string;
-  trackSlug: string;
-  status: string;
-  score: number | null;
-  completedAt: string | null;
-  createdAt: string | null;
-  hookCompleted?: boolean;
-  readingCompleted?: boolean;
-  lessonCompleted?: boolean;
-  practiceCompleted?: boolean;
-  homeworkSubmitted?: boolean;
-  homeworkResponse?: string | null;
-  quizCompleted?: boolean;
-  quizScore?: number | null;
-  /** #874: the row predates the learner's consent; only post-consent facts are shown */
-  historyWithheld?: boolean;
-}
-
-interface LearnerDetailData {
-  user: {
-    id: string;
-    name: string | null;
-    email: string | null;
-    ageBand: string | null;
-  };
-  enrollments: Array<{
-    id: string;
-    enrolledAt: string;
-    status: string;
-    cohort: { id: string; name: string; status: string };
-  }>;
-  milestones: Milestone[];
-}
-
-const SECTION_LABELS: Array<{ key: keyof Milestone; label: string }> = [
+const SECTION_LABELS: Array<{ key: keyof VisibleMilestone; label: string }> = [
   { key: "hookCompleted", label: "Why It Matters" },
   { key: "readingCompleted", label: "Read" },
   { key: "lessonCompleted", label: "Lesson" },
@@ -88,7 +30,7 @@ const SECTION_LABELS: Array<{ key: keyof Milestone; label: string }> = [
   { key: "quizCompleted", label: "Quiz" },
 ];
 
-function SectionDots({ milestone }: { milestone: Milestone }) {
+function SectionDots({ milestone }: { milestone: VisibleMilestone }) {
   return (
     <div className="flex items-center gap-0.5">
       {SECTION_LABELS.map(({ key, label }) => {
@@ -110,7 +52,7 @@ export default function LearnerDetail() {
   const { userId } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [data, setData] = useState<LearnerDetailData | null>(null);
+  const [data, setData] = useState<LearnerDetailAnswer | null>(null);
   const [gam, setGam] = useState<LearnerGamification | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -128,7 +70,7 @@ export default function LearnerDetail() {
       headers: auth,
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((g) => setGam(g))
+      .then((g: LearnerGamification | null) => setGam(g))
       .catch(() => {});
   }, [userId]);
 

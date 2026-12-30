@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "../services/api";
+import type {
+  BoardPost,
+  Narrowed,
+  PdHours,
+  PdReflectionWithSession,
+  PdSessionWithReflections,
+} from "@/types/answers";
 import {
   GraduationCap,
   Plus,
@@ -19,49 +26,14 @@ import {
 
 // Types
 
-interface PDSession {
-  id: string;
-  teacherId: string;
-  date: string;
-  durationMinutes: number;
-  topic: string;
-  facilitator: string | null;
-  notes: string | null;
-  actionItems: string[] | null;
-  relatedModuleSlugs: string[] | null;
-  isTemplate: boolean;
-  reflections: PDReflection[];
-}
+/** Every post of the list has its replies, and no reply has any. */
+type FacultyPost = Narrowed<BoardPost, { replies: BoardPost[] }>;
 
-interface PDReflection {
-  id: string;
-  pdSessionId: string;
-  moduleSlug: string | null;
-  whatWorked: string | null;
-  whatToChange: string | null;
-  studentObservations: string | null;
-  createdAt: string;
-  pdSession?: { topic: string; date: string };
-}
-
-interface FacultyPost {
-  id: string;
-  authorId: string;
-  author: { id: string; name: string };
-  moduleSlug: string | null;
-  title: string | null;
-  content: string;
-  isPinned: boolean;
-  parentId: string | null;
-  createdAt: string;
-  replies: FacultyPost[];
-}
-
-interface PDHours {
-  totalMinutes: number;
-  totalHours: number;
-  sessionCount: number;
-}
+/** The form above the list writes the two lists as lines of text. */
+type PDSession = Narrowed<
+  PdSessionWithReflections,
+  { actionItems: string[] | null; relatedModuleSlugs: string[] | null }
+>;
 
 const MODULE_KEYS: Record<string, string> = {
   "k2-stem-rhyme-ride": "teacher.pdHub.module1",
@@ -78,9 +50,9 @@ const TeacherPDHub: React.FC = () => {
     "sessions" | "reflections" | "resources" | "board"
   >("sessions");
   const [sessions, setSessions] = useState<PDSession[]>([]);
-  const [reflections, setReflections] = useState<PDReflection[]>([]);
+  const [reflections, setReflections] = useState<PdReflectionWithSession[]>([]);
   const [posts, setPosts] = useState<FacultyPost[]>([]);
-  const [pdHours, setPdHours] = useState<PDHours | null>(null);
+  const [pdHours, setPdHours] = useState<PdHours | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Session form
@@ -122,7 +94,7 @@ const TeacherPDHub: React.FC = () => {
         api.get("/teacher/pd-reflections"),
         api.get("/teacher/pd-sessions/hours"),
       ]);
-      setSessions(sessionsData);
+      setSessions(sessionsData as PDSession[]);
       setReflections(reflectionsData);
       setPdHours(hoursData);
     } catch {
@@ -135,7 +107,7 @@ const TeacherPDHub: React.FC = () => {
   const loadPosts = useCallback(async () => {
     try {
       const data = await api.get("/teacher/faculty-board");
-      setPosts(data);
+      setPosts(data as FacultyPost[]);
     } catch {
       // silent
     }

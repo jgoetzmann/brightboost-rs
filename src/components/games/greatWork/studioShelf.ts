@@ -10,6 +10,7 @@ import {
 } from "@/hooks/usePersonalBest";
 import { withRequestDeadline } from "@/lib/requestDeadline";
 import { API_BASE, ApiError, join } from "@/services/api";
+import type { Machine, MachineShelf } from "@/types/answers";
 
 export type StudioScope =
   | { mode: "guest" }
@@ -48,7 +49,9 @@ export interface StudioShelf {
 const guestPrefix = "bb:great-work:demo:v1:";
 const machinesPath = "/great-work/machines";
 
-function record(value: unknown): value is Record<string, unknown> {
+function record<Key extends string = string>(
+  value: unknown,
+): value is Record<Key, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -91,13 +94,14 @@ function parseRun(value: unknown): VerifiedRun {
   };
 }
 
+/** One of the server, or of the guest's own browser. */
 function readMachine(
   value: unknown,
   courseId: string | null,
   id?: string,
 ): SavedMachine {
   if (
-    !record(value) ||
+    !record<keyof Machine>(value) ||
     typeof value.id !== "string" ||
     !value.id ||
     (id !== undefined && value.id !== id) ||
@@ -239,7 +243,7 @@ export function createStudioShelf(scope: StudioScope): StudioShelf {
   return {
     async list() {
       const data = await request("?courseId=" + encodeURIComponent(courseId));
-      if (!record(data) || !Array.isArray(data.machines))
+      if (!record<keyof MachineShelf>(data) || !Array.isArray(data.machines))
         throw new Error("invalid_shelf");
       return data.machines.map((item: unknown) => readMachine(item, courseId));
     },

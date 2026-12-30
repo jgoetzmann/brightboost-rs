@@ -6,16 +6,11 @@
  * client catalog on top so the UI can render the ladder with solve state.
  */
 import { useCallback, useEffect, useState } from "react";
-import { ALL_CTF_CHALLENGES, type CtfChallenge } from "@/constants/ctfChallenges";
-
-export interface ChallengeProgress {
-  totalSolved: number;
-  totalAttempts: number;
-  /** challengeSlug → solve metadata, only present once solved */
-  solveMap: Record<string, { solvedAt: string; hintsUsed: number }>;
-  /** challengeSlug → highest hints used on that challenge (0..3) */
-  hintsBySlug: Record<string, number>;
-}
+import {
+  ALL_CTF_CHALLENGES,
+  type CtfChallenge,
+} from "@/constants/ctfChallenges";
+import type { ChallengeProgress } from "@/types/answers";
 
 export interface DisplayChallenge extends CtfChallenge {
   solved: boolean;
@@ -34,15 +29,27 @@ export function useChallenges() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/pathways/challenges", { headers: authHeader() });
+      const res = await fetch("/api/pathways/challenges", {
+        headers: authHeader(),
+      });
       if (!res.ok) {
-        setProgress({ totalSolved: 0, totalAttempts: 0, solveMap: {}, hintsBySlug: {} });
+        setProgress({
+          totalSolved: 0,
+          totalAttempts: 0,
+          solveMap: {},
+          hintsBySlug: {},
+        });
         return;
       }
       const data = (await res.json()) as ChallengeProgress;
       setProgress(data);
     } catch {
-      setProgress({ totalSolved: 0, totalAttempts: 0, solveMap: {}, hintsBySlug: {} });
+      setProgress({
+        totalSolved: 0,
+        totalAttempts: 0,
+        solveMap: {},
+        hintsBySlug: {},
+      });
     }
   }, []);
 

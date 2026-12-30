@@ -29,24 +29,7 @@ import {
 } from "lucide-react";
 import Card, { CardBody, CardHeader, StatTile } from "../shared/Card";
 import { StatusPill, useFacilitatorOutlet } from "../FacilitatorLayout";
-
-interface WeeklyReport {
-  modulesCompleted: number;
-  newEnrollments: number;
-  inactiveLearners: { id: string; name: string | null }[];
-  capstonesInProgress: number;
-  recentActivity: Array<{
-    id: string;
-    moduleSlug: string;
-    trackSlug: string;
-    status: string;
-    score: number | null;
-    completedAt: string | null;
-    createdAt: string | null;
-    updatedAt: string;
-    user?: { name: string | null };
-  }>;
-}
+import type { WeeklyReport } from "@/types/answers";
 
 export default function Dashboard() {
   const { t } = useTranslation();

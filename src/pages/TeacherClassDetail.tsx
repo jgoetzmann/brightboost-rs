@@ -27,9 +27,22 @@ import PrintLoginCards from "@/components/teacher/PrintLoginCards";
 import ClassModulePlanner from "@/components/teacher/ClassModulePlanner";
 import CourseGradeBandSelect from "@/components/teacher/CourseGradeBandSelect";
 import PrepareSessionLink from "@/components/teacher/PrepareSessionLink";
-import CreationStatusChip, {
-  type CreationStatus,
-} from "@/components/creations/CreationStatusChip";
+import CreationStatusChip from "@/components/creations/CreationStatusChip";
+import type {
+  BenchmarkGrowth,
+  BenchmarkGrowthOfSkill,
+  CourseAssignment,
+  CourseAttention,
+  CourseBenchmark,
+  CourseDetail,
+  Creation,
+  ListedBenchmarkTemplate,
+  ListedModule,
+  LoginCards,
+  Module,
+  Narrowed,
+  PulseSummary,
+} from "@/types/answers";
 import {
   Dialog,
   DialogContent,
@@ -43,146 +56,11 @@ import {
 // Types
 // ---------------------------------------------------------------------------
 
-interface CourseDetail {
-  id: string;
-  name: string;
-  joinCode: string;
-  gradeBand?: string;
-  kind?: "class" | "home";
-  enrollmentCount: number;
-  students: {
-    id: string;
-    name: string;
-    email: string;
-    enrolledAt: string;
-    // #872: home-access state per student. `canInviteHomeAccess` is true only
-    // for a never-bound account (no login of its own yet).
-    homeAccessEnabled?: boolean;
-    canInviteHomeAccess?: boolean;
-  }[];
-  createdAt: string;
-}
-
-// Phase 0 — "ready for a nudge": gentle, encouragement-first reframe derived
-// from Progress (see GET /teacher/courses/:id/attention). Never "stuck"/"behind".
-interface AttentionStudent {
-  studentId: string;
-  studentName: string;
-  moduleSlug: string;
-  activityId: string;
-  lastActiveAt: string;
-  daysSinceActive: number;
-  inProgressCount: number;
-}
-
-interface AttentionReport {
-  staleDays: number;
-  students: AttentionStudent[];
-}
-
-// Phase 0 — recent-creation strip ("what they've made"), from GET /creations.
-interface RecentCreation {
-  id: string;
-  type: string;
-  title: string | null;
-  status: CreationStatus;
-  encouragements: number;
-  authorId: string;
-  authorName: string;
-}
-
-interface AssignmentWithStats {
-  id: string;
-  title: string;
-  description?: string;
-  activityId?: string;
-  dueDate: string;
-  status: string;
-  enrolledCount: number;
-  completedCount: number;
-  avgTimeSpentS: number;
-  createdAt: string;
-}
-
-interface PulseSummary {
-  preCount: number;
-  postCount: number;
-  avgPre: number | null;
-  avgPost: number | null;
-  delta: number | null;
-}
-
-interface BenchmarkTemplate {
-  id: string;
-  title: string;
-  gradeRange: string;
-  subject: string;
-}
-
-interface BenchmarkSummary {
-  id: string;
-  kind: string;
-  status: string;
-  template: BenchmarkTemplate;
-  enrolledCount: number;
-  completedCount: number;
-  avgScore: number | null;
-  avgPercent: number | null;
-}
-
-interface GrowthStudent {
-  id: string;
-  name: string;
-  preScore: number | null;
-  postScore: number | null;
-  totalQuestions: number;
-  prePercent: number | null;
-  postPercent: number | null;
-  delta: number | null;
-}
-
-interface GrowthSkill {
-  skillTag: string;
-  preCorrectRate: number | null;
-  postCorrectRate: number | null;
-  delta: number | null;
-  questionCount: number;
-}
-
-interface GrowthReport {
-  templateId: string | null;
-  templateTitle: string | null;
-  preAssignmentId: string | null;
-  postAssignmentId: string | null;
-  hasPreAssignment: boolean;
-  hasPostAssignment: boolean;
-  hasPreAttempts: boolean;
-  hasPostAttempts: boolean;
-  classSummary: {
-    enrolledCount: number;
-    preCompleted: number;
-    postCompleted: number;
-    avgPrePercent: number | null;
-    avgPostPercent: number | null;
-    delta: number | null;
-  } | null;
-  students: GrowthStudent[];
-  skills: GrowthSkill[];
-}
-
-interface ModuleSummary {
-  slug: string;
-  title: string;
-  units: {
-    id: string;
-    title: string;
-    lessons: {
-      id: string;
-      title: string;
-      activities: { id: string; title: string; kind: string }[];
-    }[];
-  }[];
-}
+/** The template of a benchmark names the skills. */
+type GrowthReport = Narrowed<
+  BenchmarkGrowth,
+  { skills: Narrowed<BenchmarkGrowthOfSkill, { skillTag: string }>[] }
+>;
 
 // ---------------------------------------------------------------------------
 // Component
@@ -212,11 +90,11 @@ const TeacherClassDetail: React.FC = () => {
   } | null>(null);
 
   // Assignments with stats
-  const [assignments, setAssignments] = useState<AssignmentWithStats[]>([]);
+  const [assignments, setAssignments] = useState<CourseAssignment[]>([]);
 
   // Encouragement-first reframe: who's ready for a nudge + what they've made
-  const [attention, setAttention] = useState<AttentionReport | null>(null);
-  const [creations, setCreations] = useState<RecentCreation[]>([]);
+  const [attention, setAttention] = useState<CourseAttention | null>(null);
+  const [creations, setCreations] = useState<Creation[]>([]);
 
   // Pulse summary
   const [pulse, setPulse] = useState<PulseSummary | null>(null);
@@ -227,23 +105,19 @@ const TeacherClassDetail: React.FC = () => {
   >({});
   const [savingIcons, setSavingIcons] = useState(false);
   const [showPrintCards, setShowPrintCards] = useState(false);
-  const [printCardsData, setPrintCardsData] = useState<{
-    className: string;
-    joinCode: string;
-    cards: { name: string; icon: string; hasPin: boolean }[];
-  } | null>(null);
+  const [printCardsData, setPrintCardsData] = useState<LoginCards | null>(null);
 
   // Benchmarks
-  const [benchmarks, setBenchmarks] = useState<BenchmarkSummary[]>([]);
+  const [benchmarks, setBenchmarks] = useState<CourseBenchmark[]>([]);
   const [benchmarkTemplates, setBenchmarkTemplates] = useState<
-    BenchmarkTemplate[]
+    ListedBenchmarkTemplate[]
   >([]);
   const [assigningBenchmark, setAssigningBenchmark] = useState(false);
   const [growth, setGrowth] = useState<GrowthReport | null>(null);
 
   // Launch session wizard
   const [launchOpen, setLaunchOpen] = useState(false);
-  const [modules, setModules] = useState<ModuleSummary[]>([]);
+  const [modules, setModules] = useState<Module[]>([]);
   // null = availability unknown (loading or fetch failed) — the prep link
   // stays hidden so an uncovered module can never dead-end on a 404.
   const [prepSlugs, setPrepSlugs] = useState<Set<string> | null>(null);
@@ -294,7 +168,7 @@ const TeacherClassDetail: React.FC = () => {
         setPulse(pulseData);
         setBenchmarks(Array.isArray(benchmarkData) ? benchmarkData : []);
         setBenchmarkTemplates(Array.isArray(templateData) ? templateData : []);
-        setGrowth(growthData);
+        setGrowth(growthData as GrowthReport | null);
         setAttention(attentionData);
         setCreations(Array.isArray(creationData) ? creationData : []);
       } catch (err) {
@@ -456,9 +330,7 @@ const TeacherClassDetail: React.FC = () => {
         .then((prep) => {
           const list = Array.isArray(prep) ? prep : [];
           setPrepSlugs(
-            new Set(
-              list.filter((p) => p?.hasPrep).map((p) => p.moduleSlug as string),
-            ),
+            new Set(list.filter((p) => p?.hasPrep).map((p) => p.moduleSlug)),
           );
         })
         .catch(() => {
@@ -469,14 +341,16 @@ const TeacherClassDetail: React.FC = () => {
     if (modules.length === 0) {
       try {
         const mods = await directApi.getModules();
-        const modArray = Array.isArray(mods) ? mods : (mods?.modules ?? []);
+        const modArray = Array.isArray(mods)
+          ? mods
+          : ((mods as { modules?: ListedModule[] } | null)?.modules ?? []);
         // #856: the picker only offers targets that pass registration,
         // visibility and grade eligibility. Locked-set content stays
         // assignable — the assignment overrides that lock — but hidden,
         // placeholder and wrong-band content is never selectable.
         const classBand: ModuleAccessGradeBand =
           course?.gradeBand === "g3_5" ? "g3_5" : "k2";
-        const assignable = modArray.filter((m: any) =>
+        const assignable = modArray.filter((m) =>
           canTeacherAssignModule({
             slug: String(m?.slug ?? ""),
             module: m,
@@ -485,7 +359,7 @@ const TeacherClassDetail: React.FC = () => {
           }),
         );
         const detailed = await Promise.all(
-          assignable.map((m: any) =>
+          assignable.map((m) =>
             directApi.getModule(m.slug, { structureOnly: true }),
           ),
         );

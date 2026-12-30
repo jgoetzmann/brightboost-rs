@@ -149,11 +149,11 @@ function SaveControls<T extends Draft>({
         }
       }
       if (!id) {
-        const created = (await api.post("/creations", {
+        const created = await api.post("/creations", {
           type: kind,
           courseId,
           content: value,
-        })) as { id: string };
+        });
         if (!created?.id) throw Error("missing_creation_id");
         try {
           storage().setItem(entry, created.id);

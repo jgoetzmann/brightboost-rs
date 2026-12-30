@@ -132,6 +132,7 @@ export default function SpacewarArena() {
 
         // Compute completed STEM-1 Set 1 games
         const completedSet1 = progressList
+          // @ts-expect-error The server sends { user, progress }: this throws, and the learner plays with the defaults.
           .filter((p: { status: string }) => p.status === "COMPLETED")
           .map((p: { activityId: string }) => p.activityId)
           .filter((id: string) =>
@@ -149,6 +150,7 @@ export default function SpacewarArena() {
             archetype: archetypeForUnity,
             level: avatar.level ?? 1,
             xp: avatar.xp ?? 0,
+            // @ts-expect-error The server sends no picture with an avatar.
             avatarUrl: avatar.avatarUrl,
             stem1Set1Completed: completedSet1,
           });
