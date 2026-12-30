@@ -27,14 +27,15 @@ jobs:
   # `corpus` proves that the harness is quiet when two servers agree and speaks up
   # when they do not; `rust` that the Rust server answers as Node does and asks the
   # database no more, and that the corpus takes every branch of Node it can;
-  # `traffic` that they also agree on requests nobody wrote down and with many
-  # people at once. Times are too noisy on a shared runner to block a merge, so
-  # `timed` runs at night. So does `fuzz`, with requests that no night before it sent.
+  # `pooler` that it does so when every statement is new to Postgres; `traffic` that
+  # they also agree on requests nobody wrote down and with many people at once.
+  # Times are too noisy on a shared runner to block a merge, so `timed` runs at
+  # night. So does `fuzz`, with requests that no night before it sent.
   parity:
     strategy:
       fail-fast: false
       matrix:
-        run: ${{ fromJSON(github.event_name == 'schedule' && '["timed","fuzz"]' || github.event_name == 'workflow_dispatch' && '["corpus","rust","traffic","timed","fuzz"]' || '["corpus","rust","traffic"]') }}
+        run: ${{ fromJSON(github.event_name == 'schedule' && '["timed","fuzz"]' || github.event_name == 'workflow_dispatch' && '["corpus","rust","pooler","traffic","timed","fuzz"]' || '["corpus","rust","pooler","traffic"]') }}
     name: ${{ matrix.run }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.run == 'timed' && 60 || 15 }}
@@ -119,7 +120,7 @@ jobs:
         run: cargo bright planted
 
       - name: Build the Rust server against the schema
-        if: contains(fromJSON('["rust","traffic","fuzz"]'), matrix.run)
+        if: contains(fromJSON('["rust","pooler","traffic","fuzz"]'), matrix.run)
         env:
           DATABASE_URL: ${{ env.BB_PG_URL }}/schema
           DIRECT_URL: ${{ env.BB_PG_URL }}/schema
@@ -152,7 +153,9 @@ jobs:
         if: matrix.run == 'fuzz'
         env:
           SEED: ${{ github.run_number }}
-        run: cargo bright fuzz --seed "$SEED" --count 20000 --right rust --rust-bin target/debug/brightboost-server
+        run: |
+          cargo bright fuzz --seed "$SEED" --count 20000 --right rust --rust-bin target/debug/brightboost-server
+          cargo bright fuzz --seed "$SEED" --count 5000 --pooler --right rust --rust-bin target/debug/brightboost-server
 
       # Ten minutes of a school for a pull request, an hour for main.
       - name: Traffic of a made-up school
@@ -166,7 +169,7 @@ jobs:
       # Every statement is new to Postgres there, so it plans each of them with its
       # values. That has shown an error which the run without a pooler did not.
       - name: Node against Rust, both behind a pooler in transaction mode
-        if: matrix.run == 'traffic'
+        if: matrix.run == 'pooler'
         run: cargo bright parity --pooler --right rust --rust-bin target/debug/brightboost-server
 
       - name: Finishes at once give every learner what they earned
