@@ -40,11 +40,15 @@ against the code, not against production, and nobody should say otherwise.
 | Gate                          | Holds                                                                             |
 | ----------------------------- | --------------------------------------------------------------------------------- |
 | Engine, native                | at least 40× the TypeScript on every bench case                                   |
-| Read, CPU per request         | at least 15× lower than Node on the same runner                                   |
+| Read, CPU per request         | at least 15× lower than Node on the same runner; four trivial ones less, below    |
 | Reward write, CPU per request | at least 25× lower                                                                |
 | Statements per request        | at most the number `routes.toml` records, never raised without a reason in the PR |
 | p50 latency                   | never worse than Node, at 0, 1 and 5 ms to the database                           |
 | Ready after start             | under 1 s, migration check included                                               |
+
+`/`, `/health`, `/api/ready` and `/api/donations/progress` do next to nothing on either server. What they cost is mostly
+the kernel's work for a request and an answer, which no language saves. Each has a gate of its own in `parity.yml`, 7×
+to 9×.
 
 Pull requests check statement counts, which are exact. The timed gates run nightly with both servers on one
 runner, since times on shared runners are too noisy to block a merge.

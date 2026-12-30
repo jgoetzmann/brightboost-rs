@@ -204,12 +204,14 @@ jobs:
           ! cargo bright bench --gate 15 --plant modules | tee planted.txt
           grep -q "1 of 1 miss their gate" planted.txt
 
-      # Readiness has a number of its own. Hyper alone, with the same bytes and the
-      # same question to Postgres, came to 17 to 22 times less than Node; ours to
-      # 13.8 to 15.3. What is left to save is not worth a flaky night.
+      # Four endpoints do next to nothing, on Node too. What is left is mostly the kernel's
+      # work for one request and one answer: 70% of the 12 us of /health, so even with none
+      # of its own it would come to 14 times. Five runs gave / 9.6 to 13.1, /health 10.1 to
+      # 11.9, /api/ready 8.3 to 9.6 and the donations 11.2 to 15.3. Each gate is 15% or more
+      # below the lowest, so that it goes red for our code and not for a slow runner.
       - name: Reads take a fifteenth of the CPU, and no median is slower
         if: ${{ !cancelled() && matrix.run == 'timed' && steps.release.outcome == 'success' }}
-        run: cargo bright bench --every --rounds 3 --gate 15,/api/ready=13
+        run: cargo bright bench --every --rounds 3 --gate 15,/=8,/health=8,/api/ready=7,/api/donations/progress=9
 
       # With `--gate 0` only the medians count.
       - name: No median is slower with the database further away

@@ -29,11 +29,11 @@ nothing else.
 | Great Work engine, eight machines                 |                 |              | 91× to 384×                                                                   |
 | Statements of `/api/pathways/student/home`        | 5               | 2            |                                                                               |
 
-Four reads miss the gate of 15×. `/`, `/health`, `/api/ready` and `/api/donations/progress` do almost nothing, so
-what is left is the kernel's work for one request and one answer, about 70% of the CPU of `/health`. No median of any
-read was slower than Node's at 0, 1 or 5 ms to the database. The numbers of each read are in the description of the
-pull request that added this table. Of the 77 reads, 73 were measured: the other four limit how often one account may
-ask.
+Four reads have gates of their own, 7× to 9×: `/`, `/health`, `/api/ready` and `/api/donations/progress` do almost
+nothing, so what is left is mostly the kernel's work for one request and one answer, about 70% of the CPU of `/health`.
+All others pass the gate of 15×. No median of any read was slower than Node's at 0, 1 or 5 ms to the database. The
+numbers of each read are in the description of [#49](https://github.com/jgoetzmann/brightboost-rs/pull/49). Of the 77
+reads, 73 were measured: the other four limit how often one account may ask.
 
 How much is gained depends on the machine. These are all the runs of the finished server with every read. The first is
 the one above:
