@@ -1,7 +1,6 @@
 //! `backend/src/routes/benchmarks.ts` and `services/benchmarkPrerequisites.ts`:
 //! the same questions before and after a class's modules.
 
-use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -11,7 +10,7 @@ use serde::Serialize;
 
 use super::schemas::time_spent;
 use crate::auth::Role;
-use crate::db::{Date, Json, cuid};
+use crate::db::{Date, Json, cuid, rows};
 use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
 use crate::http::route::{Req, Route, get, patch, post};
 use crate::js::{self, Js, Obj, one_decimal, percent};
@@ -315,28 +314,16 @@ async fn of_course(req: Req) -> Answer {
     Ok(Reply::ok(&summaries.collect::<Vec<_>>()))
 }
 
-/// `a.localeCompare(b)` in English, as Node sorts names.
-fn compare_names(a: &str, b: &str) -> Ordering {
-    // Most names are plain letters: a space before digits before letters, and
-    // case only decides between equals, small first. The collator needs some
-    // 3,000 instructions to say so, more than anything else in the report.
-    let plain = |name: &str| {
-        let mut bytes = name.bytes();
-        bytes.all(|b| b == b' ' || b.is_ascii_alphanumeric())
-    };
-    if plain(a) && plain(b) {
-        let folded = |name: &str| name.to_ascii_lowercase();
-        let swapped = |b: u8| {
-            if b.is_ascii_lowercase() {
-                b & !0x20
-            } else {
-                b | 0x20
-            }
-        };
-        let small_first = || a.bytes().map(swapped).cmp(b.bytes().map(swapped));
-        return folded(a).cmp(&folded(b)).then_with(small_first);
-    }
-    collator().map_or_else(|| a.cmp(b), |english| english.compare(a, b))
+/// Sorts as `a.localeCompare(b)` does in English. A key is made once for each
+/// name; comparing two names takes the collator as long as making one key.
+fn sort_by_name<T>(list: &mut [T], name: impl Fn(&T) -> &str) {
+    list.sort_by_cached_key(|item| {
+        let mut key = Vec::new();
+        if let Some(english) = collator() {
+            let Ok(()) = english.write_sort_key_to(name(item), &mut key);
+        }
+        key
+    });
 }
 
 fn collator() -> Option<&'static CollatorBorrowed<'static>> {
@@ -411,6 +398,14 @@ struct Side {
 }
 
 impl Side {
+    /// Each learner's score and what it is out of.
+    fn by_student(&self) -> HashMap<&str, (i32, i32)> {
+        let attempts = self.attempts.iter();
+        attempts
+            .map(|a| (a.student.as_str(), (a.score, a.total)))
+            .collect()
+    }
+
     fn average(&self) -> Option<f64> {
         let count = self.attempts.len();
         let sum = self.attempts.iter().fold(0.0, |sum, a| {
@@ -435,6 +430,15 @@ fn change(before: Option<f64>, after: Option<f64>) -> Option<f64> {
 }
 
 async fn growth(req: Req) -> Answer {
+    /// An assignment, with an attempt if there is one.
+    struct Row {
+        assignment: String,
+        before: bool,
+        student: Option<String>,
+        score: Option<i32>,
+        total: Option<i32>,
+        answers: Option<Json>,
+    }
     const FAILED: &str = "Failed to fetch growth report";
     let (db, user) = (&req.app.db, req.user()?);
     let course = req.params.get("courseId");
@@ -445,19 +449,32 @@ async fn growth(req: Req) -> Answer {
             None => return refuse(500, FAILED),
         },
     };
-    // The roster, beside the template asked for or else the latest assigned.
-    let roster = sqlx::query!(
-        r#"SELECT chosen.id AS "template?", t.title AS "title?",
-                  e."studentId" AS "student?", s.name AS "name?"
+    // The template asked for or else the latest assigned, the roster, and what
+    // came in: one array for each column.
+    let found = sqlx::query!(
+        r#"SELECT chosen.id AS template, t.title AS "title?", r.students, r.names, b.*
            FROM "Course" c
            CROSS JOIN LATERAL (
              SELECT COALESCE($3::text, (SELECT "templateId" FROM "BenchmarkAssignment"
                                         WHERE "courseId" = c.id
                                         ORDER BY "createdAt" DESC LIMIT 1)) AS id) chosen
            LEFT JOIN "BenchmarkTemplate" t ON t.id = chosen.id
-           LEFT JOIN "Enrollment" e ON e."courseId" = c.id
-           LEFT JOIN LATERAL (
-             SELECT name FROM "User" WHERE id = e."studentId" OFFSET 0) s ON true
+           CROSS JOIN LATERAL (
+             SELECT array_agg(e."studentId") AS students, array_agg(s.name) AS names
+             FROM "Enrollment" e CROSS JOIN LATERAL (
+               SELECT name FROM "User" WHERE id = e."studentId" OFFSET 0) s
+             WHERE e."courseId" = c.id) r
+           CROSS JOIN LATERAL (
+             SELECT array_agg(a.id) AS assignment, array_agg(a.kind = 'PRE') AS before,
+                    array_agg(t."studentId") AS "student: Vec<Option<String>>",
+                    array_agg(t.score) AS "score: Vec<Option<i32>>",
+                    array_agg(t."totalQuestions") AS "total: Vec<Option<i32>>",
+                    array_agg(t.answers) AS "answers: Vec<Option<Json>>"
+             FROM "BenchmarkAssignment" a
+             LEFT JOIN LATERAL (
+               SELECT "studentId", score, "totalQuestions", answers::text
+               FROM "BenchmarkAttempt" WHERE "assignmentId" = a.id OFFSET 0) t ON true
+             WHERE a."courseId" = c.id AND a."templateId" = chosen.id) b
            WHERE c.id = $1 AND c."teacherId" = $2 AND ($6 OR EXISTS (
              SELECT 1 FROM "User" WHERE id = $2 AND role = $4 AND "sessionVersion" = $5))"#,
         course,
@@ -467,39 +484,21 @@ async fn growth(req: Req) -> Answer {
         user.version,
         req.session.is_settled()
     )
-    .fetch_all(db);
-    let roster = req.proven(roster).await.or_fail(FAILED)?;
-    let Some(first) = roster.first() else {
+    .fetch_optional(db);
+    let Some(found) = req.proven(found).await.or_fail(FAILED)? else {
         return refuse(404, NO_COURSE);
     };
-    let Some(template) = first.template.clone() else {
+    let Some(template) = found.template else {
         return Ok(Reply::ok(&Growth::default()));
     };
-    let Some(title) = first.title.clone() else {
+    let Some(title) = found.title else {
         return refuse(404, "Template not found");
     };
-    let rows = sqlx::query!(
-        r#"SELECT a.id, a.kind::text AS "kind!", t."studentId" AS "student?", t.score AS "score?",
-                  t."totalQuestions" AS "total?", t.answers AS "answers: Json"
-           FROM "BenchmarkAssignment" a
-           LEFT JOIN LATERAL (
-             SELECT "studentId", score, "totalQuestions", answers::text
-             FROM "BenchmarkAttempt" WHERE "assignmentId" = a.id OFFSET 0) t ON true
-           WHERE a."courseId" = $1 AND a."templateId" = $2"#,
-        course,
-        template
-    )
-    .fetch_all(db)
-    .await
-    .or_fail(FAILED)?;
     let (mut pre, mut post) = (Side::default(), Side::default());
+    let rows = rows!(found => Row { assignment, before, student, score, total, answers });
     for row in rows {
-        let side = if row.kind == "PRE" {
-            &mut pre
-        } else {
-            &mut post
-        };
-        side.assignment.get_or_insert(row.id);
+        let side = if row.before { &mut pre } else { &mut post };
+        side.assignment.get_or_insert(row.assignment);
         if let (Some(student), Some(score), Some(total)) = (row.student, row.score, row.total) {
             let answers = row.answers.map_or(Js::Null, |json| json.value());
             if answers.as_arr().is_none() {
@@ -514,26 +513,20 @@ async fn growth(req: Req) -> Answer {
         }
     }
 
-    let by_student = |side: &Side| -> HashMap<String, (i32, i32)> {
-        let attempts = side.attempts.iter();
-        attempts
-            .map(|a| (a.student.clone(), (a.score, a.total)))
-            .collect()
-    };
-    let (before, after) = (by_student(&pre), by_student(&post));
+    let (before, after) = (pre.by_student(), post.by_student());
+    let ids = found.students.into_iter().flatten();
+    let roster = ids.zip(found.names.into_iter().flatten());
     let mut students: Vec<Learner> = roster
-        .into_iter()
-        .filter_map(|row| {
-            let id = row.student?;
-            let (before, after) = (before.get(&id), after.get(&id));
+        .map(|(id, name)| {
+            let (before, after) = (before.get(id.as_str()), after.get(id.as_str()));
             let total = before.or(after).map_or(0, |(_, total)| *total);
             let share = |attempt: Option<&(i32, i32)>| {
                 let (score, _) = attempt.filter(|_| total > 0)?;
                 Some(percent(f64::from(*score) / f64::from(total)))
             };
             let (pre, post) = (share(before), share(after));
-            Some(Learner {
-                name: row.name.unwrap_or_default(),
+            Learner {
+                name,
                 preScore: before.map(|(score, _)| *score),
                 postScore: after.map(|(score, _)| *score),
                 totalQuestions: total,
@@ -541,10 +534,10 @@ async fn growth(req: Req) -> Answer {
                 postPercent: post,
                 delta: change(pre, post),
                 id,
-            })
+            }
         })
         .collect();
-    students.sort_by(|a, b| compare_names(&a.name, &b.name));
+    sort_by_name(&mut students, |student| &student.name);
 
     let unknown = Js::from("unknown");
     let mut tallies: Vec<Tally<'_>> = Vec::new();
@@ -918,34 +911,17 @@ async fn questions(req: Req) -> Answer {
 
 #[cfg(test)]
 mod tests {
-    use super::{collator, compare_names};
+    use super::sort_by_name;
 
     #[test]
     fn names_sort_as_node_sorts_them() {
         let mut names = [
             "Zoe", "émile", "Emil", "emil", "Ángel", "Andy", "ana", "_x", "Ñu", "nz", "10", "9",
         ];
-        names.sort_by(|a, b| compare_names(a, b));
+        sort_by_name(&mut names, |name| name);
         let node = [
             "_x", "10", "9", "ana", "Andy", "Ángel", "emil", "Emil", "émile", "Ñu", "nz", "Zoe",
         ];
         assert_eq!(names, node);
-    }
-
-    #[test]
-    fn plain_names_need_no_collator() {
-        let english = collator().expect("English is built in");
-        let parts = ["", " ", "a", "A", "b", "B", "z", "Z", "0", "9", "ch", "Ch"];
-        let mut names = Vec::new();
-        for a in parts {
-            for b in parts {
-                names.extend(parts.map(|c| format!("{a}{b}{c}")));
-            }
-        }
-        for a in &names {
-            for b in &names {
-                assert_eq!(compare_names(a, b), english.compare(a, b), "{a:?} {b:?}");
-            }
-        }
     }
 }

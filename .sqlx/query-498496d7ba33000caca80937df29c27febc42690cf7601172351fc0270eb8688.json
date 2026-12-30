@@ -1,0 +1,167 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT $5 OR EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND role = $3\n                                AND \"sessionVersion\" = $4) AS \"live!\",\n                  array_agg(id) AS id, array_agg(\"teacherId\") AS \"teacherId\",\n                  array_agg(date) AS \"date: Vec<Date>\",\n                  array_agg(\"durationMinutes\") AS \"durationMinutes\", array_agg(topic) AS topic,\n                  array_agg(facilitator) AS \"facilitator: Vec<Option<String>>\",\n                  array_agg(notes) AS \"notes: Vec<Option<String>>\",\n                  array_agg(\"actionItems\"::text) AS \"actionItems: Vec<Option<Json>>\",\n                  array_agg(\"relatedModuleSlugs\"::text) AS \"relatedModuleSlugs: Vec<Option<Json>>\",\n                  array_agg(\"isTemplate\") AS \"isTemplate\",\n                  array_agg(\"createdAt\") AS \"createdAt: Vec<Date>\",\n                  array_agg(\"updatedAt\") AS \"updatedAt: Vec<Date>\",\n                  array_agg(reflection) AS \"reflection: Vec<Option<String>>\",\n                  array_agg(by) AS \"by: Vec<Option<String>>\",\n                  array_agg(\"moduleSlug\") AS \"moduleSlug: Vec<Option<String>>\",\n                  array_agg(\"whatWorked\") AS \"whatWorked: Vec<Option<String>>\",\n                  array_agg(\"whatToChange\") AS \"whatToChange: Vec<Option<String>>\",\n                  array_agg(\"studentObservations\") AS \"studentObservations: Vec<Option<String>>\",\n                  array_agg(written) AS \"written: Vec<Option<Date>>\",\n                  array_agg(rewritten) AS \"rewritten: Vec<Option<Date>>\"\n           FROM (SELECT s.*, r.id AS reflection, r.\"teacherId\" AS by, r.\"moduleSlug\",\n                        r.\"whatWorked\", r.\"whatToChange\", r.\"studentObservations\",\n                        r.\"createdAt\" AS written, r.\"updatedAt\" AS rewritten\n                 FROM \"PDSession\" s LEFT JOIN \"PDReflection\" r ON r.\"pdSessionId\" = s.id\n                 WHERE s.\"teacherId\" = $1 OR ($2 AND s.\"isTemplate\")\n                 ORDER BY s.date DESC, s.ctid, r.ctid) s",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "live!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "teacherId",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "date: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "durationMinutes",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "topic",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "facilitator: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "notes: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "actionItems: Vec<Option<Json>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "relatedModuleSlugs: Vec<Option<Json>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "isTemplate",
+        "type_info": "BoolArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "createdAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "updatedAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "reflection: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "by: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "moduleSlug: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "whatWorked: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 17,
+        "name": "whatToChange: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 18,
+        "name": "studentObservations: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 19,
+        "name": "written: Vec<Option<Date>>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 20,
+        "name": "rewritten: Vec<Option<Date>>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "498496d7ba33000caca80937df29c27febc42690cf7601172351fc0270eb8688"
+}

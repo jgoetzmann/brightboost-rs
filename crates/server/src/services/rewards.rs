@@ -696,19 +696,6 @@ pub struct Best {
     pub meta: Option<Json>,
 }
 
-pub async fn bests(db: &Db, student: &str) -> Result<Vec<Best>, sqlx::Error> {
-    sqlx::query_as!(
-        Best,
-        r#"SELECT id, "studentId", "gameKey", "bestScore", "lastScore", "bestStreak",
-                  "bestRoundsCompleted", "playCount", "firstPlayedAt" AS "firstPlayedAt: Date",
-                  "lastPlayedAt" AS "lastPlayedAt: Date", meta::text AS "meta: Json"
-           FROM "GamePersonalBest" WHERE "studentId" = $1 ORDER BY "lastPlayedAt" DESC"#,
-        student
-    )
-    .fetch_all(db)
-    .await
-}
-
 pub async fn best(db: &Db, student: &str, game: &str) -> Result<Option<Best>, sqlx::Error> {
     sqlx::query_as!(
         Best,

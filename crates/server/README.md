@@ -11,12 +11,13 @@ Answers as the Express app did, byte for byte where a client can tell. The parit
 | `app`           | One request through every stage, in Express's order: headers, limits, CORS, body, session, guards, route             |
 | `http::route`   | The table. A route lists its guards in the order they run                                                            |
 | `http::reply`   | `Reply`, what a handler answers, and `Stop`, why it ended early. `?` on a database error is a logged 500             |
+| `http::encode`  | ETags and compression. `Shared` keeps answers that are the same for everybody, `Opening` the start of one            |
 | `http::limit`   | Every rate limiter, each with its own count                                                                          |
 | `http::files`   | The built client, as `express.static` sends it, compressed once by `brightboost-server pack` when the image is built |
 | `auth`          | Tokens, the session check, and who may read whose data                                                               |
 | `js`, `js_date` | JSON, numbers, text and dates as V8 reads and writes them, tested against its output                                 |
 | `zod`           | The validation errors of Zod 3, word for word                                                                        |
-| `db`            | The pool, `Date` (prints as `toISOString`), `cuid()` and the time limit of a transaction                             |
+| `db`            | The pool, `Date` (prints as `toISOString`), `cuid()`, `rows!` for lists and the time limit of a transaction          |
 | `routes/*`      | One file per file of `backend/src/routes`, with its queries; a folder for Pathways, the largest                      |
 | `services/*`    | What several routes use. Mail, Slack and analytics leave through here, never inside a transaction                    |
 
@@ -30,6 +31,8 @@ Answers as the Express app did, byte for byte where a client can tell. The parit
 - **Numbers are `f64` or integers, never text.** Use `js::round` for `Math.round` and `js::utf16_len` for `.length`.
 - **Statements stay within `port/routes.toml`.** Independent reads run together with `tokio::try_join!`.
 - **Student data never goes to a log.** Log what failed, not for whom.
+- **Nothing one person's answer holds is kept.** `Shared` and `Opening` are for what everybody gets; the statement is
+  sent every time.
 
 ## The session check costs no extra trip
 
@@ -37,16 +40,18 @@ A signed-in user's role and session version are looked up on every request, befo
 `.reads()` does that beside or inside its own first statement. An ended session is refused whatever that found, and
 if the handler never asked, the pipeline asks before the answer goes out.
 
-| The first statement                         | Use                                                                         |
-| ------------------------------------------- | --------------------------------------------------------------------------- |
-| Reads                                       | `req.read(…)`; `req.beside_session(…)` when the handler answers its failure |
-| Reads the caller's own `User` row anyway    | `req.read_with_session(…, \|found\| …)`, one statement for both             |
-| Tests in its `WHERE` that the session lives | `req.proven(…)`: a row that comes back is the proof                         |
-| Writes, and cannot test that                | `req.writer().await?` first                                                 |
+| The first statement                         | Use                                                                          |
+| ------------------------------------------- | ---------------------------------------------------------------------------- |
+| Reads                                       | `req.read(…)`; `req.beside_session(…)` when the handler answers its failure  |
+| Reads the caller's own `User` row anyway    | `req.read_with_session(…, \|found\| …)`, one statement for both              |
+| Tests in its `WHERE` that the session lives | `req.proven(…)`: a row that comes back is the proof                          |
+| Brings one row in any case, with `live`     | `req.proven_by(…, \|found\| found.live)`, for a list as one array per column |
+| Writes, and cannot test that                | `req.writer().await?` first                                                  |
 
 `proven` saves a statement when a row comes back, and costs a second trip when none does. So it is for writes, and for
-reads that find something for everybody who may ask; a list that is often empty uses `req.read(…)`. Forget the test in
-the `WHERE`, and an ended session is answered: the corpus asks every guarded read again once all sessions have ended.
+reads that find something for everybody who may ask; a list that is often empty uses `req.proven_by(…)`. Forget the
+test in the `WHERE`, and an ended session is answered: the corpus asks every guarded read again once all sessions have
+ended.
 
 ## Writes
 

@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH solved AS (\n             SELECT \"challengeSlug\" AS slug, \"solvedAt\", \"hintsUsed\", row_number() OVER () AS n\n             FROM \"PathwayCtfSolve\" WHERE \"userId\" = $1),\n           tried AS (\n             SELECT slug, count(*) AS attempts, max(hints) AS hints,\n                    min(n) FILTER (WHERE hints > 0) AS first\n             FROM (SELECT \"challengeSlug\" AS slug, \"hintsUsed\" AS hints, row_number() OVER () AS n\n                   FROM \"PathwayCtfAttempt\" WHERE \"userId\" = $1) a\n             GROUP BY slug)\n           SELECT $4 OR EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2\n                                AND \"sessionVersion\" = $3) AS \"live!\",\n                  array_agg(slug) AS slug,\n                  array_agg(\"solvedAt\") AS \"solvedAt: Vec<Option<Date>>\",\n                  array_agg(\"hintsUsed\") AS \"hintsUsed: Vec<Option<i32>>\",\n                  array_agg(attempts) AS attempts, array_agg(hints) AS \"hints: Vec<Option<i32>>\",\n                  array_agg(first) AS \"first: Vec<Option<i64>>\"\n           FROM (SELECT COALESCE(s.slug, t.slug) AS slug, s.\"solvedAt\", s.\"hintsUsed\",\n                        COALESCE(t.attempts, 0) AS attempts, t.hints, t.first\n                 FROM solved s FULL JOIN tried t ON t.slug = s.slug ORDER BY s.n) c",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "live!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "solvedAt: Vec<Option<Date>>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "hintsUsed: Vec<Option<i32>>",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "attempts",
+        "type_info": "Int8Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "hints: Vec<Option<i32>>",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "first: Vec<Option<i64>>",
+        "type_info": "Int8Array",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "b1ec3a651c14d877d76cfdb8fc3bb2d1362b1ef61d37f993e44f1250c2eecc7d"
+}

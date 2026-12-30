@@ -4,7 +4,7 @@
 use serde::Serialize;
 
 use crate::auth::{self, Role};
-use crate::db::{Date, Json, cuid};
+use crate::db::{Date, Json, cuid, rows};
 use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
 use crate::http::route::{Req, Route, delete, get, post, put};
 use crate::js::{self, Js};
@@ -153,50 +153,76 @@ async fn sessions(req: Req) -> Answer {
         session: Session,
         reflections: Vec<Reflection>,
     }
-    let teacher = &req.user()?.id;
+    /// A reflection beside its session, or none.
+    struct Written {
+        reflection: Option<String>,
+        by: Option<String>,
+        moduleSlug: Option<String>,
+        whatWorked: Option<String>,
+        whatToChange: Option<String>,
+        studentObservations: Option<String>,
+        written: Option<Date>,
+        rewritten: Option<Date>,
+    }
+    let user = req.user()?;
     let templates = req.query_str("includeTemplates") == Some("true");
     // Node reads the reflections by session and asks for no order, so they come as they are stored.
-    let rows = sqlx::query!(
-        r#"SELECT s.id, s."teacherId", s.date AS "date: Date", s."durationMinutes", s.topic,
-                  s.facilitator, s.notes, s."actionItems"::text AS "actionItems: Json",
-                  s."relatedModuleSlugs"::text AS "relatedModuleSlugs: Json", s."isTemplate",
-                  s."createdAt" AS "createdAt: Date", s."updatedAt" AS "updatedAt: Date",
-                  r.id AS "reflection?", r."teacherId" AS "by?", r."moduleSlug",
-                  r."whatWorked", r."whatToChange", r."studentObservations",
-                  r."createdAt" AS "written?: Date", r."updatedAt" AS "rewritten?: Date"
-           FROM "PDSession" s LEFT JOIN "PDReflection" r ON r."pdSessionId" = s.id
-           WHERE s."teacherId" = $1 OR ($2 AND s."isTemplate")
-           ORDER BY s.date DESC, s.ctid, r.ctid"#,
-        teacher,
-        templates
+    let found = sqlx::query!(
+        r#"SELECT $5 OR EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $3
+                                AND "sessionVersion" = $4) AS "live!",
+                  array_agg(id) AS id, array_agg("teacherId") AS "teacherId",
+                  array_agg(date) AS "date: Vec<Date>",
+                  array_agg("durationMinutes") AS "durationMinutes", array_agg(topic) AS topic,
+                  array_agg(facilitator) AS "facilitator: Vec<Option<String>>",
+                  array_agg(notes) AS "notes: Vec<Option<String>>",
+                  array_agg("actionItems"::text) AS "actionItems: Vec<Option<Json>>",
+                  array_agg("relatedModuleSlugs"::text) AS "relatedModuleSlugs: Vec<Option<Json>>",
+                  array_agg("isTemplate") AS "isTemplate",
+                  array_agg("createdAt") AS "createdAt: Vec<Date>",
+                  array_agg("updatedAt") AS "updatedAt: Vec<Date>",
+                  array_agg(reflection) AS "reflection: Vec<Option<String>>",
+                  array_agg(by) AS "by: Vec<Option<String>>",
+                  array_agg("moduleSlug") AS "moduleSlug: Vec<Option<String>>",
+                  array_agg("whatWorked") AS "whatWorked: Vec<Option<String>>",
+                  array_agg("whatToChange") AS "whatToChange: Vec<Option<String>>",
+                  array_agg("studentObservations") AS "studentObservations: Vec<Option<String>>",
+                  array_agg(written) AS "written: Vec<Option<Date>>",
+                  array_agg(rewritten) AS "rewritten: Vec<Option<Date>>"
+           FROM (SELECT s.*, r.id AS reflection, r."teacherId" AS by, r."moduleSlug",
+                        r."whatWorked", r."whatToChange", r."studentObservations",
+                        r."createdAt" AS written, r."updatedAt" AS rewritten
+                 FROM "PDSession" s LEFT JOIN "PDReflection" r ON r."pdSessionId" = s.id
+                 WHERE s."teacherId" = $1 OR ($2 AND s."isTemplate")
+                 ORDER BY s.date DESC, s.ctid, r.ctid) s"#,
+        user.id,
+        templates,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
-    .fetch_all(&req.app.db);
-    let rows = req
-        .beside_session(rows)
-        .await?
-        .or_fail("Failed to fetch PD sessions")?;
+    .fetch_one(&req.app.db);
+    let found = req.proven_by(found, |found| found.live).await;
+    let found = found.or_fail("Failed to fetch PD sessions")?;
+    let listed = rows!(found => Session {
+        id, teacherId, date, durationMinutes, topic, facilitator, notes, actionItems,
+        relatedModuleSlugs, isTemplate, createdAt, updatedAt
+    });
+    let written = rows!(found => Written {
+        reflection, by, moduleSlug, whatWorked, whatToChange, studentObservations, written,
+        rewritten
+    });
     let mut sessions: Vec<WithReflections> = Vec::new();
-    for row in rows {
-        if sessions.last().is_none_or(|last| last.session.id != row.id) {
+    for (session, row) in listed.zip(written) {
+        if sessions
+            .last()
+            .is_none_or(|last| last.session.id != session.id)
+        {
             sessions.push(WithReflections {
-                session: Session {
-                    id: row.id,
-                    teacherId: row.teacherId,
-                    date: row.date,
-                    durationMinutes: row.durationMinutes,
-                    topic: row.topic,
-                    facilitator: row.facilitator,
-                    notes: row.notes,
-                    actionItems: row.actionItems,
-                    relatedModuleSlugs: row.relatedModuleSlugs,
-                    isTemplate: row.isTemplate,
-                    createdAt: row.createdAt,
-                    updatedAt: row.updatedAt,
-                },
+                session,
                 reflections: Vec::new(),
             });
         }
-        if let (Some(last), Some(id), Some(teacher), Some(created), Some(updated)) = (
+        if let (Some(last), Some(id), Some(teacherId), Some(createdAt), Some(updatedAt)) = (
             sessions.last_mut(),
             row.reflection,
             row.by,
@@ -205,14 +231,14 @@ async fn sessions(req: Req) -> Answer {
         ) {
             last.reflections.push(Reflection {
                 id,
-                teacherId: teacher,
+                teacherId,
                 pdSessionId: last.session.id.clone(),
                 moduleSlug: row.moduleSlug,
                 whatWorked: row.whatWorked,
                 whatToChange: row.whatToChange,
                 studentObservations: row.studentObservations,
-                createdAt: created,
-                updatedAt: updated,
+                createdAt,
+                updatedAt,
             });
         }
     }
@@ -261,36 +287,40 @@ async fn reflections(req: Req) -> Answer {
         reflection: Reflection,
         pdSession: About,
     }
-    let rows = sqlx::query!(
-        r#"SELECT r.id, r."teacherId", r."pdSessionId", r."moduleSlug", r."whatWorked",
-                  r."whatToChange", r."studentObservations", r."createdAt" AS "createdAt: Date",
-                  r."updatedAt" AS "updatedAt: Date", s.topic, s.date AS "date: Date"
-           FROM "PDReflection" r JOIN "PDSession" s ON s.id = r."pdSessionId"
-           WHERE r."teacherId" = $1 ORDER BY r."createdAt" DESC"#,
-        req.user()?.id
+    let user = req.user()?;
+    let found = sqlx::query!(
+        r#"SELECT $4 OR EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $2
+                                AND "sessionVersion" = $3) AS "live!",
+                  array_agg(id) AS id, array_agg("pdSessionId") AS "pdSessionId",
+                  array_agg("moduleSlug") AS "moduleSlug: Vec<Option<String>>",
+                  array_agg("whatWorked") AS "whatWorked: Vec<Option<String>>",
+                  array_agg("whatToChange") AS "whatToChange: Vec<Option<String>>",
+                  array_agg("studentObservations") AS "studentObservations: Vec<Option<String>>",
+                  array_agg("createdAt") AS "createdAt: Vec<Date>",
+                  array_agg("updatedAt") AS "updatedAt: Vec<Date>",
+                  array_agg(topic) AS topic, array_agg(date) AS "date: Vec<Date>"
+           FROM (SELECT r.*, s.topic, s.date
+                 FROM "PDReflection" r JOIN "PDSession" s ON s.id = r."pdSessionId"
+                 WHERE r."teacherId" = $1 ORDER BY r."createdAt" DESC) r"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
-    .fetch_all(&req.app.db);
-    let rows = req
-        .beside_session(rows)
-        .await?
-        .or_fail("Failed to fetch reflections")?;
-    let reflections = rows.into_iter().map(|row| WithSession {
-        reflection: Reflection {
-            id: row.id,
-            teacherId: row.teacherId,
-            pdSessionId: row.pdSessionId,
-            moduleSlug: row.moduleSlug,
-            whatWorked: row.whatWorked,
-            whatToChange: row.whatToChange,
-            studentObservations: row.studentObservations,
-            createdAt: row.createdAt,
-            updatedAt: row.updatedAt,
-        },
-        pdSession: About {
-            topic: row.topic,
-            date: row.date,
-        },
+    .fetch_one(&req.app.db);
+    let found = req.proven_by(found, |found| found.live).await;
+    let found = found.or_fail("Failed to fetch reflections")?;
+    let about = rows!(found => About { topic, date });
+    let reflections = rows!(found => Reflection {
+        id, pdSessionId, moduleSlug, whatWorked, whatToChange, studentObservations, createdAt,
+        updatedAt; teacherId: user.id.clone()
     });
+    let reflections = reflections
+        .zip(about)
+        .map(|(reflection, pdSession)| WithSession {
+            reflection,
+            pdSession,
+        });
     Ok(Reply::ok(&reflections.collect::<Vec<_>>()))
 }
 

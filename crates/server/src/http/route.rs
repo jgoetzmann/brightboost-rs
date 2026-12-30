@@ -166,6 +166,20 @@ impl Req {
         found
     }
 
+    /// [`Req::proven`], for a row that comes back in any case and says itself
+    /// whether the session is live.
+    pub async fn proven_by<T>(
+        &self,
+        statement: impl Future<Output = Result<T, sqlx::Error>>,
+        live: impl FnOnce(&T) -> bool,
+    ) -> Result<T, sqlx::Error> {
+        let found = statement.await?;
+        if live(&found) {
+            self.session.settle();
+        }
+        Ok(found)
+    }
+
     /// `typeof req.query[name] === "string" ? … : undefined`.
     pub fn query_str(&self, name: &str) -> Option<&str> {
         self.query.get(name).and_then(Js::as_str)

@@ -1,0 +1,69 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT $5 OR EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND role = $3\n                                AND \"sessionVersion\" = $4) AS \"live!\",\n                  array_agg(id) AS id, array_agg(amount) AS amount,\n                  array_agg(source) AS source,\n                  array_agg(\"sourceRefId\") AS \"sourceRefId: Vec<Option<String>>\",\n                  array_agg(metadata::text) AS \"metadata: Vec<Option<Json>>\",\n                  array_agg(\"createdAt\") AS \"createdAt: Vec<Date>\"\n           FROM (SELECT * FROM \"PathwayXpEvent\" WHERE \"userId\" = $1\n                 ORDER BY \"createdAt\" DESC, id DESC LIMIT $2) e",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "live!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "amount",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "source",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "sourceRefId: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "metadata: Vec<Option<Json>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "createdAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "6010f7913016d604fa70ac997a9612b96e3c5c9196d962121ff2f5d4aa82aacf"
+}

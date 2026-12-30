@@ -8,10 +8,14 @@ use sqlx::PgConnection;
 use super::schemas::{BANDS, parsed};
 use crate::auth::Role;
 use crate::db::{Date, Json, cuid, in_time, transaction};
+use crate::http::encode::Shared;
 use crate::http::reply::{Answer, Reply, Stop, refuse};
 use crate::http::route::{Req, Route, delete, get, post, put};
 use crate::js::Js;
 use crate::zod::{Schema, boolean, enumeration, number, object, string};
+
+/// The catalog reads the same to everybody.
+static ANSWERS: LazyLock<Shared> = LazyLock::new(Shared::default);
 
 const NO_COURSE: &str = "Course not found";
 const NO_ASSIGNMENT: &str = "Assignment not found";
@@ -191,7 +195,7 @@ async fn families(req: Req) -> Answer {
             });
         }
     }
-    Ok(Reply::ok(&families))
+    Ok(Reply::stored(&ANSWERS.json(&families)))
 }
 
 async fn variants(req: Req) -> Answer {
@@ -222,7 +226,7 @@ async fn variants(req: Req) -> Answer {
             req.session.is_settled()
         )
         .fetch_all(&req.app.db);
-        return Ok(Reply::ok(&req.proven(playable).await?));
+        return Ok(Reply::stored(&ANSWERS.json(&req.proven(playable).await?)));
     }
     let rows = sqlx::query!(
         r#"SELECT v.id, v."familyId", v.band, v.version, v.title, v.subtitle, v.status,
@@ -256,7 +260,7 @@ async fn variants(req: Req) -> Answer {
             iconEmoji: Some(row.iconEmoji),
         },
     });
-    Ok(Reply::ok(&variants.collect::<Vec<_>>()))
+    Ok(Reply::stored(&ANSWERS.json(&variants.collect::<Vec<_>>())))
 }
 
 #[derive(Serialize)]

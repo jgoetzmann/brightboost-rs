@@ -373,8 +373,7 @@ pub async fn export(req: Req) -> Answer {
         "Enrollment Status",
     ];
     const DATE_LEN: usize = "2026-01-02".len();
-    let scope = Scope::of_cohort(&req).await?;
-    let marks = scope.marks(&req.app.db).await?;
+    let (scope, marks) = Scope::with_marks(&req, Some(req.params.get("id"))).await?;
     let mut csv = String::new();
     let mut line = |cells: [&str; TITLES.len()]| {
         if !csv.is_empty() {
@@ -440,8 +439,7 @@ pub async fn learners(req: Req) -> Answer {
         lastActive: Option<Date>,
         status: &'static str,
     }
-    let scope = Scope::of_facilitator(&req).await?;
-    let marks = scope.marks(&req.app.db).await?;
+    let (scope, marks) = Scope::with_marks(&req, None).await?;
     let mut learners: Vec<Learner<'_>> = scope
         .learners
         .iter()

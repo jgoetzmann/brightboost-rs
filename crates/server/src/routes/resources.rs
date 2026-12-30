@@ -1,13 +1,19 @@
 //! `backend/src/routes/resources.ts`: worksheets and guides, in English or
 //! Spanish. `data/print.html` is the page a teacher prints.
 
+use std::sync::LazyLock;
+
 use serde::Serialize;
 
 use crate::auth::Role;
 use crate::db::Date;
-use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
+use crate::http::encode::Shared;
+use crate::http::reply::{Answer, HTML, OrFail, Reply, Stop, refuse};
 use crate::http::route::{Req, Route, get};
 use crate::js::{self, Js};
+
+/// A resource reads the same to every teacher.
+static ANSWERS: LazyLock<Shared> = LazyLock::new(Shared::default);
 
 const PRINT_PAGE: &str = include_str!("../../data/print.html");
 
@@ -129,7 +135,8 @@ async fn found(req: &Req, error: &str) -> Result<Resource, Stop> {
 }
 
 async fn one(req: Req) -> Answer {
-    Ok(Reply::ok(&found(&req, "Failed to fetch resource").await?))
+    let resource = found(&req, "Failed to fetch resource").await?;
+    Ok(Reply::stored(&ANSWERS.json(&resource)))
 }
 
 /// The worksheets are written by the team, so their HTML goes in as it is.
@@ -162,7 +169,7 @@ async fn print(req: Req) -> Answer {
         "nameDate" => &name_date,
         _ => &content,
     });
-    Ok(Reply::text(200, None, page))
+    Ok(Reply::stored(&ANSWERS.keep(HTML, page.into_bytes())))
 }
 
 /// Puts a value in place of each `{{marker}}`; values are not read again.

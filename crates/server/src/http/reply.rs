@@ -5,12 +5,12 @@ use std::sync::Arc;
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use serde::Serialize;
 
-use super::encode::Stored;
+use super::encode::{Opening, Stored};
 use super::files::Sent;
 use crate::js::{self, Js};
 
 pub const JSON: &str = "application/json; charset=utf-8";
-const HTML: &str = "text/html; charset=utf-8";
+pub const HTML: &str = "text/html; charset=utf-8";
 
 #[derive(Debug)]
 pub enum Content {
@@ -20,6 +20,8 @@ pub enum Content {
     Sent(HeaderValue, Vec<u8>),
     /// The same, for a body kept in memory with its ETag and compressed forms.
     Stored(Arc<Stored>),
+    /// JSON that starts with an opening everybody gets, and is whole here.
+    Opened(&'static Opening, Vec<u8>),
     /// A page of Express's own, with its title: no ETag, and its own content policy.
     Page(&'static str, String),
     /// A file of the client. Its headers come with it.
@@ -53,9 +55,17 @@ impl Reply {
         Self::new(status, Content::Sent(HeaderValue::from_static(JSON), body))
     }
 
-    /// 200 with a JSON body kept in memory.
+    /// 200 with a body kept in memory.
     pub fn stored(body: &Arc<Stored>) -> Self {
         Self::new(200, Content::Stored(body.clone()))
+    }
+
+    /// 200 with JSON whose start everybody gets.
+    pub fn opened<T: Serialize + ?Sized>(start: &'static Opening, rest: &T) -> Self {
+        let mut body = start.text.clone();
+        body.extend_from_slice(&js::stringify(rest));
+        body.push(b'}');
+        Self::new(200, Content::Opened(start, body))
     }
 
     pub fn ok<T: Serialize + ?Sized>(value: &T) -> Self {
@@ -188,7 +198,8 @@ pub fn refuse<T>(status: u16, error: &str) -> Result<T, Stop> {
 pub fn withhold_credentials(mut reply: Reply) -> Reply {
     let body: &[u8] = match &reply.content {
         Content::Sent(kind, body) if kind == JSON => body,
-        Content::Stored(stored) => &stored.body,
+        Content::Stored(stored) if stored.kind == JSON => &stored.body,
+        Content::Opened(_, body) => body,
         _ => return reply,
     };
     let named = ["\"email\"", "\"parentEmail\""];
