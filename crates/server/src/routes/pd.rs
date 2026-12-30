@@ -476,6 +476,15 @@ async fn delete_session(req: Req) -> Answer {
     }
 }
 
+async fn has_session(req: &Req, failed: &str) -> Result<bool, Stop> {
+    let any = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM "PDSession" WHERE "teacherId" = $1) AS "any!""#,
+        req.user()?.id
+    )
+    .fetch_one(&req.app.db);
+    req.beside_session(any).await?.or_fail(failed)
+}
+
 async fn reflect(req: Req) -> Answer {
     const FAILED: &str = "Failed to create reflection";
     let body = &req.body;
@@ -483,6 +492,12 @@ async fn reflect(req: Req) -> Answer {
         return refuse(400, "PD session ID is required");
     };
     let Some(session) = session.as_str() else {
+        // Prisma reads an empty object as no condition, so any session of the
+        // caller is found, and only then is the object no id to store.
+        let any = matches!(session, Js::Obj(id) if id.is_empty());
+        if any && !has_session(&req, FAILED).await? {
+            return refuse(404, NO_SESSION);
+        }
         return refuse(500, FAILED);
     };
     let keys = [

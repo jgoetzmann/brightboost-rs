@@ -73,6 +73,11 @@ step = [
   { post = "/api/teacher/pd-reflections", json = { pdSessionId = "nope" }, expect = 404, but = [{}, { pdSessionId = "px-pd-4" }] },
   { post = "/api/teacher/pd-reflections", json = { pdSessionId = "px-pd-2" }, expect = 500, but = [{ pdSessionId = 5 }, { pdSessionId = ["px-pd-2"] }, { moduleSlug = 5 }, { whatWorked = ["a"] }, { whatToChange = true }, { studentObservations = { a = 1 } }] },
   { post = "/api/teacher/pd-reflections", json = { pdSessionId = "px-pd-2" }, as = { other_teacher = 404, admin = 404, student = 403, guest = 401 } },
+  # An id that is an empty object stands for any session of the caller, and then is nothing to store.
+  { post = "/api/teacher/pd-reflections", json = { pdSessionId = {} }, as = { teacher = 500, other_teacher = 500, admin = 404, idle_teacher = 404, student = 403, guest = 401 } },
+  { post = "/api/teacher/pd-reflections", json = { pdSessionId = {}, moduleSlug = 5 }, as = { teacher = 500, admin = 404 } },
+  { post = "/api/teacher/pd-reflections", json = { pdSessionId = true }, as = { teacher = 500, admin = 500 }, but = [{}, { pdSessionId = 5 }, { pdSessionId = [] }, { pdSessionId = [{}] }, { pdSessionId = { id = "px-pd-2" } }] },
+  { post = "/api/teacher/pd-reflections", json = { pdSessionId = { equals = "nope" } }, expect = 404, differs = { entry = "A training session given as an object, for a reflection", node = { status = "404", body = "{\"error\":\"PD session not found\"}" }, rust = { status = "500", body = "{\"error\":\"Failed to create reflection\"}" } } },
   { get = "/api/teacher/pd-reflections", expect = 200 },
 ]
 
