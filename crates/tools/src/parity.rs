@@ -172,6 +172,22 @@ pub fn print(report: &Report, all: bool) -> bool {
     report.differences.is_empty() && report.scenarios > 0
 }
 
+/// Whether the right server may not ask the database more than Node. Behind a pooler every
+/// statement brings its transaction along, on Node several.
+fn budgeted(setup: &Setup) -> bool {
+    setup.options.right != Target::Node && !setup.settings.pooler
+}
+
+/// Prints the report. A corpus passes without a difference, and within Node's statements.
+fn passed(report: &Report, all: bool, budgeted: bool) -> bool {
+    let same = print(report, all);
+    if budgeted && !report.dearer.is_empty() {
+        println!("more statements than Node:\n{}", report.dearer.join("\n"));
+        return false;
+    }
+    same
+}
+
 pub fn parity(args: &Args) -> Result<bool> {
     let mut setup = setup(args, None)?;
     setup.scenarios = chosen(setup.scenarios, &args.words);
@@ -191,15 +207,10 @@ pub fn parity(args: &Args) -> Result<bool> {
     }
     let whole = args.words.is_empty();
     let (root, ledger) = (setup.settings.root.clone(), setup.ledger.clone());
-    // Behind a pooler every statement brings its transaction along, on Node several.
     let pooler = setup.settings.pooler;
-    let budgeted = setup.options.right != Target::Node && !pooler;
+    let budgeted = budgeted(&setup);
     let report = block_on(replay(setup))?;
-    let mut good = print(&report, args.has("all"));
-    if budgeted && !report.dearer.is_empty() {
-        println!("more statements than Node:\n{}", report.dearer.join("\n"));
-        good = false;
-    }
+    let good = passed(&report, args.has("all"), budgeted);
     if args.has("write-statements") {
         if !whole || !good || pooler {
             return Err(
@@ -249,7 +260,8 @@ pub fn planted(args: &Args) -> Result<bool> {
     Ok(missed == 0)
 }
 
-/// Runs the corpus with coverage on and reports the branches of the endpoints it missed.
+/// Runs the corpus as `parity` does, with coverage on, and reports the branches of the
+/// endpoints it missed.
 pub fn coverage(args: &Args) -> Result<bool> {
     let root = root()?;
     let dir = root.join("target/parity/coverage");
@@ -263,7 +275,8 @@ pub fn coverage(args: &Args) -> Result<bool> {
     }
     setup.scenarios = chosen(setup.scenarios, &args.words);
     let (ledger, node_root) = (setup.ledger.clone(), setup.settings.node_root.clone());
-    let same = print(&block_on(replay(setup))?, args.has("all"));
+    let budgeted = budgeted(&setup);
+    let good = passed(&block_on(replay(setup))?, args.has("all"), budgeted);
     let routes: Vec<_> = ledger
         .routes
         .iter()
@@ -281,5 +294,25 @@ pub fn coverage(args: &Args) -> Result<bool> {
     if explained {
         std::fs::remove_dir_all(&dir)?;
     }
-    Ok(same && explained)
+    Ok(good && explained)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_statement_too_many_fails_a_corpus_without_differences() {
+        let mut report = Report {
+            scenarios: 1,
+            ..Report::default()
+        };
+        assert!(passed(&report, false, true));
+        report.dearer.push("GET /api/modules: 3, Node 2".into());
+        assert!(!passed(&report, false, true));
+        assert!(
+            passed(&report, false, false),
+            "without a budget it is no fault"
+        );
+    }
 }
