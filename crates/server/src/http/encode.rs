@@ -1,10 +1,12 @@
 //! The last stage: ETag and 304, `Vary`, and compression (compression 1.8).
 
+use std::fmt;
 use std::io::Write;
 use std::pin::Pin;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::task::{Context, Poll};
 
+use aws_lc_rs::digest;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
@@ -37,6 +39,10 @@ const STORED_BROTLI_QUALITY: u32 = 9;
 const BEST_BROTLI_QUALITY: u32 = 11;
 const BEST_BROTLI_WINDOW: u32 = 24;
 const BEST_GZIP_LEVEL: u32 = 9;
+/// Answers a [`Shared`] keeps. The catalog has nine: the families, and the
+/// variants of each of three bands or of all, playable or not. Classes print a
+/// few of the worksheets at a time.
+const SHARED_ANSWERS: usize = 64;
 /// What compresses, besides text.
 const COMPRESSIBLE: [&str; 12] = [
     "application/javascript",
@@ -128,9 +134,10 @@ fn accepted(request: &HeaderMap) -> Encoding {
     negotiate(accept.and_then(|v| v.to_str().ok()))
 }
 
-/// A JSON body kept in memory. Its ETag and compressed forms are made once.
+/// A body kept in memory. Its ETag and compressed forms are made once.
 #[derive(Debug)]
 pub struct Stored {
+    pub kind: &'static str,
     pub body: Bytes,
     etag: Option<HeaderValue>,
     brotli: OnceLock<Option<Bytes>>,
@@ -139,10 +146,14 @@ pub struct Stored {
 
 impl Stored {
     pub fn json<T: Serialize + ?Sized>(value: &T) -> Arc<Self> {
-        let body = Bytes::from(js::stringify(value));
+        Self::new(JSON, js::stringify(value))
+    }
+
+    fn new(kind: &'static str, body: Vec<u8>) -> Arc<Self> {
         Arc::new(Self {
-            etag: etag(&body),
-            body,
+            kind,
+            etag: etag(hash(&body), body.len()),
+            body: Bytes::from(body),
             brotli: OnceLock::new(),
             gzip: OnceLock::new(),
         })
@@ -163,6 +174,87 @@ impl Stored {
             Encoding::Deflate | Encoding::Identity => make(BROTLI_QUALITY),
         }
     }
+}
+
+/// Keeps the ETag and the compressed forms of answers that are the same for
+/// everybody. The database is still asked each time: what is kept is found by the
+/// whole body, so a changed row is seen at once. Never for what one person's
+/// answer holds, which would stay in memory after it.
+#[derive(Debug, Default)]
+pub struct Shared(Mutex<Vec<Arc<Stored>>>);
+
+impl Shared {
+    pub fn json<T: Serialize + ?Sized>(&self, value: &T) -> Arc<Stored> {
+        self.keep(JSON, js::stringify(value))
+    }
+
+    pub fn keep(&self, kind: &'static str, body: Vec<u8>) -> Arc<Stored> {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let same = |known: &&Arc<Stored>| known.kind == kind && known.body == body;
+        if let Some(known) = kept.iter().find(same) {
+            return known.clone();
+        }
+        let new = Stored::new(kind, body);
+        if kept.len() == SHARED_ANSWERS {
+            kept.remove(0);
+        }
+        kept.push(new.clone());
+        new
+    }
+}
+
+/// The start of an answer, the same for everybody, compressed and hashed once.
+/// What belongs to one person comes after it.
+pub struct Opening {
+    pub text: Vec<u8>,
+    hash: digest::Context,
+    brotli: OnceLock<Option<Vec<u8>>>,
+}
+
+impl fmt::Debug for Opening {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Opening")
+    }
+}
+
+impl Opening {
+    pub fn new(text: Vec<u8>) -> Self {
+        Self {
+            hash: hash(&text),
+            text,
+            brotli: OnceLock::new(),
+        }
+    }
+
+    /// The whole answer in brotli: the opening, the rest as it is in a block of its
+    /// own (RFC 7932, 9.2: `ISLAST` 0, four nibbles of length less one,
+    /// `ISUNCOMPRESSED` 1), and the empty last block. Nothing for a longer rest.
+    fn followed_by(&self, rest: &[u8]) -> Option<Bytes> {
+        const UNCOMPRESSED: u32 = 1 << 19;
+        const LENGTH_AT: u32 = 3;
+        const LAST_AND_EMPTY: u8 = 3;
+        let length = u32::try_from(rest.len().checked_sub(1)?).ok()?;
+        let block = (length << LENGTH_AT | UNCOMPRESSED).to_le_bytes();
+        let start = self.brotli.get_or_init(|| flushed(&self.text).ok());
+        let start = start.as_ref().filter(|_| rest.len() < THRESHOLD)?;
+        Some(
+            [start, &block[..3], rest, &[LAST_AND_EMPTY]]
+                .concat()
+                .into(),
+        )
+    }
+}
+
+/// Brotli up to the end of a byte, without an end: more may follow.
+fn flushed(text: &[u8]) -> std::io::Result<Vec<u8>> {
+    let (quality, window) = (STORED_BROTLI_QUALITY, BROTLI_WINDOW);
+    let mut writer = brotli::CompressorWriter::new(Vec::new(), BROTLI_BUFFER, quality, window);
+    writer.write_all(text)?;
+    writer.flush()?;
+    let end = writer.get_ref().len();
+    let mut out = writer.into_inner();
+    out.truncate(end);
+    Ok(out)
 }
 
 /// A body of unannounced length. Node compresses while it sends, so a compressed
@@ -237,13 +329,18 @@ pub fn is_worth_it(kind: &HeaderValue, length: u64) -> bool {
     compressible(kind) && length >= THRESHOLD as u64
 }
 
+fn hash(body: &[u8]) -> digest::Context {
+    let mut hash = digest::Context::new(&digest::SHA1_FOR_LEGACY_USE_ONLY);
+    hash.update(body);
+    hash
+}
+
 /// Express's weak ETag: the length in hex and 27 characters of the SHA-1.
-fn etag(body: &[u8]) -> Option<HeaderValue> {
+fn etag(hash: digest::Context, length: usize) -> Option<HeaderValue> {
     const DIGEST_CHARS: usize = 27;
-    let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY, body);
-    let mut tag = format!("W/\"{:x}-", body.len());
+    let mut tag = format!("W/\"{length:x}-");
     let end = tag.len() + DIGEST_CHARS;
-    STANDARD_NO_PAD.encode_string(digest, &mut tag);
+    STANDARD_NO_PAD.encode_string(hash.finish(), &mut tag);
     tag.truncate(end);
     tag.push('"');
     HeaderValue::try_from(tag).ok()
@@ -308,7 +405,7 @@ fn vary_on_encoding(headers: &mut HeaderMap) {
 /// Turns a reply into the response, on top of the headers set so far.
 pub fn finish(method: &Method, request: &HeaderMap, mut out: HeaderMap, reply: Reply) -> Response {
     let mut status = reply.status;
-    let mut stored = None;
+    let (mut stored, mut opening) = (None, None);
     let mut tagged = |out: &mut HeaderMap, tag: Option<HeaderValue>| {
         let Some(tag) = tag else { return };
         let cacheable = *method == Method::GET || *method == Method::HEAD;
@@ -343,14 +440,21 @@ pub fn finish(method: &Method, request: &HeaderMap, mut out: HeaderMap, reply: R
             )
         }
         Content::Sent(kind, body) => {
-            tagged(&mut out, etag(&body));
+            tagged(&mut out, etag(hash(&body), body.len()));
             (kind, Bytes::from(body))
+        }
+        Content::Opened(start, body) => {
+            let mut hash = start.hash.clone();
+            hash.update(&body[start.text.len()..]);
+            tagged(&mut out, etag(hash, body.len()));
+            opening = Some(start);
+            (HeaderValue::from_static(JSON), Bytes::from(body))
         }
         Content::Stored(kept) => {
             tagged(&mut out, kept.etag.clone());
-            let body = kept.body.clone();
+            let (kind, body) = (kept.kind, kept.body.clone());
             stored = Some(kept);
-            (HeaderValue::from_static(JSON), body)
+            (HeaderValue::from_static(kind), body)
         }
     };
     let compress_kind = compressible(&kind);
@@ -366,12 +470,18 @@ pub fn finish(method: &Method, request: &HeaderMap, mut out: HeaderMap, reply: R
         if body.len() >= THRESHOLD && *method != Method::HEAD {
             let encoding = accepted(request);
             if let Some(name) = encoding.name()
-                && let Some(small) = match &stored {
-                    Some(kept) => kept.compressed(encoding),
-                    None => compress(encoding, BROTLI_QUALITY, &body)
-                        .ok()
-                        .map(Bytes::from),
+                && let Some(small) = match (&stored, opening) {
+                    (Some(kept), _) => kept.compressed(encoding),
+                    (_, Some(start)) if encoding == Encoding::Brotli => {
+                        start.followed_by(&body[start.text.len()..])
+                    }
+                    _ => None,
                 }
+                .or_else(|| {
+                    compress(encoding, BROTLI_QUALITY, &body)
+                        .ok()
+                        .map(Bytes::from)
+                })
             {
                 out.insert(header::CONTENT_ENCODING, HeaderValue::from_static(name));
                 return respond(status, out, Body::new(Chunk(Some(small))));
@@ -441,7 +551,10 @@ fn respond(status: StatusCode, headers: HeaderMap, body: impl Into<Body>) -> Res
 
 #[cfg(test)]
 mod tests {
+    use std::sync::LazyLock;
+
     use super::*;
+    use crate::http::reply::HTML;
 
     #[test]
     fn encodings_are_ranked_as_negotiator_ranks_them() {
@@ -467,7 +580,7 @@ mod tests {
     #[test]
     fn etags_are_expresss() {
         let body = br#"{"status":"ready"}"#;
-        let tag = etag(body).unwrap();
+        let tag = etag(hash(body), body.len()).unwrap();
         assert_eq!(tag, "W/\"12-4TtQgvFNX2eV2jVHUVwyech4XJg\"");
         let mut request = HeaderMap::new();
         assert!(!is_fresh(&request, &tag));
@@ -478,5 +591,57 @@ mod tests {
         assert!(is_fresh(&request, &tag));
         request.insert(header::CACHE_CONTROL, "no-cache".parse().unwrap());
         assert!(!is_fresh(&request, &tag));
+    }
+
+    fn unpacked(small: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        std::io::copy(&mut brotli::Decompressor::new(small, 4096), &mut out).unwrap();
+        out
+    }
+
+    #[test]
+    fn a_shared_answer_is_kept_for_the_same_bytes_only() {
+        let shared = Shared::default();
+        let first = shared.json("a");
+        assert!(Arc::ptr_eq(&first, &shared.json("a")));
+        for i in 0..100 {
+            let text = format!("body {i}");
+            assert_eq!(shared.json(&text).body, js::stringify(&text));
+            assert!(shared.0.lock().unwrap().len() <= SHARED_ANSWERS);
+        }
+        assert!(!Arc::ptr_eq(&first, &shared.json("a")), "the oldest leaves");
+        assert_eq!(shared.keep(HTML, js::stringify("a")).kind, HTML);
+    }
+
+    #[tokio::test]
+    async fn an_opening_is_followed_by_one_persons_bytes() {
+        static START: LazyLock<Opening> =
+            LazyLock::new(|| Opening::new("For everybody. ".repeat(200).into_bytes()));
+        let long = "é".repeat(THRESHOLD);
+        for rest in ["null}", "{\"items\":[true]}}", "}", "", &long] {
+            let whole = [&START.text, rest.as_bytes()].concat();
+            for (accept, encoding) in [("br", Encoding::Brotli), ("gzip", Encoding::Gzip)] {
+                let request = HeaderMap::from_iter([(
+                    header::ACCEPT_ENCODING,
+                    HeaderValue::from_static(accept),
+                )]);
+                let reply = Reply::new(200, Content::Opened(&START, whole.clone()));
+                let answer = finish(&Method::GET, &request, HeaderMap::new(), reply);
+                let tag = etag(hash(&whole), whole.len());
+                assert_eq!(answer.headers().get(header::ETAG), tag.as_ref());
+                let small = axum::body::to_bytes(answer.into_body(), usize::MAX).await;
+                let small = small.unwrap();
+                match encoding {
+                    Encoding::Brotli => assert!(unpacked(&small) == whole, "{rest}"),
+                    _ => {
+                        let mut out = Vec::new();
+                        flate2::write::GzDecoder::new(&mut out)
+                            .write_all(&small)
+                            .unwrap();
+                        assert!(out == whole, "{rest}");
+                    }
+                }
+            }
+        }
     }
 }

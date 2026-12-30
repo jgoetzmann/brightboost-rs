@@ -1,0 +1,142 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT array_agg(id) AS id, array_agg(\"trackSlug\") AS \"trackSlug\",\n                  array_agg(\"moduleSlug\") AS \"moduleSlug\", array_agg(status) AS status,\n                  array_agg(score) AS \"score: Vec<Option<i32>>\",\n                  array_agg(\"completedAt\") AS \"completedAt: Vec<Option<Date>>\",\n                  array_agg(artifacts::text) AS \"artifacts: Vec<Option<Json>>\",\n                  array_agg(\"createdAt\") AS \"createdAt: Vec<Option<Date>>\",\n                  array_agg(\"updatedAt\") AS \"updatedAt: Vec<Date>\",\n                  array_agg(\"hookCompleted\") AS \"hookCompleted\",\n                  array_agg(\"readingCompleted\") AS \"readingCompleted\",\n                  array_agg(\"lessonCompleted\") AS \"lessonCompleted\",\n                  array_agg(\"practiceCompleted\") AS \"practiceCompleted\",\n                  array_agg(\"homeworkSubmitted\") AS \"homeworkSubmitted\",\n                  array_agg(\"homeworkResponse\") AS \"homeworkResponse: Vec<Option<String>>\",\n                  array_agg(\"quizCompleted\") AS \"quizCompleted\",\n                  array_agg(\"quizScore\") AS \"quizScore: Vec<Option<i32>>\",\n                  array_agg(\"timeSpentMinutes\") AS \"timeSpentMinutes: Vec<Option<i32>>\"\n           FROM (SELECT * FROM \"PathwayMilestone\" WHERE \"userId\" = $1\n                 ORDER BY \"createdAt\" DESC) m",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "trackSlug",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "moduleSlug",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "score: Vec<Option<i32>>",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "completedAt: Vec<Option<Date>>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "artifacts: Vec<Option<Json>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "createdAt: Vec<Option<Date>>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "updatedAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "hookCompleted",
+        "type_info": "BoolArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "readingCompleted",
+        "type_info": "BoolArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "lessonCompleted",
+        "type_info": "BoolArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "practiceCompleted",
+        "type_info": "BoolArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "homeworkSubmitted",
+        "type_info": "BoolArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "homeworkResponse: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "quizCompleted",
+        "type_info": "BoolArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "quizScore: Vec<Option<i32>>",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 17,
+        "name": "timeSpentMinutes: Vec<Option<i32>>",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8c870058f608bf9cfaea1bdc7cbbb84756d7965077205bd191d3c5f6216162f9"
+}

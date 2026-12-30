@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 
-use crate::db::{Date, Json};
+use crate::db::{Date, Json, rows};
 use crate::http::reply::{Answer, OrFail, Reply, refuse};
 use crate::http::route::Req;
 use crate::js::{self, Table};
@@ -31,19 +31,6 @@ pub async fn in_time<T>(
     read: impl Future<Output = Result<T, sqlx::Error>>,
 ) -> Option<T> {
     degrade(what, tokio::time::timeout(PATIENCE, read).await).and_then(|read| degrade(what, read))
-}
-
-/// For a list whose statement also asks whether the session is live: any row is
-/// the word that it is, and without one the pipeline asks.
-async fn listed<T>(
-    req: &Req,
-    list: impl Future<Output = Result<Vec<T>, sqlx::Error>>,
-) -> Result<Vec<T>, sqlx::Error> {
-    let rows = list.await?;
-    if !rows.is_empty() {
-        req.session.settle();
-    }
-    Ok(rows)
 }
 
 pub async fn consent_preview(req: Req) -> Answer {
@@ -182,26 +169,41 @@ pub async fn home(req: Req) -> Answer {
         req.session.is_settled()
     )
     .fetch_all(db);
-    let milestones = sqlx::query_as!(
-        Milestone,
-        r#"SELECT id, "userId", "trackSlug", "moduleSlug", status, score,
-                  "completedAt" AS "completedAt: Date", artifacts::text AS "artifacts: Json",
-                  "createdAt" AS "createdAt?: Date", "updatedAt" AS "updatedAt: Date",
-                  "hookCompleted", "readingCompleted", "lessonCompleted", "practiceCompleted",
-                  "homeworkSubmitted", "homeworkResponse", "quizCompleted", "quizScore",
-                  "timeSpentMinutes" AS "timeSpentMinutes?"
-           FROM "PathwayMilestone" WHERE "userId" = $1
-           ORDER BY "PathwayMilestone"."createdAt" DESC"#,
+    let milestones = sqlx::query!(
+        r#"SELECT array_agg(id) AS id, array_agg("trackSlug") AS "trackSlug",
+                  array_agg("moduleSlug") AS "moduleSlug", array_agg(status) AS status,
+                  array_agg(score) AS "score: Vec<Option<i32>>",
+                  array_agg("completedAt") AS "completedAt: Vec<Option<Date>>",
+                  array_agg(artifacts::text) AS "artifacts: Vec<Option<Json>>",
+                  array_agg("createdAt") AS "createdAt: Vec<Option<Date>>",
+                  array_agg("updatedAt") AS "updatedAt: Vec<Date>",
+                  array_agg("hookCompleted") AS "hookCompleted",
+                  array_agg("readingCompleted") AS "readingCompleted",
+                  array_agg("lessonCompleted") AS "lessonCompleted",
+                  array_agg("practiceCompleted") AS "practiceCompleted",
+                  array_agg("homeworkSubmitted") AS "homeworkSubmitted",
+                  array_agg("homeworkResponse") AS "homeworkResponse: Vec<Option<String>>",
+                  array_agg("quizCompleted") AS "quizCompleted",
+                  array_agg("quizScore") AS "quizScore: Vec<Option<i32>>",
+                  array_agg("timeSpentMinutes") AS "timeSpentMinutes: Vec<Option<i32>>"
+           FROM (SELECT * FROM "PathwayMilestone" WHERE "userId" = $1
+                 ORDER BY "createdAt" DESC) m"#,
         user.id
     )
-    .fetch_all(db);
-    let both = async { tokio::try_join!(listed(&req, rows), milestones) };
-    let Some((rows, milestones)) = in_time("student/home", both).await else {
+    .fetch_one(db);
+    let both = async { tokio::try_join!(req.proven(rows), milestones) };
+    let Some((rows, found)) = in_time("student/home", both).await else {
         return Ok(Reply::ok(&Home {
             degraded: true,
             ..Home::default()
         }));
     };
+    let milestones: Vec<Milestone> = rows!(found => Milestone {
+        id, trackSlug, moduleSlug, status, score, completedAt, artifacts, createdAt, updatedAt,
+        hookCompleted, readingCompleted, lessonCompleted, practiceCompleted, homeworkSubmitted,
+        homeworkResponse, quizCompleted, quizScore, timeSpentMinutes; userId: user.id.clone()
+    })
+    .collect();
     let mut home = Home {
         milestones: &milestones,
         recentActivity: &milestones[..milestones.len().min(RECENT)],
@@ -237,31 +239,47 @@ pub async fn home(req: Req) -> Answer {
 
 pub async fn milestones(req: Req) -> Answer {
     let user = req.user()?;
-    let milestones = sqlx::query_as!(
-        Milestone,
-        r#"SELECT id, "userId", "trackSlug", "moduleSlug", status, score,
-                  "completedAt" AS "completedAt: Date", artifacts::text AS "artifacts: Json",
-                  "createdAt" AS "createdAt?: Date", "updatedAt" AS "updatedAt: Date",
-                  "hookCompleted", "readingCompleted", "lessonCompleted", "practiceCompleted",
-                  "homeworkSubmitted", "homeworkResponse", "quizCompleted", "quizScore",
-                  "timeSpentMinutes" AS "timeSpentMinutes?"
-           FROM "PathwayMilestone"
-           WHERE "userId" = $1 AND EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND ($4 OR (role = $2 AND "sessionVersion" = $3)))"#,
+    let found = sqlx::query!(
+        r#"SELECT $4 OR EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $2
+                                AND "sessionVersion" = $3) AS "live!",
+                  array_agg(id) AS id, array_agg("trackSlug") AS "trackSlug",
+                  array_agg("moduleSlug") AS "moduleSlug", array_agg(status) AS status,
+                  array_agg(score) AS "score: Vec<Option<i32>>",
+                  array_agg("completedAt") AS "completedAt: Vec<Option<Date>>",
+                  array_agg(artifacts::text) AS "artifacts: Vec<Option<Json>>",
+                  array_agg("createdAt") AS "createdAt: Vec<Option<Date>>",
+                  array_agg("updatedAt") AS "updatedAt: Vec<Date>",
+                  array_agg("hookCompleted") AS "hookCompleted",
+                  array_agg("readingCompleted") AS "readingCompleted",
+                  array_agg("lessonCompleted") AS "lessonCompleted",
+                  array_agg("practiceCompleted") AS "practiceCompleted",
+                  array_agg("homeworkSubmitted") AS "homeworkSubmitted",
+                  array_agg("homeworkResponse") AS "homeworkResponse: Vec<Option<String>>",
+                  array_agg("quizCompleted") AS "quizCompleted",
+                  array_agg("quizScore") AS "quizScore: Vec<Option<i32>>",
+                  array_agg("timeSpentMinutes") AS "timeSpentMinutes: Vec<Option<i32>>"
+           FROM "PathwayMilestone" WHERE "userId" = $1"#,
         user.id,
         user.role.as_str(),
         user.version,
         req.session.is_settled()
     )
-    .fetch_all(&req.app.db);
-    Ok(Reply::ok(&listed(&req, milestones).await?))
+    .fetch_one(&req.app.db);
+    let found = req.proven_by(found, |found| found.live).await?;
+    let milestones = rows!(found => Milestone {
+        id, trackSlug, moduleSlug, status, score, completedAt, artifacts, createdAt, updatedAt,
+        hookCompleted, readingCompleted, lessonCompleted, practiceCompleted, homeworkSubmitted,
+        homeworkResponse, quizCompleted, quizScore, timeSpentMinutes; userId: user.id.clone()
+    });
+    Ok(Reply::ok(&milestones.collect::<Vec<_>>()))
 }
 
 pub async fn labs(req: Req) -> Answer {
     const LATEST: i64 = 50;
     #[derive(Serialize)]
-    struct Attempt {
+    struct Attempt<'a> {
         id: String,
-        userId: String,
+        userId: &'a str,
         labSlug: String,
         mode: Option<String>,
         score: i32,
@@ -271,21 +289,29 @@ pub async fn labs(req: Req) -> Answer {
         createdAt: Date,
     }
     let user = req.user()?;
-    let attempts = sqlx::query_as!(
-        Attempt,
-        r#"SELECT id, "userId", "labSlug", mode, score, "hintsUsed", output::text AS "output: Json",
-                  "completedAt" AS "completedAt: Date", "createdAt" AS "createdAt: Date"
-           FROM "PathwayLabAttempt"
-           WHERE "userId" = $1 AND EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND ($5 OR (role = $3 AND "sessionVersion" = $4)))
-           ORDER BY "PathwayLabAttempt"."completedAt" DESC LIMIT $2"#,
+    let found = sqlx::query!(
+        r#"SELECT $5 OR EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $3
+                                AND "sessionVersion" = $4) AS "live!",
+                  array_agg(id) AS id, array_agg("labSlug") AS "labSlug",
+                  array_agg(mode) AS "mode: Vec<Option<String>>", array_agg(score) AS score,
+                  array_agg("hintsUsed") AS "hintsUsed",
+                  array_agg(output::text) AS "output: Vec<Option<Json>>",
+                  array_agg("completedAt") AS "completedAt: Vec<Date>",
+                  array_agg("createdAt") AS "createdAt: Vec<Date>"
+           FROM (SELECT * FROM "PathwayLabAttempt" WHERE "userId" = $1
+                 ORDER BY "completedAt" DESC LIMIT $2) a"#,
         user.id,
         LATEST,
         user.role.as_str(),
         user.version,
         req.session.is_settled()
     )
-    .fetch_all(&req.app.db);
-    Ok(Reply::ok(&listed(&req, attempts).await?))
+    .fetch_one(&req.app.db);
+    let found = req.proven_by(found, |found| found.live).await?;
+    let attempts = rows!(found => Attempt {
+        id, labSlug, mode, score, hintsUsed, output, completedAt, createdAt; userId: &user.id
+    });
+    Ok(Reply::ok(&attempts.collect::<Vec<_>>()))
 }
 
 /// The whole catalog; without the database, all of it still to be earned.
@@ -333,9 +359,9 @@ pub async fn badges(req: Req) -> Answer {
 pub async fn events(req: Req) -> Answer {
     const LATEST: i64 = 20;
     #[derive(Serialize)]
-    struct Event {
+    struct Event<'a> {
         id: String,
-        userId: String,
+        userId: &'a str,
         amount: i32,
         source: String,
         sourceRefId: Option<String>,
@@ -344,22 +370,31 @@ pub async fn events(req: Req) -> Answer {
     }
     let user = req.user()?;
     // One act stores several at one moment. Their ids count upwards.
-    let events = sqlx::query_as!(
-        Event,
-        r#"SELECT id, "userId", amount, source, "sourceRefId", metadata::text AS "metadata: Json",
-                  "createdAt" AS "createdAt: Date"
-           FROM "PathwayXpEvent"
-           WHERE "userId" = $1 AND EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND ($5 OR (role = $3 AND "sessionVersion" = $4)))
-           ORDER BY "PathwayXpEvent"."createdAt" DESC, id DESC LIMIT $2"#,
+    let found = sqlx::query!(
+        r#"SELECT $5 OR EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $3
+                                AND "sessionVersion" = $4) AS "live!",
+                  array_agg(id) AS id, array_agg(amount) AS amount,
+                  array_agg(source) AS source,
+                  array_agg("sourceRefId") AS "sourceRefId: Vec<Option<String>>",
+                  array_agg(metadata::text) AS "metadata: Vec<Option<Json>>",
+                  array_agg("createdAt") AS "createdAt: Vec<Date>"
+           FROM (SELECT * FROM "PathwayXpEvent" WHERE "userId" = $1
+                 ORDER BY "createdAt" DESC, id DESC LIMIT $2) e"#,
         user.id,
         LATEST,
         user.role.as_str(),
         user.version,
         req.session.is_settled()
     )
-    .fetch_all(&req.app.db);
-    let events = in_time("gamification/me/events", listed(&req, events)).await;
-    Ok(Reply::ok(&events.unwrap_or_default()))
+    .fetch_one(&req.app.db);
+    let found = req.proven_by(found, |found| found.live);
+    let found = in_time("gamification/me/events", found).await;
+    let events = found.into_iter().flat_map(|found| {
+        rows!(found => Event {
+            id, amount, source, sourceRefId, metadata, createdAt; userId: &user.id
+        })
+    });
+    Ok(Reply::ok(&events.collect::<Vec<_>>()))
 }
 
 /// Which challenges the learner solved, and the most hints they took on each.
@@ -376,9 +411,18 @@ pub async fn challenges(req: Req) -> Answer {
         solveMap: Table<Solve>,
         hintsBySlug: Table<i32>,
     }
+    struct Row {
+        slug: String,
+        solvedAt: Option<Date>,
+        hintsUsed: Option<i32>,
+        attempts: i64,
+        hints: Option<i32>,
+        first: Option<i64>,
+    }
+    let user = req.user()?;
     // Each list is in the order its rows are stored; hints from the first
     // attempt that used one.
-    let rows = sqlx::query!(
+    let found = sqlx::query!(
         r#"WITH solved AS (
              SELECT "challengeSlug" AS slug, "solvedAt", "hintsUsed", row_number() OVER () AS n
              FROM "PathwayCtfSolve" WHERE "userId" = $1),
@@ -388,15 +432,25 @@ pub async fn challenges(req: Req) -> Answer {
              FROM (SELECT "challengeSlug" AS slug, "hintsUsed" AS hints, row_number() OVER () AS n
                    FROM "PathwayCtfAttempt" WHERE "userId" = $1) a
              GROUP BY slug)
-           SELECT COALESCE(s.slug, t.slug) AS "slug!", s."solvedAt" AS "solvedAt?: Date",
-                  s."hintsUsed" AS "hintsUsed?", COALESCE(t.attempts, 0) AS "attempts!",
-                  t.hints AS "hints?", t.first AS "first?"
-           FROM solved s FULL JOIN tried t ON t.slug = s.slug
-           ORDER BY s.n"#,
-        req.user()?.id
+           SELECT $4 OR EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $2
+                                AND "sessionVersion" = $3) AS "live!",
+                  array_agg(slug) AS slug,
+                  array_agg("solvedAt") AS "solvedAt: Vec<Option<Date>>",
+                  array_agg("hintsUsed") AS "hintsUsed: Vec<Option<i32>>",
+                  array_agg(attempts) AS attempts, array_agg(hints) AS "hints: Vec<Option<i32>>",
+                  array_agg(first) AS "first: Vec<Option<i64>>"
+           FROM (SELECT COALESCE(s.slug, t.slug) AS slug, s."solvedAt", s."hintsUsed",
+                        COALESCE(t.attempts, 0) AS attempts, t.hints, t.first
+                 FROM solved s FULL JOIN tried t ON t.slug = s.slug ORDER BY s.n) c"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
-    .fetch_all(&req.app.db);
-    let mut rows = req.read(rows).await?;
+    .fetch_one(&req.app.db);
+    let found = req.proven_by(found, |found| found.live).await?;
+    let rows = rows!(found => Row { slug, solvedAt, hintsUsed, attempts, hints, first });
+    let mut rows: Vec<Row> = rows.collect();
     let mut out = Challenges {
         totalSolved: 0,
         totalAttempts: rows.iter().map(|row| row.attempts).sum(),
@@ -439,16 +493,23 @@ pub async fn glossary(req: Req) -> Answer {
     }
     // `viewedAt` keeps the scan on the rows: an index on the slugs alone would
     // answer sooner and in another order.
+    let user = req.user()?;
     let views = sqlx::query!(
-        r#"SELECT "termSlug", "viewedAt" AS "viewedAt: Date"
+        r#"SELECT $4 OR EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $2
+                                AND "sessionVersion" = $3) AS "live!",
+                  COALESCE(array_agg("termSlug"), '{}') AS "slugs!", max("viewedAt") AS "last: Date"
            FROM "PathwayGlossaryView" WHERE "userId" = $1"#,
-        req.user()?.id
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
-    .fetch_all(&req.app.db);
-    let views = degrade("glossary/me/stats", req.beside_session(views).await?);
-    let views = views.unwrap_or_default();
+    .fetch_one(&req.app.db);
+    let views = req.proven_by(views, |views| views.live).await;
+    let slugs = degrade("glossary/me/stats", views).map(|views| views.slugs);
+    let viewedSlugs = slugs.unwrap_or_default();
     Ok(Reply::ok(&Stats {
-        totalViewed: views.len(),
-        viewedSlugs: views.into_iter().map(|view| view.termSlug).collect(),
+        totalViewed: viewedSlugs.len(),
+        viewedSlugs,
     }))
 }

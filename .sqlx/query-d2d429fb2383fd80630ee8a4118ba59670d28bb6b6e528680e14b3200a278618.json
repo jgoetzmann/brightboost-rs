@@ -1,0 +1,253 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH mine AS MATERIALIZED (\n                 SELECT c.* FROM (\n                   SELECT *, row_number() OVER () AS n FROM \"PathwayCohort\"\n                   WHERE \"facilitatorId\" = $1 AND ($2::text[] IS NULL OR id = ANY($2))) c\n                 JOIN \"User\" me ON me.id = $1\n                   AND ($6 OR (me.role = $4 AND me.\"sessionVersion\" = $5))),\n               trusted AS MATERIALIZED (\n                 SELECT *, row_number() OVER () AS n FROM \"PathwayEnrollment\"\n                 WHERE status IN ('active', 'completed') AND \"acceptedAt\" IS NOT NULL\n                   AND \"cohortId\" = ANY(COALESCE($2, ARRAY(SELECT id FROM mine))))\n               SELECT c.id AS cohort, c.name AS \"cohortName\", c.band, c.\"sitePartner\",\n                      c.\"startDate\" AS \"startDate: Date\", c.\"endDate\" AS \"endDate: Date\",\n                      c.status AS \"cohortStatus\", COALESCE(c.\"trackIds\", '{}') AS \"trackIds!\",\n                      e.*, m.*\n               FROM mine c, LATERAL (\n                 SELECT array_agg(e.id) AS id, array_agg(\"userId\") AS \"userId\",\n                        array_agg(status) AS status,\n                        array_agg(\"enrolledAt\") AS \"enrolledAt: Vec<Date>\",\n                        array_agg(\"acceptedAt\") AS \"acceptedAt: Vec<Date>\",\n                        array_agg(source) AS source,\n                        array_agg(\"trackBoundaries\"::text) AS \"snapshot: Vec<Option<Json>>\",\n                        array_agg(name) AS name, array_agg(email) AS \"email: Vec<Option<String>>\",\n                        array_agg(\"ageBand\") AS \"ageBand: Vec<Option<String>>\",\n                        array_agg(onboarding) AS \"onboarding: Vec<Option<String>>\"\n                 FROM (SELECT t.*, u.name, u.email, u.\"ageBand\",\n                              CASE WHEN o.\"completedAt\" IS NOT NULL THEN 'completed'\n                                   WHEN o.\"avatarChosen\" OR o.\"skillsTourViewed\" THEN 'in_progress'\n                              END AS onboarding\n                       FROM trusted t JOIN \"User\" u ON u.id = t.\"userId\"\n                       LEFT JOIN \"PathwayOnboarding\" o ON $3 AND o.\"userId\" = t.\"userId\"\n                       WHERE t.\"cohortId\" = c.id ORDER BY t.n) e) e, LATERAL (\n                 SELECT array_agg(id) AS mark, array_agg(\"userId\") AS whose,\n                        array_agg(\"trackSlug\") AS \"trackSlug\",\n                        array_agg(\"moduleSlug\") AS \"moduleSlug\", array_agg(status) AS state,\n                        array_agg(score) AS \"score: Vec<Option<i32>>\",\n                        array_agg(\"completedAt\") AS \"completedAt: Vec<Option<Date>>\",\n                        array_agg(\"createdAt\") AS \"createdAt: Vec<Date>\",\n                        array_agg(\"updatedAt\") AS \"updatedAt: Vec<Date>\"\n                 FROM \"PathwayMilestone\"\n                 WHERE $7 AND c.n = 1 AND \"userId\" = ANY(ARRAY(SELECT \"userId\" FROM trusted))\n                   AND \"updatedAt\" >= (SELECT min(\"acceptedAt\") FROM trusted)) m\n               ORDER BY c.n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cohort",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "cohortName",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "band",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "band"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sitePartner",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "sitePartner"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "startDate: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "startDate"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "endDate: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "endDate"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "cohortStatus",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"PathwayCohort\"",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "trackIds!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "id",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "userId",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "status",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "enrolledAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "acceptedAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "source",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "snapshot: Vec<Option<Json>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "name",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "email: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 17,
+        "name": "ageBand: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 18,
+        "name": "onboarding: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 19,
+        "name": "mark",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 20,
+        "name": "whose",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 21,
+        "name": "trackSlug",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 22,
+        "name": "moduleSlug",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 23,
+        "name": "state",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 24,
+        "name": "score: Vec<Option<i32>>",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 25,
+        "name": "completedAt: Vec<Option<Date>>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 26,
+        "name": "createdAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 27,
+        "name": "updatedAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Bool",
+        "Text",
+        "Int4",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d2d429fb2383fd80630ee8a4118ba59670d28bb6b6e528680e14b3200a278618"
+}

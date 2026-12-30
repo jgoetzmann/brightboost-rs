@@ -1,0 +1,96 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT chosen.id AS template, t.title AS \"title?\", r.students, r.names, b.*\n           FROM \"Course\" c\n           CROSS JOIN LATERAL (\n             SELECT COALESCE($3::text, (SELECT \"templateId\" FROM \"BenchmarkAssignment\"\n                                        WHERE \"courseId\" = c.id\n                                        ORDER BY \"createdAt\" DESC LIMIT 1)) AS id) chosen\n           LEFT JOIN \"BenchmarkTemplate\" t ON t.id = chosen.id\n           CROSS JOIN LATERAL (\n             SELECT array_agg(e.\"studentId\") AS students, array_agg(s.name) AS names\n             FROM \"Enrollment\" e CROSS JOIN LATERAL (\n               SELECT name FROM \"User\" WHERE id = e.\"studentId\" OFFSET 0) s\n             WHERE e.\"courseId\" = c.id) r\n           CROSS JOIN LATERAL (\n             SELECT array_agg(a.id) AS assignment, array_agg(a.kind = 'PRE') AS before,\n                    array_agg(t.\"studentId\") AS \"student: Vec<Option<String>>\",\n                    array_agg(t.score) AS \"score: Vec<Option<i32>>\",\n                    array_agg(t.\"totalQuestions\") AS \"total: Vec<Option<i32>>\",\n                    array_agg(t.answers) AS \"answers: Vec<Option<Json>>\"\n             FROM \"BenchmarkAssignment\" a\n             LEFT JOIN LATERAL (\n               SELECT \"studentId\", score, \"totalQuestions\", answers::text\n               FROM \"BenchmarkAttempt\" WHERE \"assignmentId\" = a.id OFFSET 0) t ON true\n             WHERE a.\"courseId\" = c.id AND a.\"templateId\" = chosen.id) b\n           WHERE c.id = $1 AND c.\"teacherId\" = $2 AND ($6 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $2 AND role = $4 AND \"sessionVersion\" = $5))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "template",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "title?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "\"BenchmarkTemplate\"",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "students",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "names",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "assignment",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "before",
+        "type_info": "BoolArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "student: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "score: Vec<Option<i32>>",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "total: Vec<Option<i32>>",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "answers: Vec<Option<Json>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "5da787b22bad10ba6bdcfb2afd276b432305a4ace0f0be7705fafff7d5b27d38"
+}

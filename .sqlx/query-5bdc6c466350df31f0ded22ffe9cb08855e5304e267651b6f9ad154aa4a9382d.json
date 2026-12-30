@@ -1,0 +1,96 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT $4 OR EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2\n                                AND \"sessionVersion\" = $3) AS \"live!\",\n                  array_agg(id) AS id, array_agg(\"gameKey\") AS \"gameKey\",\n                  array_agg(\"bestScore\") AS \"bestScore\", array_agg(\"lastScore\") AS \"lastScore\",\n                  array_agg(\"bestStreak\") AS \"bestStreak\",\n                  array_agg(\"bestRoundsCompleted\") AS \"bestRoundsCompleted\",\n                  array_agg(\"playCount\") AS \"playCount\",\n                  array_agg(\"firstPlayedAt\") AS \"firstPlayedAt: Vec<Date>\",\n                  array_agg(\"lastPlayedAt\") AS \"lastPlayedAt: Vec<Date>\",\n                  array_agg(meta::text) AS \"meta: Vec<Option<Json>>\"\n           FROM (SELECT * FROM \"GamePersonalBest\" WHERE \"studentId\" = $1\n                 ORDER BY \"lastPlayedAt\" DESC) b",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "live!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "gameKey",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "bestScore",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "lastScore",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "bestStreak",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "bestRoundsCompleted",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "playCount",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "firstPlayedAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "lastPlayedAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "meta: Vec<Option<Json>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "5bdc6c466350df31f0ded22ffe9cb08855e5304e267651b6f9ad154aa4a9382d"
+}

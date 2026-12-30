@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT $5 OR EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND role = $3\n                                AND \"sessionVersion\" = $4) AS \"live!\",\n                  array_agg(id) AS id, array_agg(\"labSlug\") AS \"labSlug\",\n                  array_agg(mode) AS \"mode: Vec<Option<String>>\", array_agg(score) AS score,\n                  array_agg(\"hintsUsed\") AS \"hintsUsed\",\n                  array_agg(output::text) AS \"output: Vec<Option<Json>>\",\n                  array_agg(\"completedAt\") AS \"completedAt: Vec<Date>\",\n                  array_agg(\"createdAt\") AS \"createdAt: Vec<Date>\"\n           FROM (SELECT * FROM \"PathwayLabAttempt\" WHERE \"userId\" = $1\n                 ORDER BY \"completedAt\" DESC LIMIT $2) a",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "live!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "labSlug",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "mode: Vec<Option<String>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "score",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "hintsUsed",
+        "type_info": "Int4Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "output: Vec<Option<Json>>",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "completedAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "createdAt: Vec<Date>",
+        "type_info": "TimestampArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "672783889dbe30c50985defd80cd5b6639e8edc2b3f356ae61b37f85ebdb57ad"
+}

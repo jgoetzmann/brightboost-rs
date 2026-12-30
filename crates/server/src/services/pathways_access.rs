@@ -13,7 +13,7 @@ use std::sync::LazyLock;
 use aws_lc_rs::digest;
 use serde::Serialize;
 
-use crate::db::{Date, Db, Json};
+use crate::db::{Date, Db, Json, rows};
 use crate::http::reply::{Stop, refuse};
 use crate::http::route::Req;
 use crate::js::{self, Js};
@@ -125,22 +125,74 @@ pub struct Scope {
 impl Scope {
     /// Every cohort of the signed-in facilitator.
     pub async fn of_facilitator(req: &Req) -> Result<Self, Stop> {
-        Self::load(req, None, false).await
+        Ok(Self::load(req, None, None).await?.0)
+    }
+
+    /// Every cohort of the facilitator, or the path's, with [`Mark`]s for each
+    /// learner in one statement: all that counts and averages need, without the
+    /// work itself.
+    pub async fn with_marks(
+        req: &Req,
+        cohort: Option<&str>,
+    ) -> Result<(Self, Vec<Vec<Mark>>), Stop> {
+        let (scope, rows) = Self::load(req, cohort, Some(More::Marks)).await?;
+        let marks = scope.admit(rows, |row, since| {
+            let mut mark = Mark {
+                id: row.mark,
+                trackSlug: row.trackSlug,
+                moduleSlug: row.moduleSlug,
+                status: row.state,
+                score: row.score,
+                completedAt: row.completedAt,
+                updatedAt: row.updatedAt,
+            };
+            if row.createdAt < since {
+                let Mark {
+                    status,
+                    score,
+                    completedAt,
+                    ..
+                } = &mut mark;
+                withhold(status, score, completedAt, since);
+            }
+            mark
+        });
+        Ok((scope, marks))
     }
 
     /// The cohort in the path's `:id`, if it is the facilitator's.
     pub async fn of_cohort(req: &Req) -> Result<Self, Stop> {
-        Self::load(req, Some(req.params.get("id")), false).await
+        Ok(Self::load(req, Some(req.params.get("id")), None).await?.0)
     }
 
     pub async fn of_cohort_with_onboarding(req: &Req) -> Result<Self, Stop> {
-        Self::load(req, Some(req.params.get("id")), true).await
+        let id = Some(req.params.get("id"));
+        Ok(Self::load(req, id, Some(More::Onboarding)).await?.0)
     }
 
-    async fn load(req: &Req, cohort: Option<&str>, onboarding: bool) -> Result<Self, Stop> {
+    async fn load(
+        req: &Req,
+        cohort: Option<&str>,
+        more: Option<More>,
+    ) -> Result<(Self, Vec<MarkRow>), Stop> {
+        struct Trusted {
+            id: String,
+            userId: String,
+            status: String,
+            enrolledAt: Date,
+            acceptedAt: Date,
+            source: String,
+            snapshot: Option<Json>,
+            name: String,
+            email: Option<String>,
+            ageBand: Option<String>,
+            onboarding: Option<String>,
+        }
         let only = cohort.map(|id| vec![id.to_owned()]);
         // Rows without an order of their own come in the order they are read, so
         // each table is read by the predicate Node reads it by, and numbered.
+        // The milestones come with the first cohort; [`Scope::admit`] drops those of
+        // learners who share nothing.
         // It joins the caller's account: a row is also the word that the session
         // is live, and without one the pipeline asks.
         let me = req.user()?;
@@ -155,29 +207,45 @@ impl Scope {
                  SELECT *, row_number() OVER () AS n FROM "PathwayEnrollment"
                  WHERE status IN ('active', 'completed') AND "acceptedAt" IS NOT NULL
                    AND "cohortId" = ANY(COALESCE($2, ARRAY(SELECT id FROM mine))))
-               SELECT c.id AS "id?", c.name AS "name?", c.band AS "band?", c."sitePartner",
+               SELECT c.id AS cohort, c.name AS "cohortName", c.band, c."sitePartner",
                       c."startDate" AS "startDate: Date", c."endDate" AS "endDate: Date",
-                      c.status AS "status?", c."trackIds" AS "trackIds?",
-                      e.id AS "enrollment?", e."userId" AS "userId?", e.status AS "enrolled?",
-                      e."enrolledAt" AS "enrolledAt?: Date", e."acceptedAt" AS "acceptedAt?: Date",
-                      e.source AS "source?", e."trackBoundaries"::text AS "snapshot?: Json",
-                      u.name AS "learner?", u.email AS "email?", u."ageBand" AS "ageBand?",
-                      CASE WHEN o."completedAt" IS NOT NULL THEN 'completed'
-                           WHEN o."avatarChosen" OR o."skillsTourViewed" THEN 'in_progress'
-                      END AS "onboarding?"
-               FROM (SELECT m.n AS cohort, t.*,
-                            row_number() OVER (PARTITION BY m.n ORDER BY t.n) AS nth
-                     FROM mine m LEFT JOIN trusted t ON t."cohortId" = m.id) e
-               LEFT JOIN mine c ON c.n = e.cohort AND e.nth = 1
-               LEFT JOIN "User" u ON u.id = e."userId"
-               LEFT JOIN "PathwayOnboarding" o ON $3 AND o."userId" = e."userId"
-               ORDER BY e.cohort, e.nth"#,
+                      c.status AS "cohortStatus", COALESCE(c."trackIds", '{}') AS "trackIds!",
+                      e.*, m.*
+               FROM mine c, LATERAL (
+                 SELECT array_agg(e.id) AS id, array_agg("userId") AS "userId",
+                        array_agg(status) AS status,
+                        array_agg("enrolledAt") AS "enrolledAt: Vec<Date>",
+                        array_agg("acceptedAt") AS "acceptedAt: Vec<Date>",
+                        array_agg(source) AS source,
+                        array_agg("trackBoundaries"::text) AS "snapshot: Vec<Option<Json>>",
+                        array_agg(name) AS name, array_agg(email) AS "email: Vec<Option<String>>",
+                        array_agg("ageBand") AS "ageBand: Vec<Option<String>>",
+                        array_agg(onboarding) AS "onboarding: Vec<Option<String>>"
+                 FROM (SELECT t.*, u.name, u.email, u."ageBand",
+                              CASE WHEN o."completedAt" IS NOT NULL THEN 'completed'
+                                   WHEN o."avatarChosen" OR o."skillsTourViewed" THEN 'in_progress'
+                              END AS onboarding
+                       FROM trusted t JOIN "User" u ON u.id = t."userId"
+                       LEFT JOIN "PathwayOnboarding" o ON $3 AND o."userId" = t."userId"
+                       WHERE t."cohortId" = c.id ORDER BY t.n) e) e, LATERAL (
+                 SELECT array_agg(id) AS mark, array_agg("userId") AS whose,
+                        array_agg("trackSlug") AS "trackSlug",
+                        array_agg("moduleSlug") AS "moduleSlug", array_agg(status) AS state,
+                        array_agg(score) AS "score: Vec<Option<i32>>",
+                        array_agg("completedAt") AS "completedAt: Vec<Option<Date>>",
+                        array_agg("createdAt") AS "createdAt: Vec<Date>",
+                        array_agg("updatedAt") AS "updatedAt: Vec<Date>"
+                 FROM "PathwayMilestone"
+                 WHERE $7 AND c.n = 1 AND "userId" = ANY(ARRAY(SELECT "userId" FROM trusted))
+                   AND "updatedAt" >= (SELECT min("acceptedAt") FROM trusted)) m
+               ORDER BY c.n"#,
             me.id,
             only.as_deref(),
-            onboarding,
+            more == Some(More::Onboarding),
             me.role.as_str(),
             me.version,
-            req.session.is_settled()
+            req.session.is_settled(),
+            more == Some(More::Marks)
         )
         .fetch_all(&req.app.db)
         .await?;
@@ -187,71 +255,67 @@ impl Scope {
         if cohort.is_some() && rows.is_empty() {
             return refuse(404, NO_COHORT);
         }
-        let mut scope = Self::default();
+        let (mut scope, mut marks) = (Self::default(), Vec::new());
         let mut index: HashMap<String, usize> = HashMap::new();
         for row in rows {
-            // Its columns come once, with its first enrollment.
-            if let (Some(id), Some(name), Some(band), Some(status)) =
-                (row.id, row.name, row.band, row.status)
-            {
-                scope.cohorts.push(Cohort {
-                    id,
-                    name,
-                    band,
-                    sitePartner: row.sitePartner,
-                    startDate: row.startDate,
-                    endDate: row.endDate,
-                    status,
-                    trackIds: row.trackIds.unwrap_or_default(),
-                });
-            }
-            let cohort = scope.cohorts.len() - 1;
-            let (Some(id), Some(userId), Some(status), Some(enrolledAt), Some(acceptedAt)) = (
-                row.enrollment,
-                row.userId,
-                row.enrolled,
-                row.enrolledAt,
-                row.acceptedAt,
-            ) else {
-                continue;
-            };
-            let snapshot = row.snapshot.map(|text| text.value());
-            let tracks = &scope.cohorts[cohort].trackIds;
-            let mut shared = boundaries(tracks, acceptedAt, snapshot.as_ref()).peekable();
-            if shared.peek().is_none() {
-                continue;
-            }
-            let learner = *index.entry(userId).or_insert_with_key(|id| {
-                scope.learners.push(Learner {
-                    id: id.clone(),
-                    name: row.learner.unwrap_or_default(),
-                    email: row.email,
-                    ageBand: row.ageBand,
-                    since: acceptedAt,
-                    tracks: Vec::new(),
-                });
-                scope.learners.len() - 1
+            let cohort = scope.cohorts.len();
+            let tracks = &row.trackIds;
+            let trusted = rows!(row => Trusted {
+                id, userId, status, enrolledAt, acceptedAt, source, snapshot, name, email, ageBand,
+                onboarding
             });
-            let known = &mut scope.learners[learner];
-            known.since = known.since.min(acceptedAt);
-            for (track, since) in shared {
-                match known.tracks.iter_mut().find(|(name, _)| name == track) {
-                    Some((_, earliest)) => *earliest = since.min(*earliest),
-                    None => known.tracks.push((track.to_owned(), since)),
+            for trusted in trusted {
+                let acceptedAt = trusted.acceptedAt;
+                let snapshot = trusted.snapshot.map(|text| text.value());
+                let mut shared = boundaries(tracks, acceptedAt, snapshot.as_ref()).peekable();
+                if shared.peek().is_none() {
+                    continue;
                 }
+                let learner = *index.entry(trusted.userId).or_insert_with_key(|id| {
+                    scope.learners.push(Learner {
+                        id: id.clone(),
+                        name: trusted.name,
+                        email: trusted.email,
+                        ageBand: trusted.ageBand,
+                        since: acceptedAt,
+                        tracks: Vec::new(),
+                    });
+                    scope.learners.len() - 1
+                });
+                let known = &mut scope.learners[learner];
+                known.since = known.since.min(acceptedAt);
+                for (track, since) in shared {
+                    match known.tracks.iter_mut().find(|(name, _)| name == track) {
+                        Some((_, earliest)) => *earliest = since.min(*earliest),
+                        None => known.tracks.push((track.to_owned(), since)),
+                    }
+                }
+                scope.enrollments.push(Enrollment {
+                    id: trusted.id,
+                    cohort,
+                    learner,
+                    status: trusted.status,
+                    enrolledAt: trusted.enrolledAt,
+                    acceptedAt,
+                    source: trusted.source,
+                    onboarding: trusted.onboarding,
+                });
             }
-            scope.enrollments.push(Enrollment {
-                id,
-                cohort,
-                learner,
-                status,
-                enrolledAt,
-                acceptedAt,
-                source: row.source.unwrap_or_default(),
-                onboarding: row.onboarding,
+            marks.extend(rows!(row => MarkRow {
+                mark, whose, trackSlug, moduleSlug, state, score, completedAt, createdAt, updatedAt
+            }));
+            scope.cohorts.push(Cohort {
+                id: row.cohort,
+                name: row.cohortName,
+                band: row.band,
+                sitePartner: row.sitePartner,
+                startDate: row.startDate,
+                endDate: row.endDate,
+                status: row.cohortStatus,
+                trackIds: row.trackIds,
             });
         }
-        Ok(scope)
+        Ok((scope, marks))
     }
 
     /// Where the learner is in [`Scope::learners`], if they share anything.
@@ -266,7 +330,11 @@ impl Scope {
 
     /// Sorts what was read into one list per learner and drops what no
     /// relationship admits. The rest goes to `show` with its boundary.
-    fn admit<R: Touched, T>(&self, rows: Vec<R>, show: impl Fn(R, Date) -> T) -> Vec<Vec<T>> {
+    fn admit<R: Touched, T>(
+        &self,
+        rows: impl IntoIterator<Item = R>,
+        show: impl Fn(R, Date) -> T,
+    ) -> Vec<Vec<T>> {
         let index: HashMap<&str, usize> = self
             .learners
             .iter()
@@ -296,66 +364,6 @@ impl Scope {
         self.learners.iter().map(|l| l.since).min()
     }
 
-    /// Per learner, how far each visible milestone got: all that counts and
-    /// averages need, without the work itself.
-    pub async fn marks(&self, db: &Db) -> Result<Vec<Vec<Mark>>, sqlx::Error> {
-        struct Row {
-            id: String,
-            userId: String,
-            trackSlug: String,
-            moduleSlug: String,
-            status: String,
-            score: Option<i32>,
-            completedAt: Option<Date>,
-            createdAt: Date,
-            updatedAt: Date,
-        }
-        impl Touched for Row {
-            fn about(&self) -> About<'_> {
-                About {
-                    learner: &self.userId,
-                    track: &self.trackSlug,
-                    createdAt: self.createdAt,
-                    updatedAt: self.updatedAt,
-                }
-            }
-        }
-        let Some(earliest) = self.earliest() else {
-            return Ok(Vec::new());
-        };
-        let rows = sqlx::query_as!(
-            Row,
-            r#"SELECT id, "userId", "trackSlug", "moduleSlug", status, score,
-                      "completedAt" AS "completedAt: Date", "createdAt" AS "createdAt: Date",
-                      "updatedAt" AS "updatedAt: Date"
-               FROM "PathwayMilestone" WHERE "userId" = ANY($1) AND "updatedAt" >= $2"#,
-            &self.learner_ids(),
-            earliest.0
-        )
-        .fetch_all(db)
-        .await?;
-        Ok(self.admit(rows, |row, since| {
-            let mut mark = Mark {
-                id: row.id,
-                trackSlug: row.trackSlug,
-                moduleSlug: row.moduleSlug,
-                status: row.status,
-                score: row.score,
-                completedAt: row.completedAt,
-                updatedAt: row.updatedAt,
-            };
-            if row.createdAt < since {
-                withhold(
-                    &mut mark.status,
-                    &mut mark.score,
-                    &mut mark.completedAt,
-                    since,
-                );
-            }
-            mark
-        }))
-    }
-
     /// Per learner, their visible milestones in full.
     pub async fn milestones(
         &self,
@@ -378,84 +386,101 @@ impl Scope {
         //
         // One learner's rows are picked after they are numbered: which index
         // the scan takes, and so their order, depends on whom it looks for.
-        let rows = sqlx::query!(
-            r#"SELECT m.id, m."userId", m."trackSlug", m."moduleSlug", m.status, m.score,
-                      m."completedAt" AS "completedAt: Date", m.artifacts::text AS "artifacts: Json",
-                      m."createdAt" AS "createdAt: Date", m."updatedAt" AS "updatedAt: Date",
-                      m."hookCompleted", m."readingCompleted", m."lessonCompleted",
-                      m."practiceCompleted", m."homeworkSubmitted", m."homeworkResponse",
-                      m."quizCompleted", m."quizScore", m."timeSpentMinutes",
-                      p.hook AS "hook?: Date", p.reading AS "reading?: Date",
-                      p.lesson AS "lesson?: Date", p.practice AS "practice?: Date",
-                      p.homework AS "homework?: Date", p.quiz AS "quiz?: Date",
-                      p.answer AS "answer?: Date"
-               FROM (SELECT *, row_number() OVER () AS n FROM "PathwayMilestone"
-                     WHERE "userId" = ANY($1) AND "updatedAt" >= $2
-                       AND ($4::text[] IS NULL OR id = ANY($4))) m
-               LEFT JOIN LATERAL (
-                 SELECT max("createdAt") FILTER (WHERE section = '"hook"') AS hook,
-                        max("createdAt") FILTER (WHERE section = '"reading"') AS reading,
-                        max("createdAt") FILTER (WHERE section = '"lesson"') AS lesson,
-                        max("createdAt") FILTER (WHERE section = '"practice"') AS practice,
-                        max("createdAt") FILTER (WHERE section = '"homework"') AS homework,
-                        max("createdAt") FILTER (WHERE source = 'quiz') AS quiz,
-                        max("createdAt") FILTER (WHERE source = 'homework') AS answer
-                 FROM (SELECT source, "createdAt",
-                              CASE WHEN source = 'section' THEN metadata->'section' END AS section
-                       FROM "PathwayXpEvent"
-                       WHERE m."createdAt" < $5 AND "userId" = m."userId"
-                         AND source IN ('section', 'quiz', 'homework')
-                         AND "sourceRefId" = m."moduleSlug"
-                         AND metadata->'trackSlug' = to_jsonb(m."trackSlug")) e) p ON true
-               WHERE $3::text IS NULL OR m."userId" = $3
-               ORDER BY m.n"#,
+        let found = sqlx::query!(
+            r#"SELECT array_agg(id) AS id, array_agg("userId") AS "userId",
+                      array_agg("trackSlug") AS "trackSlug",
+                      array_agg("moduleSlug") AS "moduleSlug", array_agg(status) AS status,
+                      array_agg(score) AS "score: Vec<Option<i32>>",
+                      array_agg("completedAt") AS "completedAt: Vec<Option<Date>>",
+                      array_agg(artifacts::text) AS "artifacts: Vec<Option<Json>>",
+                      array_agg("createdAt") AS "createdAt: Vec<Option<Date>>",
+                      array_agg("updatedAt") AS "updatedAt: Vec<Date>",
+                      array_agg("hookCompleted") AS "hookCompleted",
+                      array_agg("readingCompleted") AS "readingCompleted",
+                      array_agg("lessonCompleted") AS "lessonCompleted",
+                      array_agg("practiceCompleted") AS "practiceCompleted",
+                      array_agg("homeworkSubmitted") AS "homeworkSubmitted",
+                      array_agg("homeworkResponse") AS "homeworkResponse: Vec<Option<String>>",
+                      array_agg("quizCompleted") AS "quizCompleted",
+                      array_agg("quizScore") AS "quizScore: Vec<Option<i32>>",
+                      array_agg("timeSpentMinutes") AS "timeSpentMinutes: Vec<Option<i32>>",
+                      array_agg(hook) AS "hook: Vec<Option<Date>>",
+                      array_agg(reading) AS "reading: Vec<Option<Date>>",
+                      array_agg(lesson) AS "lesson: Vec<Option<Date>>",
+                      array_agg(practice) AS "practice: Vec<Option<Date>>",
+                      array_agg(homework) AS "homework: Vec<Option<Date>>",
+                      array_agg(quiz) AS "quiz: Vec<Option<Date>>",
+                      array_agg(answer) AS "answer: Vec<Option<Date>>"
+               FROM (SELECT m.*, p.*
+                     FROM (SELECT *, row_number() OVER () AS n FROM "PathwayMilestone"
+                           WHERE "userId" = ANY($1) AND "updatedAt" >= $2
+                             AND ($4::text[] IS NULL OR id = ANY($4))) m
+                     LEFT JOIN LATERAL (
+                       SELECT max("createdAt") FILTER (WHERE section = '"hook"') AS hook,
+                              max("createdAt") FILTER (WHERE section = '"reading"') AS reading,
+                              max("createdAt") FILTER (WHERE section = '"lesson"') AS lesson,
+                              max("createdAt") FILTER (WHERE section = '"practice"') AS practice,
+                              max("createdAt") FILTER (WHERE section = '"homework"') AS homework,
+                              max("createdAt") FILTER (WHERE source = 'quiz') AS quiz,
+                              max("createdAt") FILTER (WHERE source = 'homework') AS answer
+                       FROM (SELECT source, "createdAt",
+                                    CASE WHEN source = 'section' THEN metadata->'section' END AS section
+                             FROM "PathwayXpEvent"
+                             WHERE m."createdAt" < $5 AND "userId" = m."userId"
+                               AND source IN ('section', 'quiz', 'homework')
+                               AND "sourceRefId" = m."moduleSlug"
+                               AND metadata->'trackSlug' = to_jsonb(m."trackSlug")) e) p ON true
+                     WHERE $3::text IS NULL OR m."userId" = $3
+                     ORDER BY m.n) m"#,
             &self.learner_ids(),
             earliest.0,
             learner,
             ids,
             latest.0
         )
-        .fetch_all(db)
+        .fetch_one(db)
         .await?;
-        let rows: Vec<(Milestone, Proof)> = rows
-            .into_iter()
-            .map(|row| {
-                let milestone = Milestone {
-                    id: row.id,
-                    userId: row.userId,
-                    trackSlug: row.trackSlug,
-                    moduleSlug: row.moduleSlug,
-                    status: row.status,
-                    score: row.score,
-                    completedAt: row.completedAt,
-                    artifacts: row.artifacts,
-                    createdAt: Some(row.createdAt),
-                    updatedAt: row.updatedAt,
-                    hookCompleted: row.hookCompleted,
-                    readingCompleted: row.readingCompleted,
-                    lessonCompleted: row.lessonCompleted,
-                    practiceCompleted: row.practiceCompleted,
-                    homeworkSubmitted: row.homeworkSubmitted,
-                    homeworkResponse: row.homeworkResponse,
-                    quizCompleted: row.quizCompleted,
-                    quizScore: row.quizScore,
-                    timeSpentMinutes: Some(row.timeSpentMinutes),
-                };
-                let proof = Proof {
-                    hook: row.hook,
-                    reading: row.reading,
-                    lesson: row.lesson,
-                    practice: row.practice,
-                    homework: row.homework,
-                    quiz: row.quiz,
-                    answer: row.answer,
-                };
-                (milestone, proof)
-            })
-            .collect();
+        let milestones = rows!(found => Milestone {
+            id, userId, trackSlug, moduleSlug, status, score, completedAt, artifacts, createdAt,
+            updatedAt, hookCompleted, readingCompleted, lessonCompleted, practiceCompleted,
+            homeworkSubmitted, homeworkResponse, quizCompleted, quizScore, timeSpentMinutes
+        });
+        let proofs =
+            rows!(found => Proof { hook, reading, lesson, practice, homework, quiz, answer });
+        let rows = milestones.zip(proofs);
         Ok(self.admit(rows, |(milestone, proof), since| {
             milestone.shown_since(since, &proof)
         }))
+    }
+}
+
+/// What a scope is loaded with.
+#[derive(Clone, Copy, PartialEq)]
+enum More {
+    Onboarding,
+    Marks,
+}
+
+struct MarkRow {
+    mark: String,
+    whose: String,
+    trackSlug: String,
+    moduleSlug: String,
+    state: String,
+    score: Option<i32>,
+    completedAt: Option<Date>,
+    createdAt: Date,
+    updatedAt: Date,
+}
+
+impl Touched for MarkRow {
+    fn about(&self) -> About<'_> {
+        About {
+            learner: &self.whose,
+            track: &self.trackSlug,
+            createdAt: self.createdAt,
+            updatedAt: self.updatedAt,
+        }
     }
 }
 

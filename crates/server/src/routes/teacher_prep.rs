@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use crate::auth::Role;
 use crate::db::{Date, Json, cuid};
+use crate::http::encode::Opening;
 use crate::http::reply::{Answer, OrFail, Reply, refuse};
 use crate::http::route::{Req, Route, get, put};
 use crate::js::{self, Js, Obj};
@@ -26,8 +27,8 @@ pub fn routes() -> Vec<Route> {
 /// A module's answer up to where the teacher's checklist goes.
 struct Guide {
     slug: String,
-    english: Vec<u8>,
-    spanish: Vec<u8>,
+    english: Opening,
+    spanish: Opening,
 }
 
 static GUIDES: LazyLock<Vec<Guide>> = LazyLock::new(|| {
@@ -50,7 +51,7 @@ static GUIDES: LazyLock<Vec<Guide>> = LazyLock::new(|| {
         let mut text = js::stringify(&out);
         text.pop();
         text.extend_from_slice(b",\"checklist\":");
-        text
+        Opening::new(text)
     };
     let guides = guides.into_iter().flat_map(Obj::iter);
     guides
@@ -73,25 +74,32 @@ async fn guide(req: Req) -> Answer {
     let Some(guide) = GUIDES.iter().find(|guide| guide.slug == slug) else {
         return refuse(404, "No prep data found for this module");
     };
-    let checklist = sqlx::query_as!(
-        Checklist,
-        r#"SELECT items::text AS "items!: Json", "completedAt" AS "completedAt: Date"
-           FROM "TeacherPrepChecklist" WHERE "teacherId" = $1 AND "moduleSlug" = $2"#,
-        req.user()?.id,
-        slug
+    let user = req.user()?;
+    let found = sqlx::query!(
+        r#"SELECT me.live AS "live!", c.items::text AS "items?: Json",
+                  c."completedAt" AS "completedAt?: Date"
+           FROM (SELECT $5 OR EXISTS (
+                   SELECT 1 FROM "User" WHERE id = $1 AND role = $3 AND "sessionVersion" = $4)
+                 AS live) me
+           LEFT JOIN "TeacherPrepChecklist" c ON c."teacherId" = $1 AND c."moduleSlug" = $2"#,
+        user.id,
+        slug,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
-    .fetch_optional(&req.app.db);
-    let checklist = req
-        .beside_session(checklist)
-        .await?
-        .or_fail("Failed to fetch prep data")?;
-    let mut body = match req.query_str("lang") {
-        Some("es") => guide.spanish.clone(),
-        _ => guide.english.clone(),
+    .fetch_one(&req.app.db);
+    let found = req.proven_by(found, |found| found.live).await;
+    let found = found.or_fail("Failed to fetch prep data")?;
+    let checklist = found.items.map(|items| Checklist {
+        items,
+        completedAt: found.completedAt,
+    });
+    let start = match req.query_str("lang") {
+        Some("es") => &guide.spanish,
+        _ => &guide.english,
     };
-    body.extend_from_slice(&js::stringify(&checklist));
-    body.push(b'}');
-    Ok(Reply::json_bytes(200, body))
+    Ok(Reply::opened(start, &checklist))
 }
 
 /// Stores what is ticked. A list without items counts as done.
@@ -155,26 +163,26 @@ async fn list(req: Req) -> Answer {
         hasPrep: bool,
         checklist: Option<Checklist>,
     }
-    let checklists = sqlx::query!(
-        r#"SELECT "moduleSlug", items::text AS "items!: Json", "completedAt" AS "completedAt: Date"
+    let user = req.user()?;
+    let found = sqlx::query!(
+        r#"SELECT $4 OR EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $2
+                                AND "sessionVersion" = $3) AS "live!",
+                  COALESCE(array_agg("moduleSlug"), '{}') AS "slugs!",
+                  COALESCE(array_agg(items::text), '{}') AS "items!: Vec<Json>",
+                  COALESCE(array_agg("completedAt"), '{}') AS "completions!: Vec<Option<Date>>"
            FROM "TeacherPrepChecklist" WHERE "teacherId" = $1"#,
-        req.user()?.id
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
     )
-    .fetch_all(&req.app.db);
-    let checklists = req
-        .beside_session(checklists)
-        .await?
-        .or_fail("Failed to fetch prep list")?;
-    let mut checklists: HashMap<String, Checklist> = checklists
-        .into_iter()
-        .map(|row| {
-            let checklist = Checklist {
-                items: row.items,
-                completedAt: row.completedAt,
-            };
-            (row.moduleSlug, checklist)
-        })
-        .collect();
+    .fetch_one(&req.app.db);
+    let found = req.proven_by(found, |found| found.live).await;
+    let found = found.or_fail("Failed to fetch prep list")?;
+    let checklists = found.items.into_iter().zip(found.completions);
+    let checklists = checklists.map(|(items, completedAt)| Checklist { items, completedAt });
+    let mut checklists: HashMap<String, Checklist> =
+        found.slugs.into_iter().zip(checklists).collect();
     let modules = GUIDES.iter().map(|guide| Module {
         moduleSlug: &guide.slug,
         hasPrep: true,
@@ -193,7 +201,7 @@ mod tests {
         assert_eq!(GUIDES.len(), MODULES);
         for guide in GUIDES.iter() {
             for (text, language) in [(&guide.english, "en"), (&guide.spanish, "es")] {
-                let text = String::from_utf8_lossy(text);
+                let text = String::from_utf8_lossy(&text.text);
                 assert!(text.contains(&format!("\"guideLanguage\":\"{language}\"")));
                 assert!(text.contains("\"pacingGuide\":[{"), "{}", guide.slug);
                 assert!(text.ends_with(",\"checklist\":"));

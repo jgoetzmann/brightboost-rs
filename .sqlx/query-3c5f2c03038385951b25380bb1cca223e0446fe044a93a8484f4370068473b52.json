@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT me.live AS \"live!\", c.items::text AS \"items?: Json\",\n                  c.\"completedAt\" AS \"completedAt?: Date\"\n           FROM (SELECT $5 OR EXISTS (\n                   SELECT 1 FROM \"User\" WHERE id = $1 AND role = $3 AND \"sessionVersion\" = $4)\n                 AS live) me\n           LEFT JOIN \"TeacherPrepChecklist\" c ON c.\"teacherId\" = $1 AND c.\"moduleSlug\" = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "live!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "items?: Json",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "completedAt?: Date",
+        "type_info": "Timestamp",
+        "origin": {
+          "Table": {
+            "table": "\"TeacherPrepChecklist\"",
+            "name": "completedAt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "3c5f2c03038385951b25380bb1cca223e0446fe044a93a8484f4370068473b52"
+}

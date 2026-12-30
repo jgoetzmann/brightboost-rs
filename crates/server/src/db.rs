@@ -476,6 +476,19 @@ impl Serialize for Json {
     }
 }
 
+/// The rows of a statement that brings one array for each column, which decodes in
+/// half the time of row after row: `rows!(found => Row { id, name })`. What is
+/// the same in every row follows a semicolon.
+macro_rules! rows {
+    ($found:ident => $row:ident { $($column:ident),* $(; $($field:ident: $value:expr),*)? }) => {{
+        $(let mut $column = $found.$column.unwrap_or_default().into_iter();)*
+        std::iter::from_fn(move || {
+            Some($row { $($column: $column.next()?,)* $($($field: $value,)*)? })
+        })
+    }};
+}
+pub(crate) use rows;
+
 /// Prisma's `cuid()`: `c`, the time, a counter, a fingerprint and randomness.
 pub fn cuid() -> String {
     const BASE: u32 = 36;

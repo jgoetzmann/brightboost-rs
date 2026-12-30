@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2\n                          AND \"sessionVersion\" = $3) AS \"live!\",\n                  COALESCE(array_agg(id), '{}') AS \"ids!\",\n                  COALESCE(array_agg(\"moduleSlug\"), '{}') AS \"modules!\",\n                  COALESCE(array_agg(\"lessonId\"), '{}') AS \"lessons!: Vec<Option<String>>\",\n                  COALESCE(array_agg(\"activityId\"), '{}') AS \"activities!\",\n                  COALESCE(array_agg(status::text), '{}') AS \"statuses!\",\n                  COALESCE(array_agg(\"timeSpentS\"), '{}') AS \"seconds!\",\n                  COALESCE(array_agg(\"updatedAt\"), '{}') AS \"updates!: Vec<Date>\"\n           FROM \"Progress\" WHERE \"studentId\" = $1",
+  "query": "SELECT EXISTS (SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2\n                          AND \"sessionVersion\" = $3) AS \"live!\",\n                  array_agg(id) AS id, array_agg(\"moduleSlug\") AS \"moduleSlug\",\n                  array_agg(\"lessonId\") AS \"lessonId: Vec<Option<String>>\",\n                  array_agg(\"activityId\") AS \"activityId\", array_agg(status::text) AS status,\n                  array_agg(\"timeSpentS\") AS \"timeSpentS\",\n                  array_agg(\"updatedAt\") AS \"updatedAt: Vec<Date>\"\n           FROM \"Progress\" WHERE \"studentId\" = $1",
   "describe": {
     "columns": [
       {
@@ -11,43 +11,43 @@
       },
       {
         "ordinal": 1,
-        "name": "ids!",
+        "name": "id",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
         "ordinal": 2,
-        "name": "modules!",
+        "name": "moduleSlug",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
         "ordinal": 3,
-        "name": "lessons!: Vec<Option<String>>",
+        "name": "lessonId: Vec<Option<String>>",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
         "ordinal": 4,
-        "name": "activities!",
+        "name": "activityId",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
         "ordinal": 5,
-        "name": "statuses!",
+        "name": "status",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
         "ordinal": 6,
-        "name": "seconds!",
+        "name": "timeSpentS",
         "type_info": "Int4Array",
         "origin": "Expression"
       },
       {
         "ordinal": 7,
-        "name": "updates!: Vec<Date>",
+        "name": "updatedAt: Vec<Date>",
         "type_info": "TimestampArray",
         "origin": "Expression"
       }
@@ -70,5 +70,5 @@
       null
     ]
   },
-  "hash": "8f4687ef6feb4ce59b21fbd5a5de5699c1349ad96785dc06a6bc6ef85541f82a"
+  "hash": "cce9ad121167e349e002c62897d27edccf0c777953b7680bebf1e45f2d29db08"
 }

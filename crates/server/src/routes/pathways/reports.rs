@@ -145,7 +145,7 @@ pub async fn tracks(req: Req) -> Answer {
         learnerCount: usize,
         completionCount: usize,
     }
-    let scope = Scope::of_facilitator(&req).await?;
+    let (scope, marks) = Scope::with_marks(&req, None).await?;
     let mut usage: Table<Usage> = Table::default();
     for cohort in &scope.cohorts {
         for track in &cohort.trackIds {
@@ -158,7 +158,6 @@ pub async fn tracks(req: Req) -> Answer {
             usage.cohorts.push(cohort.into());
         }
     }
-    let marks = scope.marks(&req.app.db).await?;
     let mut counted = HashSet::new();
     for enrollment in &scope.enrollments {
         for track in &scope.cohorts[enrollment.cohort].trackIds {
@@ -207,8 +206,7 @@ pub async fn weekly(req: Req) -> Answer {
     }
     let since = days_ago(now_ms(), WEEK_DAYS);
     let db = &req.app.db;
-    let scope = Scope::of_facilitator(&req).await?;
-    let marks = scope.marks(db).await?;
+    let (scope, marks) = Scope::with_marks(&req, None).await?;
     let recently = |mark: &Mark| mark.completedAt.is_some_and(|done| done >= since);
     let inactive = scope.learners.iter().zip(&marks).filter(|(_, marks)| {
         !marks
@@ -302,8 +300,7 @@ pub async fn cohort(req: Req) -> Answer {
         completedEnrollments: usize,
         moduleStats: Table<ModuleStats>,
     }
-    let scope = Scope::of_cohort(&req).await?;
-    let marks = scope.marks(&req.app.db).await?;
+    let (scope, marks) = Scope::with_marks(&req, Some(req.params.get("id"))).await?;
     let mut stats: Table<ModuleStats> = Table::default();
     for mark in marks.into_iter().flatten() {
         // Under these names Node counts on what every object inherits, and the
@@ -346,8 +343,7 @@ pub async fn outcomes(req: Req) -> Answer {
         averageScore: Option<f64>,
         scoredCompletions: usize,
     }
-    let scope = Scope::of_facilitator(&req).await?;
-    let marks = scope.marks(&req.app.db).await?;
+    let (scope, marks) = Scope::with_marks(&req, None).await?;
     let completed: Vec<&Mark> = marks
         .iter()
         .flatten()
@@ -403,8 +399,7 @@ pub async fn engagement(req: Req) -> Answer {
         activeLast30Days: usize,
         dailyActivity: Vec<Day>,
     }
-    let scope = Scope::of_facilitator(&req).await?;
-    let marks = scope.marks(&req.app.db).await?;
+    let (scope, marks) = Scope::with_marks(&req, None).await?;
     let now = now_ms();
     let active = |days| {
         let since = days_ago(now, days);

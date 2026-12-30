@@ -16,7 +16,7 @@ use serde::Serialize;
 
 use super::schemas;
 use crate::auth::Role;
-use crate::db::Date;
+use crate::db::{Date, Json, rows};
 use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
 use crate::http::route::{By, Req, Route, get, post};
 use crate::js::{self, Js, Obj};
@@ -90,8 +90,6 @@ async fn journal(req: Req) -> Answer {
     }))
 }
 
-/// A learner's rows arrive as one array for each column, which takes half the
-/// time of decoding row after row.
 async fn own(req: Req) -> Answer {
     #[derive(Serialize)]
     struct Row<'a> {
@@ -108,13 +106,11 @@ async fn own(req: Req) -> Answer {
     let found = sqlx::query!(
         r#"SELECT EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $2
                           AND "sessionVersion" = $3) AS "live!",
-                  COALESCE(array_agg(id), '{}') AS "ids!",
-                  COALESCE(array_agg("moduleSlug"), '{}') AS "modules!",
-                  COALESCE(array_agg("lessonId"), '{}') AS "lessons!: Vec<Option<String>>",
-                  COALESCE(array_agg("activityId"), '{}') AS "activities!",
-                  COALESCE(array_agg(status::text), '{}') AS "statuses!",
-                  COALESCE(array_agg("timeSpentS"), '{}') AS "seconds!",
-                  COALESCE(array_agg("updatedAt"), '{}') AS "updates!: Vec<Date>"
+                  array_agg(id) AS id, array_agg("moduleSlug") AS "moduleSlug",
+                  array_agg("lessonId") AS "lessonId: Vec<Option<String>>",
+                  array_agg("activityId") AS "activityId", array_agg(status::text) AS status,
+                  array_agg("timeSpentS") AS "timeSpentS",
+                  array_agg("updatedAt") AS "updatedAt: Vec<Date>"
            FROM "Progress" WHERE "studentId" = $1"#,
         user.id,
         user.role.as_str(),
@@ -122,27 +118,9 @@ async fn own(req: Req) -> Answer {
     )
     .fetch_one(&req.app.db);
     let found = req.read_with_session(found, |found| found.live).await?;
-    let columns = found
-        .ids
-        .into_iter()
-        .zip(found.modules)
-        .zip(found.lessons)
-        .zip(found.activities)
-        .zip(found.statuses)
-        .zip(found.seconds)
-        .zip(found.updates);
-    let rows = columns.map(
-        |((((((id, moduleSlug), lessonId), activityId), status), timeSpentS), updatedAt)| Row {
-            id,
-            studentId: &user.id,
-            moduleSlug,
-            lessonId,
-            activityId,
-            status,
-            timeSpentS,
-            updatedAt,
-        },
-    );
+    let rows = rows!(found => Row {
+        id, moduleSlug, lessonId, activityId, status, timeSpentS, updatedAt; studentId: &user.id
+    });
     Ok(Reply::ok(&rows.collect::<Vec<_>>()))
 }
 
@@ -289,12 +267,35 @@ async fn personal_bests(req: Req) -> Answer {
     struct Body {
         bests: Vec<Best>,
     }
-    let bests = rewards::bests(&req.app.db, &req.user()?.id);
-    let bests = req
-        .beside_session(bests)
-        .await?
-        .or_fail("Internal server error")?;
-    Ok(Reply::ok(&Body { bests }))
+    let user = req.user()?;
+    let found = sqlx::query!(
+        r#"SELECT $4 OR EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $2
+                                AND "sessionVersion" = $3) AS "live!",
+                  array_agg(id) AS id, array_agg("gameKey") AS "gameKey",
+                  array_agg("bestScore") AS "bestScore", array_agg("lastScore") AS "lastScore",
+                  array_agg("bestStreak") AS "bestStreak",
+                  array_agg("bestRoundsCompleted") AS "bestRoundsCompleted",
+                  array_agg("playCount") AS "playCount",
+                  array_agg("firstPlayedAt") AS "firstPlayedAt: Vec<Date>",
+                  array_agg("lastPlayedAt") AS "lastPlayedAt: Vec<Date>",
+                  array_agg(meta::text) AS "meta: Vec<Option<Json>>"
+           FROM (SELECT * FROM "GamePersonalBest" WHERE "studentId" = $1
+                 ORDER BY "lastPlayedAt" DESC) b"#,
+        user.id,
+        user.role.as_str(),
+        user.version,
+        req.session.is_settled()
+    )
+    .fetch_one(&req.app.db);
+    let found = req.proven_by(found, |found| found.live).await;
+    let found = found.or_fail("Internal server error")?;
+    let bests = rows!(found => Best {
+        id, gameKey, bestScore, lastScore, bestStreak, bestRoundsCompleted, playCount,
+        firstPlayedAt, lastPlayedAt, meta; studentId: user.id.clone()
+    });
+    Ok(Reply::ok(&Body {
+        bests: bests.collect(),
+    }))
 }
 
 /// `{ error: error.flatten() }`.
