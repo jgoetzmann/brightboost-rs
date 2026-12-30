@@ -1,5 +1,5 @@
 > **Canonical for:** the rules every agent and contributor follows here.
-> Last verified against code: 2026-12-29.
+> Last verified against code: 2026-12-30.
 
 # Bright Boost: instructions for every agent
 
@@ -8,7 +8,7 @@ and Chinese. The users are children: privacy and correct progress come before sp
 
 ## Where things are
 
-- `port/routes.toml`: every endpoint, which server owns it, and its statement budget. `docs/port/PLAN.md`: the
+- `port/routes.toml`: every endpoint, who may call it, its limits and its statement budget. `docs/port/PLAN.md`: the
   current step.
 - Each crate's `README.md` is its contract. Read it before changing the crate.
 - `docs/repository-secrets.md`: read it before asking for a secret.
@@ -43,7 +43,7 @@ and Chinese. The users are children: privacy and correct progress come before sp
 | Rust, everything                | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` |
 | Compare with Node               | `cargo bright parity [route]`                                                  |
 | Client                          | `npm run typecheck`, `npm run lint`, `npm test`                                |
-| Upstream changes since the port | `cargo bright sync`                                                            |
+| Upstream changes since the port | `cargo bright sync <commit>`; without one it says how to get upstream's newest |
 
 ## Pull requests
 
