@@ -17,7 +17,7 @@ use serde::Serialize;
 use super::schemas;
 use crate::auth::Role;
 use crate::db::{Date, Json, rows};
-use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Stop, Typed, refuse};
 use crate::http::route::{By, Req, Route, get, post};
 use crate::js::{self, Js, Obj};
 use crate::services::games::{self, Declared};
@@ -62,7 +62,7 @@ pub fn routes() -> Vec<Route> {
 }
 
 /// The accepted conditions of an enrolled learner, for their grade band.
-async fn journal(req: Req) -> Answer {
+async fn journal(req: Req) -> Answer<impl Typed> {
     let user = req.user()?;
     if user.role != Role::Student {
         return refuse(403, "Student enrollment required");
@@ -80,6 +80,7 @@ async fn journal(req: Req) -> Answer {
         return refuse(403, "Student enrollment required");
     };
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ReedlightJournal"))]
     struct Journal {
         gradeBand: String,
         completedConditions: Vec<&'static str>,
@@ -90,14 +91,16 @@ async fn journal(req: Req) -> Answer {
     }))
 }
 
-async fn own(req: Req) -> Answer {
+async fn own(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OwnProgress"))]
     struct Row<'a> {
         id: String,
         studentId: &'a str,
         moduleSlug: String,
         lessonId: Option<String>,
         activityId: String,
+        #[cfg_attr(test, ts(type = "ProgressStatus"))]
         status: String,
         timeSpentS: i32,
         updatedAt: Date,
@@ -126,8 +129,9 @@ async fn own(req: Req) -> Answer {
 
 /// What the client loads at sign-in. The pipeline withholds the family's
 /// address from a classroom session.
-async fn own_with_user(req: Req) -> Answer {
+async fn own_with_user(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ProgressUser"))]
     struct User {
         id: String,
         name: String,
@@ -144,17 +148,21 @@ async fn own_with_user(req: Req) -> Answer {
         createdAt: Date,
         updatedAt: Date,
         homeAccessEnabled: bool,
+        #[cfg_attr(test, ts(type = "AccountMode"))]
         accountMode: String,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ProgressRow"))]
     struct Row {
         id: String,
         moduleSlug: String,
         activityId: String,
+        #[cfg_attr(test, ts(type = "ProgressStatus"))]
         status: String,
         updatedAt: Date,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ProgressWithUser"))]
     struct Body {
         user: Option<User>,
         progress: Vec<Row>,
@@ -239,7 +247,7 @@ fn student_id_format(req: &mut Req) -> Result<(), Stop> {
     }
 }
 
-async fn of_student(req: Req) -> Answer {
+async fn of_student(req: Req) -> Answer<Aggregated<'static>> {
     let slug = req.query.get("module").filter(|m| m.truthy());
     if slug.is_some_and(|s| schemas::SLUG.parse(s).is_err()) {
         return refuse(400, "Invalid module slug format");
@@ -262,8 +270,9 @@ async fn of_student(req: Req) -> Answer {
     Ok(Reply::ok(&Aggregated::new(&kept.module, &progress)))
 }
 
-async fn personal_bests(req: Req) -> Answer {
+async fn personal_bests(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PersonalBests"))]
     struct Body {
         bests: Vec<Best>,
     }
@@ -301,7 +310,7 @@ async fn personal_bests(req: Req) -> Answer {
 /// `{ error: error.flatten() }`.
 fn invalid(issues: &[zod::Issue]) -> Stop {
     let body = Obj::from_iter([("error", zod::flatten(issues))]);
-    Reply::json(400, &body).into()
+    Reply::refusal(400, &body).into()
 }
 
 /// #876: the activity must exist, and what the request says about its module
@@ -338,7 +347,7 @@ async fn check_advanced(
 /// A finished activity: the one request that completes anything. Everything it
 /// says is checked before anything is written, and a second finish changes the
 /// records and never the reward.
-async fn complete(req: Req) -> Answer {
+async fn complete(req: Req) -> Answer<impl Typed> {
     let body = match schemas::COMPLETION.parse(&req.body) {
         Ok(body) => body,
         Err(issues) => return Err(invalid(&issues)),
@@ -443,7 +452,7 @@ async fn complete(req: Req) -> Answer {
         let Some(saved) = saved else {
             return refuse(400, "A saved Great Work machine is required");
         };
-        return finish_studio(&req, saved, &finish).await;
+        return Ok(finish_studio(&req, saved, &finish).await?.second_of());
     }
 
     // A learner's first finish may come before anything made them an avatar.
@@ -525,7 +534,8 @@ async fn complete(req: Req) -> Answer {
                 personalBest: record.best,
                 isNewHighScore: record.high_score,
                 isNewBestStreak: record.best_streak,
-            }));
+            })
+            .first_of());
         }
         // Another request finished it first, so this one is a replay.
         done = rewards::progress_of(db, &user.id, id)
@@ -568,10 +578,12 @@ async fn complete(req: Req) -> Answer {
         personalBest: record.best,
         isNewHighScore: record.high_score,
         isNewBestStreak: record.best_streak,
-    }))
+    })
+    .first_of())
 }
 
 #[derive(Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Reward"))]
 struct Delta {
     xpDelta: i32,
     levelDelta: i32,
@@ -581,8 +593,10 @@ struct Delta {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CompletedActivity"))]
 struct Completed<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     message: Option<&'static str>,
     progress: Progress,
     reward: Delta,
@@ -671,8 +685,9 @@ async fn check_field_report(
 
 /// The studio is about making: what counts is the saved machine, and finishing
 /// with one earns no XP.
-async fn finish_studio(req: &Req, saved: &Js, finish: &Finish<'_>) -> Answer {
+async fn finish_studio(req: &Req, saved: &Js, finish: &Finish<'_>) -> Answer<impl Typed + use<>> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FinishedStudio"))]
     struct Body {
         message: &'static str,
         progress: Progress,
@@ -714,12 +729,14 @@ async fn finish_studio(req: &Req, saved: &Js, finish: &Finish<'_>) -> Answer {
 
 /// #876: a checkpoint keeps the time of an activity in play. It completes
 /// nothing, and it is only ever about the learner who sends it (#871).
-async fn checkpoint(req: Req) -> Answer {
+async fn checkpoint(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SavedCheckpoint"))]
     struct Body {
         ok: bool,
         id: String,
         timeSpentS: i32,
+        #[cfg_attr(test, ts(type = "ProgressStatus"))]
         status: String,
     }
     let body = match schemas::CHECKPOINT.parse(&req.body) {

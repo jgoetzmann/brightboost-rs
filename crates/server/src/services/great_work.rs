@@ -40,6 +40,7 @@ static STORED: LazyLock<Schema> = LazyLock::new(|| {
 
 /// `machineDTO`.
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Machine {
     pub id: String,
     pub courseId: String,

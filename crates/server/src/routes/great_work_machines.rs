@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use crate::auth::Role;
 use crate::db::{Date, Json, in_time, transaction};
-use crate::http::reply::{Answer, Reply, refuse};
+use crate::http::reply::{Answer, Reply, Typed, refuse};
 use crate::http::route::{By, Req, Route, get, put};
 use crate::js::Js;
 use crate::services::great_work::{MACHINE_TYPE, Machine};
@@ -63,8 +63,9 @@ fn course(req: &Req) -> Option<&str> {
     req.query_str("courseId")
 }
 
-async fn shelf(req: Req) -> Answer {
+async fn shelf(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MachineShelf"))]
     struct Shelf {
         machines: Vec<Machine>,
     }
@@ -107,7 +108,7 @@ async fn shelf(req: Req) -> Answer {
     Ok(Reply::ok(&Shelf { machines }))
 }
 
-async fn one(req: Req) -> Answer {
+async fn one(req: Req) -> Answer<Machine> {
     let id = req.params.get("id");
     let Some(course) = course(&req).filter(|_| is_uuid(id)) else {
         return refuse(400, "invalid_machine_request");
@@ -142,7 +143,7 @@ async fn one(req: Req) -> Answer {
 }
 
 /// A save with the answer to a lost one is answered the same.
-async fn save(req: Req) -> Answer {
+async fn save(req: Req) -> Answer<Machine> {
     let id = req.params.get("id");
     let Some(body) = SENT.parse(&req.body).ok().filter(|_| is_uuid(id)) else {
         return refuse(400, "invalid_machine_request");

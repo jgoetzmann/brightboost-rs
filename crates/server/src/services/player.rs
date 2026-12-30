@@ -48,6 +48,7 @@ const STREAK_BONUS: &str = "streak_bonus";
 pub const SOLVE: &str = "ctf_solve";
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "XpAward"))]
 pub struct Award {
     amount: i32,
     newTotal: i32,
@@ -59,6 +60,7 @@ pub struct Award {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BadgeAward"))]
 pub struct Earned {
     slug: &'static str,
     name: &'static str,
@@ -68,6 +70,7 @@ pub struct Earned {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StreakActivity"))]
 pub struct Activity {
     pub streak: i32,
     pub longestStreak: i32,
@@ -77,6 +80,7 @@ pub struct Activity {
 
 /// `GamificationSideEffects`.
 #[derive(Debug, Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WorkRewards"))]
 pub struct Effects {
     pub award: Option<Award>,
     pub badges: Vec<Earned>,

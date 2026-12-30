@@ -20,6 +20,7 @@ pub const REVOKED: &str = "revoked";
 
 /// The row as the API shows it.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Enrollment {
     pub id: String,
     pub userId: String,

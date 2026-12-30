@@ -8,7 +8,7 @@ use serde::Serialize;
 use super::courses::owned;
 use crate::auth::Role;
 use crate::db::{Date, cuid};
-use crate::http::reply::{Answer, Reply, refuse};
+use crate::http::reply::{Answer, Reply, Typed, refuse};
 use crate::http::route::{Req, Route, get, post};
 use crate::js::{self, Js};
 use crate::zod::{Schema, first_message, object, string};
@@ -48,8 +48,9 @@ pub fn routes() -> Vec<Route> {
     ]
 }
 
-async fn create(req: Req) -> Answer {
+async fn create(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NewAssignment"))]
     struct Assignment {
         id: String,
         title: String,
@@ -130,8 +131,9 @@ async fn create(req: Req) -> Answer {
     }
 }
 
-async fn of_course(req: Req) -> Answer {
+async fn of_course(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CourseAssignment"))]
     struct Assignment {
         id: String,
         title: String,
@@ -192,8 +194,9 @@ async fn of_course(req: Req) -> Answer {
     Ok(Reply::ok(&assignments.collect::<Vec<_>>()))
 }
 
-async fn of_student(req: Req) -> Answer {
+async fn of_student(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StudentAssignment"))]
     struct Assignment {
         id: String,
         title: String,

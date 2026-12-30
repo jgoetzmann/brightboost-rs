@@ -26,7 +26,8 @@ env:
 jobs:
   # `corpus` proves that the harness is quiet when two servers agree and speaks up
   # when they do not; `parity` that the Rust server answers as Node does and asks the
-  # database no more, and that the corpus takes every branch of Node it can;
+  # database no more, that the client's types describe each answer, and that the
+  # corpus takes every branch of Node it can;
   # `pooler` that it does so when every statement is new to Postgres; `traffic` that
   # they also agree on requests nobody wrote down and with many people at once.
   # Times are too noisy on a shared runner to block a merge, so `timed` runs at
@@ -137,9 +138,11 @@ jobs:
           grep -q "the schema is the one this release needs" release.txt
           ! grep "ran migration" release.txt
 
-      - name: Node against Rust, and the branches of Node that this takes
+      # The types of the client come from the server's code; `--types` holds them against what it sent. That
+      # takes the TypeScript compiler of the Node server some seconds.
+      - name: Node against Rust, the client's types, and the branches of Node that this takes
         if: matrix.run == 'parity'
-        run: cargo bright coverage --right rust --rust-bin target/debug/brightboost-server
+        run: cargo bright coverage --types --right rust --rust-bin target/debug/brightboost-server
 
       # Always the same ones, so a red run says something about the change.
       - name: Requests nobody wrote down

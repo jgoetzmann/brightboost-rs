@@ -18,4 +18,6 @@ pub mod routes;
 pub mod schema;
 pub mod serve;
 pub mod services;
+#[cfg(test)]
+mod types;
 pub mod zod;

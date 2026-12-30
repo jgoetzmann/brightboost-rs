@@ -38,6 +38,7 @@ pub fn badge(slug: &str) -> Option<&'static Badge> {
 /// A learner's badge as a page shows it. One that is no longer in the catalog
 /// shows its slug and a star.
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "EarnedBadge"))]
 pub struct Shown {
     slug: String,
     name: String,
@@ -91,6 +92,7 @@ pub fn level(total_xp: i64) -> u8 {
 
 /// The name a level goes by, and the color of its mark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LevelTier"))]
 pub struct Tier {
     tier: &'static str,
     color: &'static str,
@@ -111,6 +113,7 @@ pub fn tier(level: i32) -> Tier {
 
 /// How far into a level a learner is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "XpProgress"))]
 pub struct Way {
     current: i64,
     needed: i64,
@@ -127,6 +130,7 @@ pub fn way(total_xp: i64, level: i32) -> Way {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct TopBadge {
     slug: String,
     name: String,
@@ -134,6 +138,7 @@ struct TopBadge {
 }
 
 #[derive(Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StreakBuckets"))]
 struct Streaks {
     zero: u32,
     oneToThree: u32,
@@ -155,12 +160,14 @@ impl Streaks {
 }
 
 #[derive(Debug, Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "GoalRate"))]
 struct Goals {
     complete: usize,
     total: usize,
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "XpLeader"))]
 struct Leader {
     userId: String,
     name: String,
@@ -169,6 +176,7 @@ struct Leader {
 }
 
 #[derive(Debug, Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "GamificationSummary"))]
 pub struct Summary {
     enrolled: usize,
     avgLevel: f64,

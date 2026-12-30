@@ -11,7 +11,7 @@ use sqlx::types::time::{PrimitiveDateTime, Time};
 use super::learner::{PATIENCE, degrade, in_time};
 use super::nobody;
 use crate::db::{Date, Json, cuid};
-use crate::http::reply::{Answer, Reply, Stop, refuse};
+use crate::http::reply::{Answer, Reply, Stop, Typed, refuse};
 use crate::http::route::Req;
 use crate::js::{self, Js};
 use crate::routes::schemas::parsed;
@@ -166,8 +166,9 @@ async fn standing(req: &Req, what: &str, badges: i64) -> Result<Option<Standing>
     made(req, what, read).await
 }
 
-pub async fn me(req: Req) -> Answer {
+pub async fn me(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "GamificationState"))]
     struct Me {
         totalXp: i32,
         currentLevel: i32,
@@ -180,6 +181,7 @@ pub async fn me(req: Req) -> Answer {
         badgesEarned: i64,
         recentBadges: Vec<Shown>,
         #[serde(skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(test, ts(type = "true", optional))]
         degraded: bool,
     }
     let found = standing(&req, "gamification/me", RECENT_BADGES).await?;
@@ -214,14 +216,16 @@ fn newcomer() -> Standing {
     }
 }
 
-pub async fn my_level(req: Req) -> Answer {
+pub async fn my_level(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OwnLevel"))]
     struct Mine {
         currentLevel: i32,
         tier: Tier,
         totalXp: i32,
         xpProgress: Way,
         #[serde(skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(test, ts(type = "true", optional))]
         degraded: bool,
     }
     let found = standing(&req, "gamification/me/level", 0).await?;
@@ -236,8 +240,9 @@ pub async fn my_level(req: Req) -> Answer {
     }))
 }
 
-pub async fn daily_goals(req: Req) -> Answer {
+pub async fn daily_goals(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DailyGoals"))]
     struct Today {
         id: String,
         userId: String,
@@ -249,6 +254,7 @@ pub async fn daily_goals(req: Req) -> Answer {
         updatedAt: Date,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DailyGoalsWithoutDatabase"))]
     struct Fallback {
         id: &'static str,
         date: String,
@@ -314,7 +320,7 @@ pub async fn daily_goals(req: Req) -> Answer {
     };
     Ok(
         match made(&req, "gamification/me/daily-goals", read).await? {
-            Some(today) => Reply::ok(&today),
+            Some(today) => Reply::ok(&today).first_of(),
             None => Reply::ok(&Fallback {
                 id: "ephemeral",
                 date: STARTED.iso().chars().take(DATE).collect(),
@@ -322,15 +328,17 @@ pub async fn daily_goals(req: Req) -> Answer {
                 allComplete: false,
                 bonusAwarded: false,
                 degraded: true,
-            }),
+            })
+            .second_of(),
         },
     )
 }
 
 /// The learner is here. If that takes too long, the answer goes out without it
 /// and the work goes on, as it does in Node.
-pub async fn be_active(req: Req) -> Answer {
+pub async fn be_active(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StreakWithoutDatabase"))]
     struct Fallback {
         streak: i32,
         longestStreak: i32,
@@ -356,13 +364,14 @@ pub async fn be_active(req: Req) -> Answer {
     let done = done.and_then(|done| degrade(WHAT, done));
     let seen: Option<Activity> = done.and_then(|done| tolerate(WHAT, done));
     Ok(match seen {
-        Some(seen) => Reply::ok(&seen),
+        Some(seen) => Reply::ok(&seen).first_of(),
         None => Reply::ok(&Fallback {
             streak: 0,
             longestStreak: 0,
             freezeUsed: false,
             degraded: true,
-        }),
+        })
+        .second_of(),
     })
 }
 
@@ -371,27 +380,32 @@ fn is_the_flag(submitted: &str, challenge: &Challenge) -> bool {
 }
 
 /// Every attempt is stored. The first right one earns.
-pub async fn submit(req: Req) -> Answer {
+pub async fn submit(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FlagChecked"))]
     struct Told {
         correct: bool,
         message: &'static str,
         #[serde(skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(test, ts(type = "true", optional))]
         alreadySolved: bool,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LevelAward"))]
     struct Level {
         leveledUp: bool,
         newLevel: i32,
         tier: Tier,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FlagRewards"))]
     struct Gamification {
         award: Level,
         badges: Vec<Earned>,
         moduleCompleted: bool,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FlagCaptured"))]
     struct Captured {
         correct: bool,
         message: &'static str,
@@ -430,7 +444,8 @@ pub async fn submit(req: Req) -> Answer {
                 correct: false,
                 message: "Not quite — try again.",
                 alreadySolved: false,
-            })),
+            })
+            .first_of()),
             None => nobody(),
         };
     }
@@ -481,7 +496,8 @@ pub async fn submit(req: Req) -> Answer {
             correct: true,
             message: "You've already solved this. Nice replay!",
             alreadySolved: true,
-        }));
+        })
+        .first_of());
     }
     player.solves.push(challenge.category.clone());
     let (attempts, hints) = (row.attempts, row.hints);
@@ -517,7 +533,8 @@ pub async fn submit(req: Req) -> Answer {
         hintsUsed: hints,
         totalAttempts: attempts,
         gamification,
-    }))
+    })
+    .second_of())
 }
 
 /// The badges for many challenges, by the categories of all that are solved.
@@ -546,13 +563,15 @@ fn deserved(solves: &[String], category: &str) -> Vec<String> {
 }
 
 /// The next hint. That it was taken is an attempt of its own.
-pub async fn hint(req: Req) -> Answer {
+pub async fn hint(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ChallengeHint"))]
     struct Given<'a> {
         hint: Option<&'a str>,
         hintsUsed: i32,
         hintsRemaining: i32,
         #[serde(skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(test, ts(type = "true", optional))]
         hintsExhausted: bool,
     }
     let slug = req.params.get("slug");
@@ -609,8 +628,9 @@ pub async fn join_team(_: Req) -> Answer {
 
 /// Counts a term the first time a learner opens it. A failure must not break
 /// the page the term stands on.
-pub async fn view_term(req: Req) -> Answer {
+pub async fn view_term(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TermViewed"))]
     #[serde(untagged)]
     enum Viewed {
         Before {
@@ -703,9 +723,10 @@ pub async fn view_term(req: Req) -> Answer {
 
 /// One learner, for their facilitator: XP, level, badges and events count from
 /// the acceptance on, and the longest streak is not shared.
-pub async fn of_learner(req: Req) -> Answer {
+pub async fn of_learner(req: Req) -> Answer<impl Typed> {
     const LATEST: i64 = 20;
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LearnerState"))]
     struct State<'a> {
         userId: &'a str,
         totalXp: i64,
@@ -717,6 +738,7 @@ pub async fn of_learner(req: Req) -> Answer {
     }
     /// Without its metadata, which names tracks of other cohorts too.
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LearnerXpEvent"))]
     struct Event {
         id: String,
         amount: i32,
@@ -725,6 +747,7 @@ pub async fn of_learner(req: Req) -> Answer {
         createdAt: Date,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LearnerGamification"))]
     struct Standing<'a> {
         state: State<'a>,
         badges: Vec<Shown>,
@@ -800,7 +823,8 @@ pub async fn of_learner(req: Req) -> Answer {
 
 /// The row of `PathwayOnboarding`.
 #[derive(Serialize)]
-struct Onboarding {
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Onboarding {
     userId: String,
     startedAt: Date,
     completedAt: Option<Date>,
@@ -812,12 +836,14 @@ struct Onboarding {
     avatarSlug: Option<String>,
     /// Missing in what Node answers without a database.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     toolboxIntroSeen: Option<bool>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(test, ts(type = "true", optional))]
     degraded: bool,
 }
 
-pub async fn onboarding(req: Req) -> Answer {
+pub async fn onboarding(req: Req) -> Answer<Onboarding> {
     let user = req.user()?;
     let read = || {
         sqlx::query_as!(
@@ -865,8 +891,9 @@ pub async fn onboarding(req: Req) -> Answer {
 }
 
 /// Stores what the tour asks for. Its end earns a badge, once.
-pub async fn change_onboarding(req: Req) -> Answer {
+pub async fn change_onboarding(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OnboardingChanged"))]
     struct Changed {
         onboarding: Onboarding,
         badgeAwarded: Option<Earned>,

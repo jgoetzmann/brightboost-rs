@@ -18,6 +18,7 @@ mod node;
 mod parity;
 mod postgres;
 mod traffic;
+mod types;
 mod undo;
 mod verify;
 
@@ -29,7 +30,7 @@ cargo bright local              start the servers on a seeded database, with gen
     --port N   --reset   --fixtures
 cargo bright parity [text]      replay the corpus on Node and on our server; only scenarios whose name has the text
     --left node|URL   --right rust|node|URL   --rust-bin FILE   --jobs N   --list   --all
-    --shuffle   --pooler   --write-statements   --show
+    --shuffle   --pooler   --write-statements   --show   --types, the client's types against each answer
 cargo bright planted            prove that the harness reports each planted difference
 cargo bright fuzz [text]        requests of the corpus with something changed, on both servers
     --seed N   --count N   --case N[,N…], only these   --all   --show   --plant, a bug it must report

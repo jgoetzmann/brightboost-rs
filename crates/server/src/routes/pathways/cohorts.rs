@@ -4,7 +4,7 @@ use axum::http::header;
 use serde::Serialize;
 
 use crate::db::{Date, Json};
-use crate::http::reply::{Answer, Reply, refuse};
+use crate::http::reply::{Answer, Reply, Typed, refuse};
 use crate::http::route::Req;
 use crate::js;
 use crate::services::pathways_access::{
@@ -14,6 +14,7 @@ use crate::services::pathways_access::{
 use crate::services::spreadsheet_csv::push_cell;
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Cohort"))]
 pub struct CohortRow {
     pub id: String,
     pub name: String,
@@ -32,12 +33,14 @@ pub struct CohortRow {
     pub updatedAt: Date,
 }
 
-pub async fn list(req: Req) -> Answer {
+pub async fn list(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CohortCounts"))]
     struct Count {
         enrollments: i64,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ListedCohort"))]
     struct Listed {
         #[serde(flatten)]
         cohort: CohortRow,
@@ -89,8 +92,9 @@ pub async fn list(req: Req) -> Answer {
 
 /// Learners are named only where they share something. Everyone else in the
 /// cohort is a number, and an invitation shows the address that was typed.
-pub async fn detail(req: Req) -> Answer {
+pub async fn detail(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CohortLearner"))]
     struct Profile {
         id: String,
         name: Option<String>,
@@ -98,6 +102,7 @@ pub async fn detail(req: Req) -> Answer {
         ageBand: Option<String>,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CohortEnrollment"))]
     struct Enrolled {
         id: String,
         userId: String,
@@ -112,6 +117,7 @@ pub async fn detail(req: Req) -> Answer {
         user: Profile,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PendingInvite"))]
     struct Invite {
         id: String,
         email: String,
@@ -120,6 +126,7 @@ pub async fn detail(req: Req) -> Answer {
         createdAt: Date,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CohortDetail"))]
     struct Detail {
         #[serde(flatten)]
         cohort: CohortRow,
@@ -288,8 +295,9 @@ pub async fn detail(req: Req) -> Answer {
     }
 }
 
-pub async fn progress(req: Req) -> Answer {
+pub async fn progress(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LearnerProgress"))]
     struct Learner<'a> {
         id: &'a str,
         name: &'a str,
@@ -301,12 +309,14 @@ pub async fn progress(req: Req) -> Answer {
         onboardingStatus: &'a str,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CohortName"))]
     struct About<'a> {
         id: &'a str,
         name: &'a str,
         band: &'a str,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CohortProgress"))]
     struct Progress<'a> {
         cohort: About<'a>,
         enrolledCount: usize,
@@ -410,6 +420,7 @@ pub async fn export(req: Req) -> Answer {
 
 /// A cohort as lists beside it name it.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct CohortRef {
     id: String,
     name: String,
@@ -426,8 +437,9 @@ impl From<&Cohort> for CohortRef {
     }
 }
 
-pub async fn learners(req: Req) -> Answer {
+pub async fn learners(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ListedLearner"))]
     struct Learner<'a> {
         id: &'a str,
         name: &'a str,
@@ -469,8 +481,9 @@ pub async fn learners(req: Req) -> Answer {
     Ok(Reply::ok(&learners))
 }
 
-pub async fn learner(req: Req) -> Answer {
+pub async fn learner(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LearnerProfile"))]
     struct Profile<'a> {
         id: &'a str,
         name: &'a str,
@@ -478,6 +491,7 @@ pub async fn learner(req: Req) -> Answer {
         ageBand: Option<&'a str>,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LearnerEnrollment"))]
     struct Enrolled<'a> {
         id: &'a str,
         userId: &'a str,
@@ -489,6 +503,7 @@ pub async fn learner(req: Req) -> Answer {
         cohort: CohortRef,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LearnerDetail"))]
     struct Detail<'a> {
         user: Profile<'a>,
         enrollments: Vec<Enrolled<'a>>,

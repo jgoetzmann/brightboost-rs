@@ -7,7 +7,7 @@ use serde::Serialize;
 use super::reports::mean;
 use crate::auth::Role;
 use crate::db::{Date, Json, cuid};
-use crate::http::reply::{Answer, Reply, refuse};
+use crate::http::reply::{Answer, Reply, Typed, refuse};
 use crate::http::route::{Req, Route, get, post};
 use crate::js::{self, Js};
 use crate::services::rewards::int;
@@ -39,8 +39,9 @@ pub fn routes() -> Vec<Route> {
     ]
 }
 
-async fn submit(req: Req) -> Answer {
+async fn submit(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PulseResponse"))]
     struct Pulse {
         id: String,
         respondentId: String,
@@ -88,8 +89,9 @@ async fn submit(req: Req) -> Answer {
     }
 }
 
-async fn summary(req: Req) -> Answer {
+async fn summary(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PulseSummary"))]
     struct Summary {
         preCount: i64,
         postCount: i64,

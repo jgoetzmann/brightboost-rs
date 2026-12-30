@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::auth::{self, Role, SessionAuth, User};
 use crate::db::now_ms;
 use crate::http::limit::ip_key;
-use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Stop, Typed, refuse};
 use crate::http::route::{By, Req, Route, get, post};
 use crate::js::{self, Js, Obj};
 use crate::services::{audit, passwords};
@@ -44,8 +44,9 @@ fn child(req: &Req) -> String {
 }
 
 /// The roster a class code opens: children who sign in with an icon.
-async fn by_code(req: Req) -> Answer {
+async fn by_code(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ClassRosterStudent"))]
     struct Student {
         id: String,
         name: String,
@@ -53,6 +54,7 @@ async fn by_code(req: Req) -> Answer {
         hasPin: bool,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ClassRoster"))]
     struct Class {
         courseId: String,
         className: String,
@@ -102,10 +104,11 @@ async fn by_code(req: Req) -> Answer {
 }
 
 /// A child signs in with the class code, their icon and, if they have one, a PIN.
-async fn sign_in(req: Req) -> Answer {
+async fn sign_in(req: Req) -> Answer<impl Typed> {
     /// No address: whoever holds the class code can ask, and a family's is half
     /// of its password sign-in (#872).
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ClassLoginStudent"))]
     struct Student {
         id: String,
         name: String,
@@ -119,6 +122,7 @@ async fn sign_in(req: Req) -> Answer {
         homeAccessEnabled: bool,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SignedInToClass"))]
     struct SignedIn {
         message: &'static str,
         user: Student,

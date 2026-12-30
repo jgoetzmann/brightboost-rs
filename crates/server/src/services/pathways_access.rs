@@ -551,6 +551,7 @@ fn withhold(
 /// A row of `PathwayMilestone`. Only a withheld one lacks its beginning and its
 /// minutes.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Milestone {
     pub id: String,
     pub userId: String,
@@ -588,6 +589,7 @@ struct Proof {
 
 /// A milestone as a facilitator may see it.
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "VisibleMilestone"))]
 pub struct Visible {
     #[serde(flatten)]
     pub milestone: Milestone,
@@ -683,6 +685,7 @@ impl Relation {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Consent {
     accepted: bool,
     /// Listed by the cohort and not shared by the learner.
@@ -701,6 +704,7 @@ pub struct Offer {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct PreviewCohort<'a> {
     id: &'a str,
     name: &'a str,
@@ -710,6 +714,7 @@ struct PreviewCohort<'a> {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct PreviewTrack<'a> {
     slug: &'a str,
     consentedSince: Option<Date>,
@@ -717,6 +722,7 @@ struct PreviewTrack<'a> {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct PreviewEnrollment<'a> {
     state: &'static str,
     acceptedAt: Option<Date>,
@@ -725,6 +731,7 @@ struct PreviewEnrollment<'a> {
 
 /// What confirming would share, for the learner to read first.
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ConsentPreview"))]
 pub struct Preview<'a> {
     cohort: PreviewCohort<'a>,
     tracks: Vec<PreviewTrack<'a>>,

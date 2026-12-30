@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::cohorts::CohortRef;
 use crate::db::{Date, now_ms};
-use crate::http::reply::{Answer, Reply, Stop};
+use crate::http::reply::{Answer, Reply, Stop, Typed};
 use crate::http::route::Req;
 use crate::js::{self, Table};
 use crate::services::ctf_challenges::CHALLENGES;
@@ -28,15 +28,16 @@ fn days_ago(now: i64, days: i64) -> Date {
     Date::from_ms(now - days * DAY_MS)
 }
 
-pub async fn gamification(req: Req) -> Answer {
+pub async fn gamification(req: Req) -> Answer<gamification::Summary> {
     let scope = Scope::of_cohort(&req).await?;
     Ok(Reply::ok(
         &gamification::summarize(&req.app.db, scope).await?,
     ))
 }
 
-pub async fn challenges(req: Req) -> Answer {
+pub async fn challenges(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ChallengeLearner"))]
     struct Learner {
         userId: String,
         name: String,
@@ -46,11 +47,13 @@ pub async fn challenges(req: Req) -> Answer {
         byCategory: Table<i64>,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MostAttemptedChallenge"))]
     struct MostAttempted {
         slug: String,
         attempts: i64,
     }
     #[derive(Default, Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CohortChallenges"))]
     struct Challenges {
         totalFlags: i64,
         perStudent: Vec<Learner>,
@@ -58,6 +61,7 @@ pub async fn challenges(req: Req) -> Answer {
         averageHintsPerSolve: f64,
         /// Node leaves it out for a cohort without learners.
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
         challengeCatalogSize: Option<usize>,
     }
     const CATEGORIES: [&str; 4] = ["cryptography", "web", "forensics", "networks"];
@@ -138,8 +142,9 @@ pub async fn challenges(req: Req) -> Answer {
 }
 
 /// Per track: the cohorts that list it, their learners, and what was completed.
-pub async fn tracks(req: Req) -> Answer {
+pub async fn tracks(req: Req) -> Answer<impl Typed> {
     #[derive(Default, Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrackUsage"))]
     struct Usage {
         cohorts: Vec<CohortRef>,
         learnerCount: usize,
@@ -177,25 +182,29 @@ pub async fn tracks(req: Req) -> Answer {
     Ok(Reply::ok(&usage))
 }
 
-pub async fn weekly(req: Req) -> Answer {
+pub async fn weekly(req: Req) -> Answer<impl Typed> {
     /// The report lists this many of the latest changes.
     const LATEST: usize = 10;
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "UserName"))]
     struct Named<'a> {
         name: &'a str,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "RecentMilestone"))]
     struct Recent<'a> {
         #[serde(flatten)]
         milestone: Visible,
         user: Named<'a>,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "InactiveLearner"))]
     struct Inactive<'a> {
         id: &'a str,
         name: &'a str,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WeeklyReport"))]
     struct Week<'a> {
         windowDays: i64,
         modulesCompleted: usize,
@@ -262,6 +271,7 @@ pub async fn weekly(req: Req) -> Answer {
 }
 
 #[derive(Debug, Default, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct ModuleStats {
     completed: u32,
     avgScore: Option<f64>,
@@ -283,8 +293,9 @@ impl ModuleStats {
     }
 }
 
-pub async fn cohort(req: Req) -> Answer {
+pub async fn cohort(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ReportCohort"))]
     struct About<'a> {
         id: &'a str,
         name: &'a str,
@@ -294,6 +305,7 @@ pub async fn cohort(req: Req) -> Answer {
         status: &'a str,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CohortReport"))]
     struct Report<'a> {
         cohort: About<'a>,
         enrolledCount: usize,
@@ -330,8 +342,9 @@ pub async fn cohort(req: Req) -> Answer {
     }))
 }
 
-pub async fn outcomes(req: Req) -> Answer {
+pub async fn outcomes(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OutcomesReport"))]
     struct Outcomes {
         totalCohorts: usize,
         activeCohorts: usize,
@@ -365,6 +378,7 @@ pub async fn outcomes(req: Req) -> Answer {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ActivityDay"))]
 struct Day {
     date: String,
     count: u32,
@@ -391,8 +405,9 @@ fn by_day(now: i64, moments: impl Iterator<Item = Date>) -> Vec<Day> {
     days
 }
 
-pub async fn engagement(req: Req) -> Answer {
+pub async fn engagement(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "EngagementReport"))]
     struct Engagement {
         totalLearners: usize,
         activeLast7Days: usize,

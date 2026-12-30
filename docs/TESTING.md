@@ -17,6 +17,10 @@
 `cargo test` does not replay the corpus. That the server answers something else than Node did shows only in
 `cargo bright parity`, or in `cargo bright check`, which runs the part that your change can break.
 
+The client's types of the answers, `src/types/api.ts`, are written by a test from the server's code. After a change of an
+answer write them anew ([crates/server](../crates/server/README.md)); `npm run typecheck` then shows what reads the old
+one. `cargo bright parity --types` holds them against what the server really sent.
+
 `npm test` runs every suite of the client, also those in Chromium: install it once with `npx playwright install chromium`.
 A test of the client reads no database and no network. A test of the server gets a real Postgres and a database of its
 own: from `BB_PG_URL`, or it starts one, as `cargo bright local` does.

@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::schemas::parsed;
 use crate::db::{Date, cuid};
-use crate::http::reply::{Answer, Reply, Stop};
+use crate::http::reply::{Answer, Reply, Stop, Typed};
 use crate::http::route::{Req, Route, post};
 use crate::js::Js;
 use crate::zod::{Schema, boolean, enumeration, literal, object, string, union};
@@ -36,8 +36,9 @@ pub fn routes() -> Vec<Route> {
     vec![post("/api/feedback", give).auth().reads()]
 }
 
-async fn give(req: Req) -> Answer {
+async fn give(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Message"))]
     struct Received {
         message: &'static str,
     }

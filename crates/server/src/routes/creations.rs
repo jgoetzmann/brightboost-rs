@@ -8,7 +8,7 @@ use serde::Serialize;
 use super::schemas::parsed;
 use crate::auth::{Role, User};
 use crate::db::{Date, Json, cuid};
-use crate::http::reply::{Answer, Reply, Stop, refuse};
+use crate::http::reply::{Answer, Reply, Stop, Typed, refuse};
 use crate::http::route::{By, Req, Route, get, patch, post};
 use crate::js::{self, Js, first_name};
 use crate::services::creation_content::project;
@@ -70,11 +70,13 @@ pub fn routes() -> Vec<Route> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct Creation {
     id: String,
     courseId: String,
     r#type: String,
     title: Option<String>,
+    #[cfg_attr(test, ts(type = "CreationStatus"))]
     status: String,
     encouragements: i32,
     authorId: String,
@@ -83,6 +85,7 @@ struct Creation {
     updatedAt: Date,
     /// Absent, or `null` for content its type does not own.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     content: Option<Js>,
 }
 
@@ -93,7 +96,7 @@ fn author_name(author: &str, name: &str, viewer: &User) -> Option<String> {
 }
 
 /// A child makes something in their own class. It starts as a private draft.
-async fn create(req: Req) -> Answer {
+async fn create(req: Req) -> Answer<Creation> {
     let body = parsed(&CREATE, &req.body)?;
     let text = |key| body.get(key).and_then(Js::as_str).unwrap_or_default();
     let (course, kind, content) = (text("courseId"), text("type"), body.get("content"));
@@ -156,7 +159,7 @@ async fn create(req: Req) -> Answer {
 }
 
 /// Only its author changes a creation, so only a child ever shares their work.
-async fn change(req: Req) -> Answer {
+async fn change(req: Req) -> Answer<Creation> {
     let body = parsed(&CHANGE, &req.body)?;
     let (content, status) = (body.get("content"), body.get("status").and_then(Js::as_str));
     let (id, user) = (req.params.get("id"), req.user()?);
@@ -220,8 +223,9 @@ async fn change(req: Req) -> Answer {
 }
 
 /// An adult's wordless "well done", the one thing anybody but the author adds.
-async fn encourage(req: Req) -> Answer {
+async fn encourage(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Encouragements"))]
     struct Boosted {
         encouragements: i32,
     }
@@ -266,7 +270,7 @@ fn gone<T>() -> Result<T, Stop> {
 }
 
 /// What the group shares, and the viewer's own drafts.
-async fn gallery(req: Req) -> Answer {
+async fn gallery(req: Req) -> Answer<Vec<Creation>> {
     if LIST.parse(&Js::Obj(req.query.clone())).is_err() {
         return refuse(400, "courseId is required");
     }
@@ -323,7 +327,7 @@ async fn gallery(req: Req) -> Answer {
     Ok(Reply::ok(&creations.collect::<Vec<_>>()))
 }
 
-async fn one(req: Req) -> Answer {
+async fn one(req: Req) -> Answer<Creation> {
     let viewer = req.user()?;
     let row = sqlx::query!(
         r#"SELECT c.id, c."courseId", c.type AS kind, c.title, c.status::text AS "status!",

@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::auth::Role;
 use crate::db::{Date, Json, cuid};
 use crate::http::encode::Opening;
-use crate::http::reply::{Answer, OrFail, Reply, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Typed, refuse};
 use crate::http::route::{Req, Route, get, put};
 use crate::js::{self, Js, Obj};
 
@@ -64,12 +64,75 @@ static GUIDES: LazyLock<Vec<Guide>> = LazyLock::new(|| {
 });
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PrepChecklist"))]
 struct Checklist {
     items: Json,
     completedAt: Option<Date>,
 }
 
-async fn guide(req: Req) -> Answer {
+/// What [`GUIDES`] and the checklist make together. Only the client's types need it: the text is put
+/// together above, and a test reads each guide as a [`GuideText`].
+#[expect(dead_code, reason = "names what an opened answer says")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+struct PrepGuide {
+    #[cfg_attr(test, ts(flatten))]
+    text: GuideText,
+    checklist: Option<Checklist>,
+}
+
+#[expect(dead_code, reason = "as above")]
+#[cfg_attr(
+    test,
+    derive(serde::Deserialize, ts_rs::TS),
+    serde(deny_unknown_fields)
+)]
+struct GuideText {
+    moduleSlug: String,
+    title: String,
+    instructions: String,
+    setup: String,
+    rephrase: String,
+    whenStuck: String,
+    prepMinutes: u32,
+    estimatedMinutes: u32,
+    objectives: Vec<String>,
+    vocabulary: Vec<Term>,
+    prerequisites: Vec<String>,
+    misconceptions: Vec<String>,
+    materials: Vec<String>,
+    discussionBefore: Vec<String>,
+    turnAndTalk: Vec<String>,
+    discussionAfter: Vec<String>,
+    pacingGuide: Vec<Pace>,
+    guideLanguage: String,
+    readerSupport: String,
+}
+
+#[expect(dead_code, reason = "as above")]
+#[cfg_attr(
+    test,
+    derive(serde::Deserialize, ts_rs::TS),
+    serde(deny_unknown_fields),
+    ts(rename = "PrepTerm")
+)]
+struct Term {
+    term: String,
+    definition: String,
+}
+
+#[expect(dead_code, reason = "as above")]
+#[cfg_attr(
+    test,
+    derive(serde::Deserialize, ts_rs::TS),
+    serde(deny_unknown_fields),
+    ts(rename = "PrepPace")
+)]
+struct Pace {
+    label: String,
+    minutes: u32,
+}
+
+async fn guide(req: Req) -> Answer<PrepGuide> {
     let slug = req.params.get("moduleSlug");
     let Some(guide) = GUIDES.iter().find(|guide| guide.slug == slug) else {
         return refuse(404, "No prep data found for this module");
@@ -103,9 +166,10 @@ async fn guide(req: Req) -> Answer {
 }
 
 /// Stores what is ticked. A list without items counts as done.
-async fn save(req: Req) -> Answer {
+async fn save(req: Req) -> Answer<impl Typed> {
     const FAILED: &str = "Failed to save checklist";
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SavedPrepChecklist"))]
     struct Saved {
         id: String,
         teacherId: String,
@@ -156,8 +220,9 @@ async fn save(req: Req) -> Answer {
     }
 }
 
-async fn list(req: Req) -> Answer {
+async fn list(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PrepModule"))]
     struct Module<'a> {
         moduleSlug: &'a str,
         hasPrep: bool,
@@ -193,7 +258,7 @@ async fn list(req: Req) -> Answer {
 
 #[cfg(test)]
 mod tests {
-    use super::GUIDES;
+    use super::{GUIDES, GuideText};
 
     #[test]
     fn every_module_has_both_guides() {
@@ -204,7 +269,11 @@ mod tests {
                 let text = String::from_utf8_lossy(&text.text);
                 assert!(text.contains(&format!("\"guideLanguage\":\"{language}\"")));
                 assert!(text.contains("\"pacingGuide\":[{"), "{}", guide.slug);
-                assert!(text.ends_with(",\"checklist\":"));
+                let guide = text
+                    .strip_suffix(",\"checklist\":")
+                    .expect("room for a checklist");
+                let guide = serde_json::from_str::<GuideText>(&format!("{guide}}}"));
+                assert_eq!(guide.err().map(|e| e.to_string()), None, "{text}");
             }
         }
     }

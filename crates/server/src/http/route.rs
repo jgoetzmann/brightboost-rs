@@ -7,10 +7,11 @@ use std::sync::{Arc, Mutex};
 
 use axum::http::Method;
 use axum::http::request::Parts;
+use futures_util::TryFutureExt;
 
 use super::body::Upload;
 use super::limit::{Limiter, Limits};
-use super::reply::{Answer, Reply, Stop};
+use super::reply::{Answer, Reply, Stop, Typed};
 use crate::app::App;
 use crate::auth::{self, Role, User};
 use crate::db::Db;
@@ -230,6 +231,9 @@ pub struct Route {
     pub guards: Vec<Guard>,
     pub only_reads: bool,
     pub handler: Box<dyn Fn(Req) -> Running + Send + Sync>,
+    /// Describes the type of the handler's answer.
+    #[cfg(test)]
+    pub says: fn(&mut crate::types::Types) -> Option<String>,
 }
 
 impl std::fmt::Debug for Route {
@@ -238,10 +242,11 @@ impl std::fmt::Debug for Route {
     }
 }
 
-fn route<F, A>(method: Method, path: &'static str, handler: F) -> Route
+fn route<F, A, T>(method: Method, path: &'static str, handler: F) -> Route
 where
     F: Fn(Req) -> A + Send + Sync + 'static,
-    A: Future<Output = Answer> + Send + 'static,
+    A: Future<Output = Answer<T>> + Send + 'static,
+    T: Typed + ?Sized + 'static,
 {
     let segments = split(path);
     Route {
@@ -251,16 +256,19 @@ where
         segments,
         guards: Vec::new(),
         only_reads: false,
-        handler: Box::new(move |req| Box::pin(handler(req))),
+        handler: Box::new(move |req| Box::pin(handler(req).map_ok(Reply::untyped))),
+        #[cfg(test)]
+        says: crate::types::Types::name::<T>,
     }
 }
 
 macro_rules! methods {
     ($($name:ident $method:ident),*) => {$(
-        pub fn $name<F, A>(path: &'static str, handler: F) -> Route
+        pub fn $name<F, A, T>(path: &'static str, handler: F) -> Route
         where
             F: Fn(Req) -> A + Send + Sync + 'static,
-            A: Future<Output = Answer> + Send + 'static,
+            A: Future<Output = Answer<T>> + Send + 'static,
+            T: Typed + ?Sized + 'static,
         {
             route(Method::$method, path, handler)
         }

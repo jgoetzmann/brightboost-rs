@@ -1,14 +1,12 @@
 //! `backend/src/routes/context.ts`: aggregate rates for the Task Ranker.
 //! Public on purpose: rates only, no identities.
 
-use std::sync::Arc;
-
 use axum::http::header;
 use serde::Serialize;
 use tokio::sync::Mutex;
 
 use crate::db::{Db, now_ms};
-use crate::http::encode::Stored;
+use crate::http::encode::{Stored, StoredAs};
 use crate::http::reply::{Answer, Reply};
 use crate::http::route::{Req, Route, get};
 use crate::js;
@@ -24,10 +22,10 @@ pub fn routes() -> Vec<Route> {
 /// The last answer, or that there was none, and when to ask again. Callers wait
 /// on the lock while one of them computes.
 #[derive(Debug, Default)]
-pub struct Signals(Mutex<Option<(i64, Option<Arc<Stored>>)>>);
+pub struct Signals(Mutex<Option<(i64, Option<StoredAs<Body>>)>>);
 
 impl Signals {
-    async fn get(&self, db: &Db) -> Option<Arc<Stored>> {
+    async fn get(&self, db: &Db) -> Option<StoredAs<Body>> {
         let mut last = self.0.lock().await;
         if let Some((until, answer)) = last.as_ref()
             && now_ms() < *until
@@ -46,7 +44,7 @@ impl Signals {
     }
 }
 
-async fn context(req: Req) -> Answer {
+async fn context(req: Req) -> Answer<Body> {
     let reply = match req.app.signals.get(&req.app.db).await {
         Some(signals) => Reply::stored(&signals),
         None => Reply::error(500, "Failed to compute signals"),
@@ -55,6 +53,7 @@ async fn context(req: Req) -> Answer {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ContextSignal"))]
 struct Signal {
     r#type: &'static str,
     value: f64,
@@ -65,6 +64,7 @@ struct Signal {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ContextSignals"))]
 struct Body {
     app: &'static str,
     signals: [Signal; 3],
@@ -82,7 +82,7 @@ fn percent(rate: f64, what: &str) -> String {
     format!("{}% {what}", js::number_to_string(js::round(rate * 100.0)))
 }
 
-async fn compute(db: &Db) -> Result<Arc<Stored>, sqlx::Error> {
+async fn compute(db: &Db) -> Result<StoredAs<Body>, sqlx::Error> {
     let n = sqlx::query!(
         r#"SELECT count(*) FILTER (WHERE role = 'student') AS "students!",
                   count(*) FILTER (WHERE role = 'student' AND started) AS "active_students!",

@@ -7,7 +7,7 @@ use serde::Serialize;
 use super::schemas::{name, safe_string};
 use crate::auth::{self, Role, SessionAuth, SessionKey, User};
 use crate::db::{Date, Db, cuid, now_ms};
-use crate::http::reply::{Answer, OrFail, Reply, Stop, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Stop, Typed, refuse};
 use crate::http::route::{By, Req, Route, get, post};
 use crate::js::{self, Js, Obj};
 use crate::services::pathways_access::with_boundaries;
@@ -143,11 +143,12 @@ struct Refused<'a> {
 fn parse(schema: &Schema, body: &Js) -> Result<Js, Stop> {
     schema
         .parse(body)
-        .map_err(|issues| Reply::json(400, &Refused { error: &issues }).into())
+        .map_err(|issues| Reply::refusal(400, &Refused { error: &issues }).into())
 }
 
 /// The account as its owner sees it, without the password.
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct Account {
     id: String,
     name: String,
@@ -162,6 +163,7 @@ struct Account {
     loginIcon: Option<String>,
     loginPin: Option<String>,
     preferredLanguage: Option<String>,
+    #[cfg_attr(test, ts(type = "AccountMode"))]
     accountMode: String,
     homeAccessEnabled: bool,
     managedByParent: bool,
@@ -259,6 +261,7 @@ fn token(account: &Account, key: &SessionKey) -> Result<String, Stop> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 struct SignedIn<'a> {
     message: &'static str,
     user: &'a Account,
@@ -270,7 +273,7 @@ async fn no_student_signup(_: Req) -> Answer {
     refuse(403, "adult_provisioning_required")
 }
 
-async fn sign_up(req: Req) -> Answer {
+async fn sign_up(req: Req) -> Answer<SignedIn<'static>> {
     #[derive(Serialize)]
     struct Taken {
         message: &'static str,
@@ -282,7 +285,7 @@ async fn sign_up(req: Req) -> Answer {
         email
     );
     if taken.fetch_one(db).await? {
-        return Ok(Reply::json(
+        return Ok(Reply::refusal(
             409,
             &Taken {
                 message: "Email already in use",
@@ -318,7 +321,7 @@ async fn sign_up(req: Req) -> Answer {
     ))
 }
 
-async fn sign_in(req: Req) -> Answer {
+async fn sign_in(req: Req) -> Answer<SignedIn<'static>> {
     let body = parse(&SIGN_IN, &req.body)?;
     let (db, email) = (&req.app.db, text(&body, "email"));
     let account = account!("SELECT", r#"FROM "User" WHERE email = $1"#, email)
@@ -359,13 +362,15 @@ async fn sign_in(req: Req) -> Answer {
 }
 
 /// What a code opens: a class, or a Pathways cohort.
-async fn look_up(req: Req) -> Answer {
+async fn look_up(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LookedUpCode"))]
     struct Opens {
         r#type: &'static str,
         id: String,
         name: String,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
         band: Option<String>,
     }
     let code = text(&req.body, "code");
@@ -401,6 +406,7 @@ async fn look_up(req: Req) -> Answer {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "JoinedCohort"))]
 struct Joined<'a> {
     id: &'a str,
     name: &'a str,
@@ -408,6 +414,7 @@ struct Joined<'a> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SignedInToCohort"))]
 struct InCohort<'a> {
     user: &'a Account,
     token: String,
@@ -417,7 +424,7 @@ struct InCohort<'a> {
 /// A learner registers with the code of a cohort, which is their own act: the
 /// facilitator may see them from the start (#874). If the place in the cohort
 /// cannot be stored the account stays, as in Node.
-async fn register(req: Req) -> Answer {
+async fn register(req: Req) -> Answer<InCohort<'static>> {
     let (db, body) = (&req.app.db, &req.body);
     let given = Some(text(body, "email")).filter(|email| !email.is_empty());
     let invented = || {
@@ -499,7 +506,7 @@ async fn register(req: Req) -> Answer {
 }
 
 /// A learner signs in to a cohort that has not removed them (#874).
-async fn cohort_sign_in(req: Req) -> Answer {
+async fn cohort_sign_in(req: Req) -> Answer<InCohort<'static>> {
     let (db, body) = (&req.app.db, &req.body);
     let cohort = sqlx::query!(
         r#"SELECT id, name, band FROM "PathwayCohort" WHERE "joinCode" ILIKE $1 LIMIT 1"#,
@@ -542,13 +549,15 @@ async fn cohort_sign_in(req: Req) -> Answer {
 }
 
 /// The learners of a Pathways cohort, for sign-in by code.
-async fn cohort_roster(req: Req) -> Answer {
+async fn cohort_roster(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CohortRosterStudent"))]
     struct Student {
         id: String,
         name: String,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CohortRoster"))]
     struct Cohort {
         cohortId: String,
         cohortName: String,
@@ -583,15 +592,15 @@ async fn cohort_roster(req: Req) -> Answer {
 
 /// The page posts the proof, so that it is in no address the browser keeps. The
 /// GET stays for pages already open.
-async fn preview_invite(req: Req) -> Answer {
+async fn preview_invite(req: Req) -> Answer<home_access::Invite> {
     preview(&req, req.body.get("token")).await
 }
 
-async fn home_invite(req: Req) -> Answer {
+async fn home_invite(req: Req) -> Answer<home_access::Invite> {
     preview(&req, Some(&req.params.get("token").into())).await
 }
 
-async fn preview(req: &Req, token: Option<&Js>) -> Answer {
+async fn preview(req: &Req, token: Option<&Js>) -> Answer<home_access::Invite> {
     match home_access::TOKEN.parse_opt(token) {
         Ok(token) => {
             let token = token.as_str().unwrap_or_default();
@@ -604,7 +613,7 @@ async fn preview(req: &Req, token: Option<&Js>) -> Answer {
 }
 
 /// Binds the home sign-in to the child the emailed proof is for (#872).
-async fn accept_invite(req: Req) -> Answer {
+async fn accept_invite(req: Req) -> Answer<home_access::Done> {
     let bound = home_access::accept(&req.app.db, &req.body).await?;
     let mut meta = Obj::new();
     meta.set("email", bound.email);
@@ -621,13 +630,14 @@ async fn accept_invite(req: Req) -> Answer {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "Message"))]
 struct Told {
     message: &'static str,
 }
 
 /// Mails a link to set a new password. The answer is the same for an address
 /// nobody has.
-async fn forgot_password(req: Req) -> Answer {
+async fn forgot_password(req: Req) -> Answer<Told> {
     const SENT: Told = Told {
         message: "If that email exists, a reset link has been sent.",
     };
@@ -662,7 +672,7 @@ async fn forgot_password(req: Req) -> Answer {
 }
 
 /// Sets a new password, which ends every session of the account.
-async fn reset_password(req: Req) -> Answer {
+async fn reset_password(req: Req) -> Answer<Told> {
     let body = parse(&RESET, &req.body)?;
     let db = &req.app.db;
     let link = sqlx::query!(

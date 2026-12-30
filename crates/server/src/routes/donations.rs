@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::schemas::TIMESTAMP;
 use crate::db::{Date, now_ms};
-use crate::http::reply::{Answer, Reply};
+use crate::http::reply::{Answer, Reply, Typed};
 use crate::http::route::{Req, Route, get, post};
 use crate::js::{Js, utf16_len};
 use crate::js_date::date_ms;
@@ -112,8 +112,9 @@ async fn receive(req: Req) -> Answer {
 }
 
 /// Public totals. The checkout address is there even when the totals are not.
-async fn progress(req: Req) -> Answer {
+async fn progress(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "DonationProgress"))]
     struct Body<'a> {
         checkoutUrl: Option<&'a str>,
         additionalCents: Option<i64>,

@@ -32,7 +32,7 @@ mod user_avatar;
 
 pub use context::Signals;
 
-use crate::http::reply::{Answer, Reply};
+use crate::http::reply::{Answer, Reply, Typed};
 use crate::http::route::{Req, Route, get};
 use serde::Serialize;
 
@@ -82,8 +82,9 @@ pub fn private() -> Vec<Route> {
     .collect()
 }
 
-async fn root(_: Req) -> Answer {
+async fn root(_: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ServiceStatus"))]
     struct Status {
         status: &'static str,
         service: &'static str,

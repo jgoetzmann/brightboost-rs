@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::db::{Date, Json, rows};
-use crate::http::reply::{Answer, OrFail, Reply, refuse};
+use crate::http::reply::{Answer, OrFail, Reply, Typed, refuse};
 use crate::http::route::Req;
 use crate::js::{self, Table};
 use crate::services::gamification::BADGES;
@@ -33,7 +33,7 @@ pub async fn in_time<T>(
     degrade(what, tokio::time::timeout(PATIENCE, read).await).and_then(|read| degrade(what, read))
 }
 
-pub async fn consent_preview(req: Req) -> Answer {
+pub async fn consent_preview(req: Req) -> Answer<Preview<'static>> {
     let given = |name| req.query_str(name).filter(|value| !value.is_empty());
     let (code, cohort) = (given("joinCode"), given("cohortId"));
     let code = code.map(js::trim).filter(|code| !code.is_empty());
@@ -80,8 +80,9 @@ pub async fn consent_preview(req: Req) -> Answer {
     Ok(Reply::ok(&Preview::new(user, &offer, row.as_ref())))
 }
 
-pub async fn list_invitations(req: Req) -> Answer {
+pub async fn list_invitations(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS))]
     struct Invitation {
         id: String,
         cohortId: String,
@@ -94,6 +95,7 @@ pub async fn list_invitations(req: Req) -> Answer {
         expiresAt: Date,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS))]
     struct Invitations {
         invitations: Vec<Invitation>,
     }
@@ -122,16 +124,18 @@ pub async fn list_invitations(req: Req) -> Answer {
     Ok(Reply::ok(&Invitations { invitations }))
 }
 
-pub async fn home(req: Req) -> Answer {
+pub async fn home(req: Req) -> Answer<impl Typed> {
     /// The home page shows this many milestones as recent.
     const RECENT: usize = 5;
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PathwaysUser"))]
     struct Me {
         name: String,
         ageBand: Option<String>,
         userType: String,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "HomeEnrollment"))]
     struct Enrolled {
         cohortId: String,
         cohortName: String,
@@ -141,12 +145,14 @@ pub async fn home(req: Req) -> Answer {
         consent: Consent,
     }
     #[derive(Default, Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "PathwaysHome"))]
     struct Home<'a> {
         user: Option<Me>,
         enrollments: Vec<Enrolled>,
         milestones: &'a [Milestone],
         recentActivity: &'a [Milestone],
         #[serde(skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(test, ts(type = "true", optional))]
         degraded: bool,
     }
     let (db, user) = (&req.app.db, req.user()?);
@@ -237,7 +243,7 @@ pub async fn home(req: Req) -> Answer {
     Ok(Reply::ok(&home))
 }
 
-pub async fn milestones(req: Req) -> Answer {
+pub async fn milestones(req: Req) -> Answer<impl Typed> {
     let user = req.user()?;
     let found = sqlx::query!(
         r#"SELECT $4 OR EXISTS (SELECT 1 FROM "User" WHERE id = $1 AND role = $2
@@ -274,9 +280,10 @@ pub async fn milestones(req: Req) -> Answer {
     Ok(Reply::ok(&milestones.collect::<Vec<_>>()))
 }
 
-pub async fn labs(req: Req) -> Answer {
+pub async fn labs(req: Req) -> Answer<impl Typed> {
     const LATEST: i64 = 50;
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LabAttempt"))]
     struct Attempt<'a> {
         id: String,
         userId: &'a str,
@@ -315,8 +322,9 @@ pub async fn labs(req: Req) -> Answer {
 }
 
 /// The whole catalog; without the database, all of it still to be earned.
-pub async fn badges(req: Req) -> Answer {
+pub async fn badges(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CatalogBadge"))]
     struct Listed {
         slug: &'static str,
         name: &'static str,
@@ -356,9 +364,10 @@ pub async fn badges(req: Req) -> Answer {
     Ok(Reply::ok(&catalog.collect::<Vec<_>>()))
 }
 
-pub async fn events(req: Req) -> Answer {
+pub async fn events(req: Req) -> Answer<impl Typed> {
     const LATEST: i64 = 20;
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "XpEvent"))]
     struct Event<'a> {
         id: String,
         userId: &'a str,
@@ -398,13 +407,15 @@ pub async fn events(req: Req) -> Answer {
 }
 
 /// Which challenges the learner solved, and the most hints they took on each.
-pub async fn challenges(req: Req) -> Answer {
+pub async fn challenges(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ChallengeSolve"))]
     struct Solve {
         solvedAt: Date,
         hintsUsed: i32,
     }
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ChallengeProgress"))]
     struct Challenges {
         totalSolved: usize,
         totalAttempts: i64,
@@ -477,16 +488,19 @@ pub async fn challenges(req: Req) -> Answer {
 }
 
 /// Teams have tables and no pages yet.
-pub async fn team(_: Req) -> Answer {
+pub async fn team(_: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "OwnTeam"))]
     struct Mine {
+        #[cfg_attr(test, ts(type = "null"))]
         team: Option<()>,
     }
     Ok(Reply::ok(&Mine { team: None }))
 }
 
-pub async fn glossary(req: Req) -> Answer {
+pub async fn glossary(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "GlossaryStats"))]
     struct Stats {
         totalViewed: usize,
         viewedSlugs: Vec<String>,

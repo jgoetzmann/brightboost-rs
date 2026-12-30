@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use super::{nobody, whole};
 use crate::db::{Date, Json, cuid};
-use crate::http::reply::{Answer, Reply, Stop};
+use crate::http::reply::{Answer, Reply, Stop, Typed};
 use crate::http::route::Req;
 use crate::js::{self, Js};
 use crate::routes::schemas::parsed;
@@ -107,7 +107,7 @@ fn text<'a>(body: &'a Js, key: &str) -> &'a str {
 }
 
 /// Sets a milestone's state as the page says it is. It earns nothing.
-pub async fn milestone(req: Req) -> Answer {
+pub async fn milestone(req: Req) -> Answer<impl Typed> {
     let body = parsed(&MILESTONE, &req.body)?;
     let user = req.user()?;
     let (status, now) = (text(&body, "status"), Date::now().0);
@@ -276,6 +276,7 @@ impl Touch<'_> {
 
 /// The work as it was stored, before what it earned moved it on.
 #[derive(Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WithRewards"))]
 struct Done<T> {
     #[serde(flatten)]
     work: T,
@@ -292,7 +293,7 @@ fn is_whole(work: &Milestone) -> bool {
 }
 
 /// Pays when a section becomes complete, so again after it was undone.
-pub async fn section(req: Req) -> Answer {
+pub async fn section(req: Req) -> Answer<impl Typed> {
     let body = parsed(&SECTION, &req.body)?;
     let (module, section) = (text(&body, "moduleSlug"), text(&body, "section"));
     let touch = Touch {
@@ -336,7 +337,7 @@ pub async fn section(req: Req) -> Answer {
     Ok(Reply::ok(&Done { work, gamification }))
 }
 
-pub async fn homework(req: Req) -> Answer {
+pub async fn homework(req: Req) -> Answer<impl Typed> {
     let body = parsed(&HOMEWORK, &req.body)?;
     let module = text(&body, "moduleSlug");
     let touch = Touch {
@@ -372,8 +373,9 @@ pub async fn homework(req: Req) -> Answer {
 }
 
 /// The first attempt at a lab earns, and so does each that beats the best.
-pub async fn lab(req: Req) -> Answer {
+pub async fn lab(req: Req) -> Answer<impl Typed> {
     #[derive(Serialize)]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LabAttempt"))]
     struct Attempt {
         id: String,
         userId: String,
