@@ -517,6 +517,12 @@ impl Side {
         }
     }
 
+    /// Takes what went out since the last call, except for events: those are sent a few seconds late.
+    pub fn letters(&mut self) -> &mut Vec<Sent> {
+        self.hear();
+        &mut self.heard
+    }
+
     fn hear(&mut self) {
         if let Some(recorder) = &self.recorder {
             self.heard.extend(recorder.take());

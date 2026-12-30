@@ -11,6 +11,7 @@ use serde::Deserialize;
 use crate::{
     Result,
     corpus::{self, Spec},
+    dice::Dice,
     ledger::{Ledger, Route},
 };
 
@@ -26,36 +27,8 @@ const SESSIONS_PER_MINUTE: u64 = 5;
 /// How long somebody looks at an answer before the next request.
 const THINKS_MS: (u64, u64) = (300, 6000);
 const MINUTE_MS: u64 = 60_000;
-const PERCENT: u64 = 100;
 /// The seeds of two hours of one run are this far apart; any odd number does.
 const HOUR_STEP: u64 = 0x9e37_79b9_7f4a_7c15;
-
-/// SplitMix64: small, and the same on every machine and in every version.
-struct Dice(u64);
-
-impl Dice {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-
-    /// From `low` to `high`, both included.
-    fn between(&mut self, low: u64, high: u64) -> u64 {
-        low + self.next() % (high.saturating_sub(low) + 1)
-    }
-
-    fn one<'a, T>(&mut self, all: &'a [T]) -> Option<&'a T> {
-        let last = u64::try_from(all.len()).ok()?.checked_sub(1)?;
-        all.get(usize::try_from(self.between(0, last)).ok()?)
-    }
-
-    fn percent(&mut self, n: Option<u64>, otherwise: bool) -> bool {
-        n.map_or(otherwise, |n| self.between(1, PERCENT) <= n)
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]

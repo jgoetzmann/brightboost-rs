@@ -14,7 +14,10 @@ const LINES: &str = "lines";
 /// ones that are missing here.
 const UNSORTED: &[(&str, &str)] = &[
     ("GET /api/auth/cohort-roster/:code", "/students"),
+    ("GET /api/avatar/me", "/avatar/unlockedAbilities"),
     ("GET /api/classes/by-code/:code", "/students"),
+    // By the time of the last change, which two machines share.
+    ("GET /api/creations", ""),
     ("GET /api/experiments/:id/results", KEYS),
     ("GET /api/get-progress", "/progress"),
     ("GET /api/module-catalog/families", "/*/variants"),
@@ -41,11 +44,18 @@ const UNSORTED: &[(&str, &str)] = &[
     ),
     ("GET /api/pathways/facilitator/tracks", "/*/cohorts"),
     ("GET /api/pathways/glossary/me/stats", "/viewedSlugs"),
+    ("GET /api/pathways/student/home", "/enrollments"),
     ("GET /api/pathways/student/milestones", ""),
     ("GET /api/progress", ""),
     ("GET /api/teacher/courses/:courseId", "/students"),
     ("GET /api/teacher/courses/:courseId/login-cards", "/cards"),
+    // By date, which two sessions of one day share.
+    ("GET /api/teacher/pd-sessions", ""),
     ("GET /api/teacher/reports/impact", "/completionByModule"),
+    (
+        "POST /api/avatar/select-archetype",
+        "/avatar/unlockedAbilities",
+    ),
 ];
 
 fn is_unsorted(route: &str, place: &str) -> bool {
@@ -169,7 +179,7 @@ mod tests {
         ] {
             assert!(!is_unsorted(tracks, other), "{other}");
         }
-        assert!(!is_unsorted("GET /api/creations", ""));
+        assert!(!is_unsorted("GET /api/student/courses", ""));
     }
 
     #[test]

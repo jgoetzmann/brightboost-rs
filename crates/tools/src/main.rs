@@ -11,6 +11,7 @@ mod bench;
 mod check;
 mod e2e;
 mod finishes;
+mod fuzz;
 mod jobs;
 mod local;
 mod node;
@@ -30,6 +31,8 @@ cargo bright parity [text]      replay the corpus on two servers; only scenarios
     --left node|URL   --right node|rust|URL   --rust-bin FILE   --jobs N   --list   --all
     --shuffle   --pooler   --write-statements   --show
 cargo bright planted            prove that the harness reports each planted difference
+cargo bright fuzz [text]        requests of the corpus with something changed, on both servers
+    --seed N   --count N   --case N[,N…], only these   --all   --show   --plant, a bug it must report
 cargo bright bench [name]       CPU, throughput and latency of both servers on the same requests
     --seconds N   --rounds N   --clients N   --delay-ms N, added to every trip to the database
     --every, one request for each ported read   --gate N[,NAME=N…], fail under N times or at a slower median
@@ -141,6 +144,7 @@ fn run() -> Result<bool> {
         "finishes" => finishes::finishes(&Args::parse(raw, finishes::OPTIONS)?),
         "traffic" => traffic::traffic(&Args::parse(raw, traffic::OPTIONS)?),
         "undo" => undo::undo(&Args::parse(raw, undo::OPTIONS)?),
+        "fuzz" => fuzz::fuzz(&Args::parse(raw, fuzz::OPTIONS)?),
         "coverage" => parity::coverage(&Args::parse(raw, parity::OPTIONS)?),
         "" | "help" | "--help" => {
             print!("{USAGE}");

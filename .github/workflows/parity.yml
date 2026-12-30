@@ -28,11 +28,12 @@ jobs:
   # when they do not; `coverage` that the corpus takes every branch it can; `rust`
   # that the Rust server answers as Node does and asks the database no more. Times
   # are too noisy on a shared runner to block a merge, so `timed` runs at night.
+  # So does `fuzz`, with requests that no night before it sent.
   parity:
     strategy:
       fail-fast: false
       matrix:
-        run: ${{ fromJSON(github.event_name == 'schedule' && '["timed"]' || github.event_name == 'workflow_dispatch' && '["corpus","coverage","rust","timed"]' || '["corpus","coverage","rust"]') }}
+        run: ${{ fromJSON(github.event_name == 'schedule' && '["timed","fuzz"]' || github.event_name == 'workflow_dispatch' && '["corpus","coverage","rust","timed","fuzz"]' || '["corpus","coverage","rust"]') }}
     name: ${{ matrix.run }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.run == 'timed' && 60 || 15 }}
@@ -121,7 +122,7 @@ jobs:
         run: cargo bright coverage
 
       - name: Build the Rust server against the schema
-        if: matrix.run == 'rust'
+        if: matrix.run == 'rust' || matrix.run == 'fuzz'
         env:
           DATABASE_URL: ${{ env.BB_PG_URL }}/schema
           DIRECT_URL: ${{ env.BB_PG_URL }}/schema
@@ -141,6 +142,20 @@ jobs:
       - name: Node against Rust
         if: matrix.run == 'rust'
         run: cargo bright parity --right rust --rust-bin target/debug/brightboost-server
+
+      # Always the same ones, so a red run says something about the change.
+      - name: Requests nobody wrote down
+        if: matrix.run == 'rust'
+        run: |
+          cargo bright fuzz --seed 1 --count 1500 --right rust --rust-bin target/debug/brightboost-server
+          cargo bright fuzz --seed 1 --count 500 --plant
+
+      # The number of the run is the seed. A difference prints the command that sends its request again.
+      - name: Many more of them, others every night
+        if: matrix.run == 'fuzz'
+        env:
+          SEED: ${{ github.run_number }}
+        run: cargo bright fuzz --seed "$SEED" --count 20000 --right rust --rust-bin target/debug/brightboost-server
 
       # Ten minutes of a school for a pull request, an hour for main.
       - name: Traffic of a made-up school

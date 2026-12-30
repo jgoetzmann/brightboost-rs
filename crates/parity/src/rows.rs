@@ -12,7 +12,9 @@ use crate::{
     canon::{Canon, normalise_pg_times, tokens_in},
 };
 
-type Rows = BTreeMap<String, (usize, String)>;
+/// By key: the place among the others, the row as the API would write it, and as Postgres does, which
+/// also tells no JSON from a JSON `null`.
+type Rows = BTreeMap<String, (usize, String, String)>;
 
 /// The template's tables, keys and full contents.
 #[derive(Debug, Clone)]
@@ -28,6 +30,9 @@ struct Table {
     /// SQL that builds the primary key as text.
     key: String,
 }
+
+/// The rows of every table at one moment.
+pub struct Mark(BTreeMap<String, Arc<Rows>>);
 
 pub struct Tracker {
     connection: PgConnection,
@@ -98,7 +103,7 @@ impl Template {
         self.contents
             .values()
             .flat_map(|rows| rows.values())
-            .flat_map(|(_, row)| tokens_in(row))
+            .flat_map(|(_, row, _)| tokens_in(row))
             .collect()
     }
 }
@@ -133,7 +138,7 @@ async fn hashes(
 
 async fn contents(db: &mut PgConnection, table: &Table) -> Result<Rows> {
     let text = format!(
-        r#"SELECT {} AS key, row_to_json(t)::text AS row FROM "{}" t ORDER BY t.ctid"#,
+        r#"SELECT {} AS key, row_to_json(t)::text AS row, t::text AS exact FROM "{}" t ORDER BY t.ctid"#,
         table.key, table.name
     );
     Ok(sqlx::query(sql(text))
@@ -143,7 +148,7 @@ async fn contents(db: &mut PgConnection, table: &Table) -> Result<Rows> {
         .enumerate()
         .map(|(i, r)| {
             let row: String = r.get("row");
-            (r.get("key"), (i, normalise_pg_times(&row)))
+            (r.get("key"), (i, normalise_pg_times(&row), r.get("exact")))
         })
         .collect())
 }
@@ -166,6 +171,10 @@ impl Tracker {
         sqlx::raw_sql(sql(text.to_owned()))
             .execute(&mut self.connection)
             .await?;
+        if text.contains("ALTER ") {
+            // A column can have another name now, although no row was written.
+            self.state.hashes.clear();
+        }
         let there: Vec<String> = sqlx::query_scalar(
             "SELECT relname::text FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'",
         )
@@ -223,6 +232,43 @@ impl Tracker {
         self.changes().await.map(|_| ())
     }
 
+    /// The rows as they are now, to go [`back`](Self::back) to.
+    pub fn mark(&self) -> Mark {
+        Mark(self.state.contents.clone())
+    }
+
+    /// Stores every table that changed since as it was, its rows in the same order.
+    pub async fn back(&mut self, mark: &Mark) -> Result<()> {
+        self.rebase().await?;
+        for (table, was) in &mark.0 {
+            let same = |now| Arc::ptr_eq(was, now);
+            if self.missing.contains(table) || self.state.contents.get(table).is_some_and(same) {
+                continue;
+            }
+            let mut rows: Vec<_> = was.values().collect();
+            rows.sort_by_key(|(place, ..)| *place);
+            let rows: Vec<_> = rows.into_iter().map(|(.., exact)| exact.clone()).collect();
+            let empty = format!(r#"DELETE FROM "{table}""#);
+            let refill = format!(
+                r#"INSERT INTO "{table}" SELECT (exact::"{table}").* FROM unnest($1) WITH ORDINALITY AS r (exact, place) ORDER BY place"#
+            );
+            let mut all = self.connection.begin().await?;
+            // Rows that others name go and come back, and no trigger may see it.
+            for part in ["SET LOCAL session_replication_role = replica".into(), empty] {
+                sqlx::raw_sql(sql(part)).execute(&mut *all).await?;
+            }
+            sqlx::query(sql(refill))
+                .bind(rows)
+                .execute(&mut *all)
+                .await?;
+            all.commit().await?;
+            self.state.contents.insert(table.clone(), was.clone());
+        }
+        let now = hashes(&mut self.connection, &self.state.tables, &self.missing).await?;
+        self.state.hashes.extend(now);
+        Ok(())
+    }
+
     async fn changes(&mut self) -> Result<Vec<(String, Change)>> {
         let now = hashes(&mut self.connection, &self.state.tables, &self.missing).await?;
         let mut out = Vec::new();
@@ -234,10 +280,10 @@ impl Tracker {
             let after = contents(&mut self.connection, table).await?;
             let before = self.state.contents.get(name).cloned().unwrap_or_default();
             let mut inserts = Vec::new();
-            for (key, (place, row)) in &after {
+            for (key, (place, row, _)) in &after {
                 match before.get(key) {
                     None => inserts.push((*place, Change::Insert(row.clone()))),
-                    Some((_, old)) if old != row => {
+                    Some((_, old, _)) if old != row => {
                         out.push((name.clone(), Change::Update(old.clone(), row.clone())));
                     }
                     Some(_) => {}
@@ -245,7 +291,7 @@ impl Tracker {
             }
             inserts.sort_by_key(|(place, _)| *place);
             out.extend(inserts.into_iter().map(|(_, c)| (name.clone(), c)));
-            for (key, (_, row)) in before.iter() {
+            for (key, (_, row, _)) in before.iter() {
                 if !after.contains_key(key) {
                     out.push((name.clone(), Change::Delete(row.clone())));
                 }

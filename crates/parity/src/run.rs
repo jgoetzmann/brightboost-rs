@@ -14,6 +14,7 @@ use crate::{
     compare::{Difference, Differs, Facts, differing, facts, has, lines},
     corpus::{Action, Scenario, Spec, Together},
     ledger::Ledger,
+    order::same_but_for_order,
     plant::{How, Plant, Rewriter},
     recorder::{Lose, Sent},
     server::{Env, Exchange, Plan, Side, Stopped, Target},
@@ -159,7 +160,9 @@ pub(crate) struct Run<'a> {
     ledger: &'a Ledger,
     show: bool,
     /// The left server is Node and the right one is not, so what is declared to differ must.
-    ours: bool,
+    pub ours: bool,
+    /// A list that no query sorts may come in another order.
+    pub loose: bool,
     scenario: &'a Scenario,
     pub report: Report,
 }
@@ -170,6 +173,7 @@ impl<'a> Run<'a> {
             ledger,
             show: false,
             ours: false,
+            loose: false,
             scenario,
             report: Report::default(),
         }
@@ -205,76 +209,82 @@ impl<'a> Run<'a> {
         differs.filter(|_| self.ours)
     }
 
-    async fn all(&mut self, pair: &mut Pair) -> Result<()> {
-        for (i, action) in self.scenario.actions.iter().enumerate() {
-            let at = |s: &Spec| format!("step {i}: {}", s.label);
-            tokio::time::sleep(APART).await;
-            match action {
-                Action::Request(spec) => self.one(pair, spec, &at(spec)).await?,
-                Action::Together(all) => {
-                    self.together(pair, all, &format!("step {i}")).await?;
+    /// One step of the scenario, which is number `i`.
+    pub async fn act(&mut self, pair: &mut Pair, i: usize, action: &Action) -> Result<()> {
+        let at = |s: &Spec| format!("step {i}: {}", s.label);
+        tokio::time::sleep(APART).await;
+        match action {
+            Action::Request(spec) => self.one(pair, spec, &at(spec)).await?,
+            Action::Together(all) => {
+                self.together(pair, all, &format!("step {i}")).await?;
+            }
+            Action::Locked(table, spec) => {
+                let lock = format!(r#"BEGIN; LOCK TABLE "{table}" IN ACCESS EXCLUSIVE MODE"#);
+                for side in [&mut pair.left, &mut pair.right] {
+                    let tracker = side.tracker.as_mut().ok_or("a lock needs a database")?;
+                    tracker.execute(&lock).await?;
                 }
-                Action::Locked(table, spec) => {
-                    let lock = format!(r#"BEGIN; LOCK TABLE "{table}" IN ACCESS EXCLUSIVE MODE"#);
-                    for side in [&mut pair.left, &mut pair.right] {
-                        let tracker = side.tracker.as_mut().ok_or("a lock needs a database")?;
-                        tracker.execute(&lock).await?;
+                let left = pair.left.request(spec)?;
+                let right = pair.right.request(spec)?;
+                let answers = try_join!(pair.left.send(&left), pair.right.send(&right));
+                for side in [&mut pair.left, &mut pair.right] {
+                    if let Some(tracker) = side.tracker.as_mut() {
+                        tracker.execute("ROLLBACK").await?;
                     }
-                    let left = pair.left.request(spec)?;
-                    let right = pair.right.request(spec)?;
-                    let answers = try_join!(pair.left.send(&left), pair.right.send(&right));
-                    for side in [&mut pair.left, &mut pair.right] {
-                        if let Some(tracker) = side.tracker.as_mut() {
-                            tracker.execute("ROLLBACK").await?;
-                        }
+                }
+                let (l, r) = answers?;
+                self.compare(pair, spec, &at(spec), (&left, l), (&right, r))
+                    .await?;
+            }
+            Action::Sql(sql) => {
+                try_join!(pair.left.prepare(sql), pair.right.prepare(sql))
+                    .map_err(|e| format!("step {i}: {e}"))?;
+            }
+            Action::Holds(query) => {
+                let (left, right) = try_join!(pair.left.holds(query), pair.right.holds(query))
+                    .map_err(|e| format!("step {i}: {e}"))?;
+                for (side, answer) in [("left", left), ("right", right)] {
+                    if !answer {
+                        let what = format!("holds: not true on the {side}: {}", query.trim());
+                        self.broken(&format!("step {i}"), what);
                     }
-                    let (l, r) = answers?;
-                    self.compare(pair, spec, &at(spec), (&left, l), (&right, r))
-                        .await?;
                 }
-                Action::Sql(sql) => {
-                    try_join!(pair.left.prepare(sql), pair.right.prepare(sql))
-                        .map_err(|e| format!("step {i}: {e}"))?;
+            }
+            Action::Outside(modes) => {
+                pair.left.outside(modes)?;
+                // A planted difference: nothing goes wrong outside the right server.
+                if !matches!(pair.plant.map(|p| p.how), Some(How::NoTrouble)) {
+                    pair.right.outside(modes)?;
                 }
-                Action::Holds(query) => {
-                    let (left, right) = try_join!(pair.left.holds(query), pair.right.holds(query))
-                        .map_err(|e| format!("step {i}: {e}"))?;
-                    for (side, answer) in [("left", left), ("right", right)] {
-                        if !answer {
-                            let what = format!("holds: not true on the {side}: {}", query.trim());
+            }
+            Action::Reached(calls) => {
+                for (service, calls) in calls {
+                    for (side, name) in [(&pair.left, "left"), (&pair.right, "right")] {
+                        let had = side.reached(service, *calls).await?;
+                        if had != *calls {
+                            let what = format!(
+                                "the {name} server called {service} {had} times, not {calls}"
+                            );
                             self.broken(&format!("step {i}"), what);
                         }
                     }
                 }
-                Action::Outside(modes) => {
-                    pair.left.outside(modes)?;
-                    // A planted difference: nothing goes wrong outside the right server.
-                    if !matches!(pair.plant.map(|p| p.how), Some(How::NoTrouble)) {
-                        pair.right.outside(modes)?;
-                    }
-                }
-                Action::Reached(calls) => {
-                    for (service, calls) in calls {
-                        for (side, name) in [(&pair.left, "left"), (&pair.right, "right")] {
-                            let had = side.reached(service, *calls).await?;
-                            if had != *calls {
-                                let what = format!(
-                                    "the {name} server called {service} {had} times, not {calls}"
-                                );
-                                self.broken(&format!("step {i}"), what);
-                            }
-                        }
-                    }
-                }
-                Action::Database(mode) => {
-                    for side in [&pair.left, &pair.right] {
-                        side.proxy
-                            .as_ref()
-                            .ok_or("no database to break")?
-                            .set(mode)?;
-                    }
+            }
+            Action::Database(mode) => {
+                for side in [&pair.left, &pair.right] {
+                    side.proxy
+                        .as_ref()
+                        .ok_or("no database to break")?
+                        .set(mode)?;
                 }
             }
+        }
+        Ok(())
+    }
+
+    async fn all(&mut self, pair: &mut Pair) -> Result<()> {
+        for (i, action) in self.scenario.actions.iter().enumerate() {
+            self.act(pair, i, action).await?;
         }
         if !self.scenario.own {
             let (left, right) = try_join!(pair.left.changed(), pair.right.changed())?;
@@ -368,8 +378,12 @@ impl<'a> Run<'a> {
                 self.differs(at, wrong);
             }
         }
+        let route = self.ledger.find(&spec.method, &spec.path);
+        let route = route.map(crate::ledger::Route::key).unwrap_or_default();
         for difference in differing(&l_facts, &r_facts) {
-            self.differs(at, difference);
+            if !self.loose || !only_order(&route, &difference.0, &l_facts, &r_facts) {
+                self.differs(at, difference);
+            }
         }
         if self.scenario.own {
             self.rows(pair, at).await?;
@@ -526,6 +540,14 @@ impl<'a> Run<'a> {
     }
 }
 
+/// Whether two bodies are the same but for lists that no query sorts.
+pub(crate) fn only_order(route: &str, what: &str, left: &Facts, right: &Facts) -> bool {
+    match (left.get(what), right.get(what)) {
+        (Some(l), Some(r)) if what == "body" => same_but_for_order(route, l, r).is_ok(),
+        _ => false,
+    }
+}
+
 /// What a limiter says is left. The request that arrives first gets the highest number, and it
 /// need not be the one that wins, so of simultaneous requests the numbers are a set of their own.
 const COUNTDOWN: &str = "header ratelimit-remaining";
@@ -602,6 +624,7 @@ async fn scenario(
         ledger,
         show: options.show,
         ours: ours && options.left == Target::Node,
+        loose: false,
         scenario,
         report: Report {
             scenarios: 1,
@@ -657,6 +680,7 @@ async fn own_pair(
                 ledger: &ledger,
                 show: false,
                 ours: false,
+                loose: false,
                 scenario: &one,
                 report: Report::default(),
             };
@@ -687,6 +711,7 @@ async fn lane(
         ledger: &ledger,
         show: false,
         ours: false,
+        loose: false,
         scenario: &whole,
         report: Report::default(),
     };
