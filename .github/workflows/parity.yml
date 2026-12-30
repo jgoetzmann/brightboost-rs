@@ -192,6 +192,11 @@ jobs:
           (cd "$BB_NODE_ROOT/backend" && npx prisma migrate deploy --schema prisma/schema.prisma)
           cargo build --release --package brightboost-server
 
+      # Runners differ: the median read took our server 59 us on one, 124 us on another.
+      - name: Which processor the numbers are from
+        if: matrix.run == 'timed'
+        run: lscpu
+
       # Each measurement runs whatever the one before it said: a night has them all.
       - name: Node in our place misses the gate
         if: matrix.run == 'timed'
