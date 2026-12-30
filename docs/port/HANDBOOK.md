@@ -57,8 +57,9 @@ its seed are compiled into it. So step 2 brings the code of step 3 too, and what
   migration goes to `migrations/` and to both of Prisma's folders. If upstream changed a route after `f3d473c`, the server
   of `78ffae6` does not have that: port it on the branch of step 2, or leave the route in `NODE_ROUTES`.
 - _Step 3 renames the checks._ Upstream requires `build-and-test`, `db-check` and `e2e-flows`. Two of them are
-  gone then, and the third in step 4. An admin has to require `ci-ok` instead, or nothing can be merged, this pull request
-  included.
+  gone then, and the third in step 4. An admin has to require `ci-ok`, `rust`, `corpus`, `coverage` and `parity` instead,
+  or nothing can be merged, this pull request included. `ci-ok` alone would let a server be merged that answers wrongly.
+  Step 4 replaces `coverage` by `pooler` and `traffic`.
 - _Step 4 changes the server too._ Pull requests #33 to #44 came after `78ffae6`: fixes, faster reads, and the deliberate
   changes in `port/differences.md`. Name them in the pull request.
 - _Pages come from Node_ while `NODE_UPSTREAM` is set, also when the Rust image has the client. Give the Rust service
@@ -131,7 +132,8 @@ git rm -f crates/scans/tests/doc_headers.rs
 links
 ```
 
-Step 2. `BB_NODE_REF` makes CI compare with the Node server of the same commit, not with the fork's.
+Step 2. `BB_NODE_REF` makes CI compare with the Node server of the same commit, not with the fork's. And two checks were
+called `rust` then: one of them becomes `parity`, so that each can be required.
 
 ```bash
 take $two .github/workflows/{image,parity,rust}.yml .prettierignore .sqlx Cargo.{toml,lock} Dockerfile \
@@ -139,7 +141,8 @@ take $two .github/workflows/{image,parity,rust}.yml .prettierignore .sqlx Cargo.
   docs/repository-secrets.md migrations port scripts/check-image.sh seed
 change $base $two scripts/docs-check.mjs vitest.config.ts
 sed -i -E -e '/^  # (The last commit before the port|the merge of this)/d' \
-  -e 's/^  BB_NODE_REF: .*/  BB_NODE_REF: HEAD/' .github/workflows/parity.yml
+  -e 's/^  BB_NODE_REF: .*/  BB_NODE_REF: HEAD/' -e "s/\"rust\"/\"parity\"/g; s/run == 'rust'/run == 'parity'/" \
+  .github/workflows/parity.yml
 links
 ```
 

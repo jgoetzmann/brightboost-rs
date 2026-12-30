@@ -72,17 +72,18 @@ skipped.
 
 `cargo bright check` runs the ones your change can fail.
 
-| Check                                               | What red means                                                                | Run it here                                                                                                         |
-| --------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `web`                                               | Lint, format, types, a dead link, or a CI step that somebody took out         | `npm run lint`, `format:check`, `typecheck`, `docs:check`                                                           |
-| `web-tests`                                         | A test of the client                                                          | `npm test`                                                                                                          |
-| `web-browser`                                       | The build, its size, a page that does not open cold, or a guard without teeth | `npm run build`, `node scripts/verify-built-routes.mjs`, `npm run verify:ci-gate`                                   |
-| `e2e`                                               | A browser spec, on the release server with the built client                   | [TESTING.md](../TESTING.md#in-a-browser)                                                                            |
-| `ci-ok`                                             | One of these failed, or was skipped without a reason                          |                                                                                                                     |
-| `rust` of the workflow Rust                         | Format, clippy, a test, or the two Great Work engines differ                  | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `node crates/engine/oracle/run.mjs` |
-| `corpus`, `coverage`, `rust` of the workflow Parity | Our server answers other than Node did, or a branch is untested               | `cargo bright parity <route>`, `cargo bright coverage`                                                              |
-| `image`                                             | The image does not build, start, or get ready within a second                 | `docker build --tag brightboost .`, `scripts/check-image.sh brightboost`                                            |
-| `review`                                            | A commit message, the format, or a pattern that is often unsafe               | It says which in a comment                                                                                          |
+| Check                         | What red means                                                                | Run it here                                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `web`                         | Lint, format, types, a dead link, or a CI step that somebody took out         | `npm run lint`, `format:check`, `typecheck`, `docs:check`                                                           |
+| `web-tests`                   | A test of the client                                                          | `npm test`                                                                                                          |
+| `web-browser`                 | The build, its size, a page that does not open cold, or a guard without teeth | `npm run build`, `node scripts/verify-built-routes.mjs`, `npm run verify:ci-gate`                                   |
+| `e2e`                         | A browser spec, on the release server with the built client                   | [TESTING.md](../TESTING.md#in-a-browser)                                                                            |
+| `ci-ok`                       | One of these failed, or was skipped without a reason                          |                                                                                                                     |
+| `rust`                        | Format, clippy, a test, or the two Great Work engines differ                  | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `node crates/engine/oracle/run.mjs` |
+| `parity`, `pooler`, `traffic` | Our server answers other than Node did, or a branch of Node is untested       | `cargo bright parity <route>`, `--pooler`; `cargo bright coverage`, `fuzz`, `traffic`, `finishes`, `undo`           |
+| `corpus`                      | The harness itself: Node differs from Node, or a planted difference is missed | `cargo bright parity --right node`, `cargo bright planted`                                                          |
+| `image`                       | The image does not build, start, or get ready within a second                 | `docker build --tag brightboost .`, `scripts/check-image.sh brightboost`                                            |
+| `review`                      | A commit message, the format, or a pattern that is often unsafe               | It says which in a comment                                                                                          |
 
 - A job is skipped when the change cannot affect it (`scripts/ci-changes.sh`). What the script does not know counts as
   code.
@@ -102,8 +103,9 @@ skipped.
 
 GitHub holds the rule, not a file, and only an administrator can read it:
 `gh api repos/<owner>/<repo>/branches/main/protection`. Intended: a pull request with one approval, which a new
-push takes back; `ci-ok` and the checks of Rust and Parity, not `image`, which most pull requests do not run; a linear history; no force push and no deletion;
-administrators may pass in an emergency.
+push takes back; the checks `ci-ok`, `rust`, `corpus`, `parity`, `pooler` and `traffic`; a linear history; no force push
+and no deletion; administrators may pass in an emergency. Not `image`, which most pull requests do not run. `ci-ok` alone
+is not enough: it speaks for the client and the browser tests, and a server that answers wrongly could be merged.
 
 **Upstream:** its rule last read `build-and-test`, `db-check` and `e2e-flows` (2026-08-25). No workflow here has jobs of
 those names, so every pull request would wait for ever. Change the rule in the hour the new workflows are merged. A
