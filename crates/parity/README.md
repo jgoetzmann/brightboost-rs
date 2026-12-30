@@ -7,12 +7,14 @@ Sends one corpus of requests to two servers and reports everything that differs.
 cloned from one template, and its own mail server and HTTP recorder. Run it with [`cargo bright`](../tools/README.md):
 
 ```sh
-cargo bright parity                     # Node against Node: the harness itself must be quiet
-cargo bright parity --right rust pulse/ # one corpus file against the Rust server
+cargo bright parity pulse/              # one corpus file, on Node and on our server as the sources are now
+cargo bright parity --right node        # Node against Node: the harness itself must be quiet
 cargo bright planted                    # 32 planted differences, each of which must be reported
-cargo bright fuzz --right rust          # requests of the corpus with something changed
+cargo bright fuzz                       # requests of the corpus with something changed
 cargo bright coverage                   # branches of the endpoints that no case takes
 ```
+
+With `--right node` a run says nothing about our server.
 
 The reference runs on Node 20, like production. Other versions word `JSON.parse` errors differently, and clients see
 those words, so anything else is refused. `BB_NODE` names the binary.

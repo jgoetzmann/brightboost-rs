@@ -11,7 +11,7 @@ use brightboost_parity::{
 
 use crate::{
     args::Args,
-    parity::{block_on, setup},
+    parity::{OURS, block_on, setup},
 };
 
 pub const OPTIONS: &[&str] = &[
@@ -44,7 +44,7 @@ pub fn traffic(args: &Args) -> Result<bool> {
     if pace == Some(0) {
         return Err("--pace is how many times faster than the clock, from 1".into());
     }
-    let mut setup = setup(args, None)?;
+    let mut setup = setup(args, None, OURS)?;
     let dir = traffic::dir(&setup.settings.root);
     setup.settings.people = Some(School::people(&dir)?);
     let options = traffic::Options {

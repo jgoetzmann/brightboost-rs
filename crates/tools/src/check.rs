@@ -25,7 +25,6 @@ const WHOLE_CORPUS: [&str; 3] = [
 ];
 
 const SERVER: &str = "crates/server/src/";
-const SERVER_BINARY: &str = "target/debug/brightboost-server";
 
 /// The corpus file of a route file, such as `teacherPrep` of `routes/teacher_prep.rs`; all of Pathways'
 /// begin alike. `None` for what several routes use.
@@ -93,28 +92,28 @@ fn plan(root: &Path, changed: &[String]) -> Vec<Vec<String>> {
     let whole = changed
         .iter()
         .any(|f| WHOLE_CORPUS.iter().any(|w| f.starts_with(w)));
+    let node = ["cargo", "bright", "parity", "--right", "node"];
     if whole {
-        step(&["cargo", "bright", "parity"]);
+        step(&node);
     }
     if whole || files.contains("planted") {
         step(&["cargo", "bright", "planted"]);
     }
-    if !whole {
-        for file in files.iter().filter(|f| **f != "planted") {
-            step(&["cargo", "bright", "parity", &format!("{file}/")]);
-        }
-    }
     let sources = changed.iter().filter_map(|f| f.strip_prefix(SERVER));
-    let cases: BTreeSet<Option<String>> = sources.map(|f| cases_of(root, f)).collect();
-    if !cases.is_empty() {
-        step(&["cargo", "build", "-p", "brightboost-server"]);
-        let rust = ["--right", "rust", "--rust-bin", SERVER_BINARY];
-        if cases.contains(&None) {
-            step(&[&["cargo", "bright", "parity"], &rust[..]].concat());
-        } else {
-            for name in cases.iter().flatten() {
-                step(&[&["cargo", "bright", "parity", name], &rust[..]].concat());
-            }
+    let mut ours: BTreeSet<Option<String>> = sources.map(|f| cases_of(root, f)).collect();
+    // A new case has to be steady on Node, and our server has to pass it.
+    for file in files.iter().filter(|f| **f != "planted") {
+        let name = format!("{file}/");
+        if !whole {
+            step(&[&node[..], &[&name]].concat());
+        }
+        ours.insert(Some(name));
+    }
+    if ours.contains(&None) {
+        step(&["cargo", "bright", "parity"]);
+    } else {
+        for name in ours.iter().flatten() {
+            step(&["cargo", "bright", "parity", name]);
         }
     }
     steps
@@ -203,6 +202,7 @@ mod tests {
                 "cargo fmt --check",
                 "cargo clippy --all-targets -- -D warnings",
                 "cargo test -p brightboost-scans -p brightboost-parity",
+                "cargo bright parity --right node pulse/",
                 "cargo bright parity pulse/",
             ]
         );
@@ -212,26 +212,28 @@ mod tests {
         ]);
         assert_eq!(
             harness[3..],
-            ["cargo bright parity", "cargo bright planted"]
+            [
+                "cargo bright parity --right node",
+                "cargo bright planted",
+                "cargo bright parity pulse/",
+            ]
         );
-        let rust = "--right rust --rust-bin target/debug/brightboost-server";
         assert_eq!(
             lines(&[
                 "crates/server/src/routes/teacher_prep.rs",
                 "crates/server/src/routes/pathways/work.rs",
             ])[3..],
             [
-                "cargo build -p brightboost-server".to_owned(),
-                format!("cargo bright parity pathways {rust}"),
-                format!("cargo bright parity teacherPrep/ {rust}"),
+                "cargo bright parity pathways",
+                "cargo bright parity teacherPrep/",
             ]
         );
         assert_eq!(
             lines(&[
                 "crates/server/src/routes/pd.rs",
                 "crates/server/src/services/slack.rs",
-            ])[4..],
-            [format!("cargo bright parity {rust}")]
+            ])[3..],
+            ["cargo bright parity"]
         );
         assert!(lines(&["Cargo.lock"]).contains(&"cargo test".to_owned()));
         assert!(lines(&["src/App.tsx"]).contains(&"npm run lint".to_owned()));

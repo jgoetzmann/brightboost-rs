@@ -172,7 +172,7 @@ async fn serve(args: &Args, pg: &world::Postgres, binary: &Path) -> Result<()> {
 }
 
 /// `--rust-bin`, or what the sources are now: a development build, which the next edit rebuilds fast.
-fn binary(args: &Args) -> Result<PathBuf> {
+pub fn binary(args: &Args) -> Result<PathBuf> {
     let given = args.or_env("rust-bin", "BB_RUST_BIN", "");
     if !given.is_empty() {
         return Ok(given.into());

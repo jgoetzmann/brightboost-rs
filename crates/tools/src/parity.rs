@@ -16,7 +16,7 @@ use brightboost_parity::{
     world::{CRATE_DIR, Settings, World},
 };
 
-use crate::{args::Args, node, postgres, root};
+use crate::{args::Args, local, node, postgres, root};
 
 pub const OPTIONS: &[&str] = &[
     "left",
@@ -69,18 +69,22 @@ pub fn settings(args: &Args) -> Result<(Settings, Option<Cluster>)> {
     Ok((settings, cluster))
 }
 
-fn target(args: &Args, side: &str) -> Result<Target> {
-    Ok(match args.get(side).unwrap_or("node") {
+/// Which server a side is when nobody says so. The left is the reference.
+const LEFT: &str = "node";
+/// The one that can be wrong. With Node here, a run is green whatever our server does.
+pub const OURS: &str = "rust";
+/// For the runs that are about Node or the harness itself.
+const NODE_AGAIN: &str = "node";
+
+fn target(args: &Args, side: &str, otherwise: &str) -> Result<Target> {
+    Ok(match args.get(side).unwrap_or(otherwise) {
         "node" => Target::Node,
         "rust" => {
-            let binary = args.or_env(
-                "rust-bin",
-                "BB_RUST_BIN",
-                "target/release/brightboost-server",
-            );
-            Target::Rust(std::fs::canonicalize(&binary).map_err(|e| {
-                format!("the Rust server {binary}: {e} (build it, or pass --rust-bin)")
-            })?)
+            let binary = local::binary(args)?;
+            Target::Rust(
+                std::fs::canonicalize(&binary)
+                    .map_err(|e| format!("the Rust server {}: {e}", binary.display()))?,
+            )
         }
         url if url.starts_with("http://") => Target::Url(url.to_owned()),
         other => {
@@ -108,7 +112,9 @@ pub struct Setup {
     pub cluster: Option<Cluster>,
 }
 
-pub fn setup(args: &Args, coverage: Option<PathBuf>) -> Result<Setup> {
+/// `right` is the server on that side unless `--right` names one.
+pub fn setup(args: &Args, coverage: Option<PathBuf>, right: &str) -> Result<Setup> {
+    let sides = (target(args, "left", LEFT)?, target(args, "right", right)?);
     let (settings, cluster) = settings(args)?;
     let ledger = Ledger::load(&settings.root)?;
     let scenarios = corpus::load(&settings.root, &ledger)?;
@@ -117,8 +123,8 @@ pub fn setup(args: &Args, coverage: Option<PathBuf>) -> Result<Setup> {
         ledger: Arc::new(ledger),
         scenarios,
         options: Options {
-            left: target(args, "left")?,
-            right: target(args, "right")?,
+            left: sides.0,
+            right: sides.1,
             jobs,
             coverage,
             show: args.has("show"),
@@ -188,8 +194,17 @@ fn passed(report: &Report, all: bool, budgeted: bool) -> bool {
     same
 }
 
+/// Neither a list nor Node's own statement counts need our server.
+fn right_of_parity(args: &Args) -> &'static str {
+    if args.has("list") || args.has("write-statements") {
+        NODE_AGAIN
+    } else {
+        OURS
+    }
+}
+
 pub fn parity(args: &Args) -> Result<bool> {
-    let mut setup = setup(args, None)?;
+    let mut setup = setup(args, None, right_of_parity(args))?;
     setup.scenarios = chosen(setup.scenarios, &args.words);
     if args.has("list") {
         for s in &setup.scenarios {
@@ -232,7 +247,7 @@ pub fn parity(args: &Args) -> Result<bool> {
 }
 
 pub fn planted(args: &Args) -> Result<bool> {
-    let setup = setup(args, None)?;
+    let setup = setup(args, None, NODE_AGAIN)?;
     let results = block_on(async {
         let world = Arc::new(World::build(setup.settings).await?);
         let results = run::planted(
@@ -269,7 +284,7 @@ pub fn coverage(args: &Args) -> Result<bool> {
         std::fs::remove_dir_all(&dir)?;
     }
     std::fs::create_dir_all(&dir)?;
-    let mut setup = setup(args, Some(dir.clone()))?;
+    let mut setup = setup(args, Some(dir.clone()), OURS)?;
     if setup.options.left != Target::Node {
         return Err("coverage is measured on Node, which is --left".into());
     }
@@ -300,6 +315,22 @@ pub fn coverage(args: &Args) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_comparison_is_with_our_server_unless_somebody_says_otherwise() {
+        let of = |raw: &[&str], otherwise| {
+            let raw = raw.iter().map(|s| (*s).to_owned());
+            let args = Args::parse(raw, OPTIONS).unwrap();
+            let right = target(&args, "right", otherwise).unwrap();
+            (right_of_parity(&args), matches!(right, Target::Rust(_)))
+        };
+        // Any file will do for a server: it is not started.
+        let ours = format!("--rust-bin={}", std::env::current_exe().unwrap().display());
+        assert_eq!(of(&[&ours, "pulse/"], OURS), ("rust", true));
+        assert_eq!(of(&[&ours, "--right", "node"], OURS), ("rust", false));
+        assert_eq!(of(&["--list"], NODE_AGAIN), ("node", false));
+        assert_eq!(of(&["--write-statements"], NODE_AGAIN), ("node", false));
+    }
 
     #[test]
     fn a_statement_too_many_fails_a_corpus_without_differences() {
