@@ -85,7 +85,7 @@ describe("verify-ci-step-presence.sh (U1-04 + review Bug A + round 3)", () => {
       path.join(repoRoot, "scripts/ci-required-steps.json"),
     );
     expect(core.checkRequiredPresent(workflow, required).ok).toBe(true);
-    const command = "npx playwright install --with-deps chromium";
+    const command = "npx playwright install chromium";
     const sabotaged = core.removeStepsMatching(workflow, {
       job: "web-tests",
       run: command,

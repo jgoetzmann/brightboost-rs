@@ -87,7 +87,7 @@ type Probe = {
   cardButtonBackground: string;
 };
 
-// Chromium is installed in CI (`npx playwright install --with-deps chromium`
+// Chromium is installed in CI (`npx playwright install chromium`
 // runs before `npm test`). Locally, `npm run test:unit` is documented as the
 // browser-free option, so skip loudly by name rather than failing on a missing
 // browser — never skip silently.
