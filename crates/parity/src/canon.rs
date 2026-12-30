@@ -49,6 +49,21 @@ static PG_TIME: LazyLock<Regex> = LazyLock::new(|| {
         .expect("a constant pattern")
 });
 
+/// A time as a request may spell it: any zone or none, no seconds, or more decimals than a server keeps.
+static ANY_TIME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(\d{4}-\d\d-\d\d)[Tt ](\d\d:\d\d)(:\d\d)?(?:(\.\d{1,3})\d*)?([+-]\d\d:\d\d)?")
+        .expect("a constant pattern")
+});
+
+/// The times in `text`, as a server keeps them.
+fn times_in(text: &str) -> impl Iterator<Item = i64> + '_ {
+    ANY_TIME.captures_iter(text).filter_map(|c| {
+        let part = |i, or| c.get(i).map_or(or, |m| m.as_str());
+        let (seconds, decimals, zone) = (part(3, ":00"), part(4, ""), part(5, "Z"));
+        parse_ms(&format!("{}T{}{seconds}{decimals}{zone}", &c[1], &c[2]))
+    })
+}
+
 pub fn normalise_pg_times(text: &str) -> String {
     PG_TIME
         .replace_all(text, |c: &Captures| {
@@ -77,6 +92,8 @@ pub struct Canon {
     known: Arc<HashSet<String>>,
     /// Values the harness itself sent in this scenario.
     sent: HashSet<String>,
+    /// The times among them. A server writes them its own way, so its text can be new.
+    sent_times: HashSet<i64>,
     /// Read-only scenarios create nothing, so only clock values may be new there.
     clock_only: bool,
     secret: String,
@@ -101,6 +118,7 @@ impl Canon {
         Self {
             known,
             sent: HashSet::new(),
+            sent_times: HashSet::new(),
             clock_only,
             secret: secret.to_owned(),
             windows: Vec::new(),
@@ -116,6 +134,7 @@ impl Canon {
         Self {
             known: self.known.clone(),
             sent: self.sent.clone(),
+            sent_times: self.sent_times.clone(),
             clock_only: self.clock_only,
             secret: self.secret.clone(),
             windows: self.windows.clone(),
@@ -141,6 +160,12 @@ impl Canon {
         for token in tokens_in(text) {
             if !self.names.contains_key(&token) {
                 self.sent.insert(token);
+            }
+        }
+        for at in times_in(text) {
+            // One from an answer of this scenario is the server's own.
+            if !self.in_a_window(at, SLACK_MS) {
+                self.sent_times.insert(at);
             }
         }
     }
@@ -226,8 +251,9 @@ impl Canon {
 
     fn time(&self, raw: &str) -> Option<String> {
         let at = parse_ms(raw)?;
-        // Midnights are dates, computed and not read off a clock: both servers must agree.
-        if at % DAY_MS == 0 {
+        // Midnights are dates, computed and not read off a clock: both servers must agree. So must they
+        // on a time that was sent, which on the full hour can look like one of a request.
+        if at % DAY_MS == 0 || self.sent_times.contains(&at) {
             return None;
         }
         let last = self.windows.iter().enumerate().rev();
@@ -392,6 +418,29 @@ mod tests {
         ] {
             assert_eq!(c.text(literal), literal);
         }
+    }
+
+    #[test]
+    fn a_time_that_was_sent_is_not_taken_for_one_of_the_clock() {
+        for sent in [
+            "2026-12-28T22:00:00.1239999Z",
+            "2026-12-29t00:00:00.123+02:00",
+            "2026-12-28 22:00:00.123",
+        ] {
+            let mut c = canon(true);
+            let kept = "2026-12-28T22:00:00.123Z";
+            assert_eq!(c.text(kept), "<time in request 0 -3h>");
+            c.sent(&format!(r#"{{"startDate":"{sent}"}}"#));
+            assert_eq!(c.text(kept), kept, "{sent}");
+        }
+        assert_eq!(
+            times_in("2026-12-29T01:00").next(),
+            Some(T - T % 1000),
+            "without seconds"
+        );
+        let mut c = canon(true);
+        c.sent(r#"{"since":"2026-12-29 01:00:00.123"}"#);
+        assert_eq!(c.text(AT), "<time in request 0>", "the server's own");
     }
 
     #[test]
