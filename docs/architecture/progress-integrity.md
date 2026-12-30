@@ -54,11 +54,14 @@ Points are the game's own. Nothing compares `score` with `total` beyond what the
    starts after the wait for the lock, so of two finishes at once the second counts the first.
 3. **Abilities,** when a specialist reached a new level.
 
-Then it commits. Analytics and the best score come after, and cannot undo it. If anything fails, the claim is undone with
+Then it commits. Analytics and the records come after, and cannot undo it. If anything fails, the claim is undone with
 the rest, the answer is 500, and a retry earns everything once.
 
 `xpDelta` and `levelDelta` are the difference to the locked row. If the request also made the avatar, what that brought
 is added.
+
+**Records.** `record`, in the same file, keeps a learner's best score, longest streak and most rounds of each game in
+`GamePersonalBest`. They only rise, also when two plays end at once (#809); `lastScore` is the last play. They bring no XP.
 
 **Order of locks: `Progress`, then `Avatar`, then abilities.** Two finishes of one activity wait at the `Progress` row,
 and the second finds nothing to do. Two of different activities wait at the `Avatar`. Nobody waits in a circle.

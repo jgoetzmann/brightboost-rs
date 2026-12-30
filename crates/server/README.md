@@ -20,8 +20,7 @@ Answers as the Express app did, byte for byte where a client can tell. The parit
 | `db`            | The pool, `Date` (prints as `toISOString`), `cuid()`, `rows!` for lists and the time limit of a transaction          |
 | `routes/*`      | One file per file of `backend/src/routes`, with its queries; a folder for Pathways, the largest                      |
 | `services/*`    | What several routes use. Mail, Slack and analytics leave through here, never inside a transaction                    |
-
-| `release` | What a deploy does first: the migrations, then `schema` compares the database with `migrations/schema.txt` |
+| `release`       | What a deploy does first: the migrations, then `schema` compares the database with `migrations/schema.txt`           |
 
 ## Rules
 
@@ -93,8 +92,13 @@ and refuses another text.
 ## Queries
 
 `sqlx::query!` checks each statement against a database when it compiles. Set `DATABASE_URL` to a migrated one, or leave
-it unset to use the checked-in `.sqlx`. After changing a query:
+it unset to use the checked-in `.sqlx`. Until a changed query is in there, nothing compiles without a database, not even
+`cargo bright`. So start `cargo bright local` before the change, or at least before you stop it, and in a second terminal:
 
 ```bash
-cargo sqlx prepare --workspace -- --all-targets
+cargo install sqlx-cli --version '^0.9' --locked --no-default-features --features postgres,rustls   # once
+DATABASE_URL=… cargo sqlx prepare --workspace -- --all-targets
 ```
+
+The address is what `local` printed after `postgres`, and it answers only while `local` runs. Commit `.sqlx` with the
+change.
