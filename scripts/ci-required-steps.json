@@ -80,6 +80,10 @@
     },
     {
       "job": "e2e",
+      "run": "node scripts/verify-served-pages.mjs \"$CYPRESS_SWA_URL\""
+    },
+    {
+      "job": "e2e",
       "run": "npm run test:e2e:ci"
     },
     {

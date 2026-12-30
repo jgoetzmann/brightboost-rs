@@ -212,14 +212,24 @@ jobs:
         env:
           NODE_ENV: production
           SERVE_FRONTEND: "true"
-        # No test here opens a Unity game, and compressing the four takes two minutes. The image job does it.
+        # Compressing the four Unity games takes two minutes. The image job does it.
         run: |
-          rm -r dist/games
+          mv dist/games unpacked-games
           target/release/brightboost-server pack
+          mv unpacked-games dist/games
           nohup target/release/brightboost-server release > server.log 2>&1 &
 
       - name: Wait until it can answer
         run: npx wait-on "$CYPRESS_SWA_URL/api/ready" --timeout 60000
+
+      # A minute at most. A download that stalls ends here, not after six hours.
+      - name: Install Playwright browsers
+        timeout-minutes: 5
+        run: npx playwright install --with-deps chromium
+
+      # Cypress takes the Content-Security-Policy off every page, so only this sees what it stops.
+      - name: The browser allows what the pages use, and the Unity games start
+        run: node scripts/verify-served-pages.mjs "$CYPRESS_SWA_URL"
 
       # activity-complete reads the lesson from CYPRESS_LESSON_ID when it starts.
       - name: Seed the accounts of the browser tests

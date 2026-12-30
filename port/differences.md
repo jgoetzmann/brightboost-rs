@@ -27,6 +27,15 @@ A case of the corpus names the entry that explains what it expects of Rust, so a
   together. Rust counts each by its IPv4 address (upstream
   [#882](https://github.com/Bright-Bots-Initiative/brightboost/issues/882)). Held by
   `limiters/a client by its mapped address`.
+- **The client's pages come as nginx sent them, with a policy that lets them work.** Upstream can serve the client in two
+  ways: nginx, from `Dockerfile.frontend`, or Node with `SERVE_FRONTEND`. Of 265 addresses, 137 get another answer from
+  one than from the other. The build is made for nginx, so Rust follows that: `app-shell.html` for sign-in and the app, where
+  Node sends the front page; 404 for a wrong address, where Node says 200; `/teachers` goes to `/for-teachers`; and a file
+  in `assets/` is kept, where Node has the browser ask again each time. nginx kept every script and picture for ten years.
+  Rust keeps only those whose name changes with their content. The headers are Node's, and nginx sent none. Node's
+  `Content-Security-Policy` stops the four Unity games, a photo before it is sent, `/qubitgame`, the font and PostHog, so
+  the pages have one that allows these. The API keeps Node's. Held by `crates/server/tests/files.rs` and, in Chromium, by
+  `scripts/verify-served-pages.mjs`.
 
 ## Different on Rust
 

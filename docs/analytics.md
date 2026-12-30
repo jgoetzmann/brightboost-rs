@@ -18,12 +18,12 @@ PostHog is the exploration tool — slice events by property, build funnels, run
 The owner manages deployed analytics configuration. Do not commit values or paste
 credentials, project identifiers, or dashboard/replay links into logs or examples.
 
-| Variable            | Purpose                                                        |
-| ------------------- | -------------------------------------------------------------- |
-| `VITE_POSTHOG_KEY`  | Enables the frontend SDK when supplied at build time           |
-| `VITE_POSTHOG_HOST` | HTTPS ingestion origin; defaults to `https://us.i.posthog.com` |
-| `POSTHOG_KEY`       | Enables the backend analytics shim                             |
-| `POSTHOG_HOST`      | Backend ingestion host                                         |
+| Variable            | Purpose                                                                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_POSTHOG_KEY`  | Enables the frontend SDK when supplied at build time                                                                                                                   |
+| `VITE_POSTHOG_HOST` | HTTPS ingestion origin; defaults to `https://us.i.posthog.com`. The browser allows only `*.i.posthog.com`: another host goes in `crates/server/src/http/policy.rs` too |
+| `POSTHOG_KEY`       | Enables the backend analytics shim                                                                                                                                     |
+| `POSTHOG_HOST`      | Backend ingestion host                                                                                                                                                 |
 
 The frontend accepts an HTTPS origin with an optional root slash, but no user info,
 other path, query, or fragment. An invalid host produces one warning naming

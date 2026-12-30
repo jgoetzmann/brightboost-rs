@@ -5,6 +5,7 @@ pub mod encode;
 pub mod files;
 pub mod limit;
 pub mod multipart;
+pub mod policy;
 pub mod query;
 pub mod reply;
 pub mod route;
