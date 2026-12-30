@@ -31,6 +31,7 @@ pub const OPTIONS: &[&str] = &[
     "all",
     "show",
     "plant",
+    "pooler",
 ];
 
 /// About a minute.
