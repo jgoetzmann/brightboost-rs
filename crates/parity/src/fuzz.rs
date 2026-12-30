@@ -657,6 +657,7 @@ const DEEP: &str = "JSON nested deeper than 128";
 const DIGITS: &str = "A number of more than 16 digits inside stored JSON";
 const MAPPED: &str = "An IPv4 client is counted by its address, however it is written";
 const SHELF: &str = "One damaged machine no longer hides the shelf";
+const SESSION_OBJECT: &str = "A training session given as an object, for a reflection";
 const REMAINING: &str = "header ratelimit-remaining";
 const TIES: &str = "XP events and badges of one moment are listed latest id first";
 
@@ -664,7 +665,16 @@ const TIES: &str = "XP events and badges of one moment are listed latest id firs
 const DAMAGED: &str = "px-small";
 
 /// The entries that a rule of [`on_purpose`] is for.
-pub const EXPLAINED: [&str; 7] = [CHARSETS, TARGETS, DEEP, DIGITS, MAPPED, SHELF, TIES];
+pub const EXPLAINED: [&str; 8] = [
+    CHARSETS,
+    TARGETS,
+    DEEP,
+    DIGITS,
+    MAPPED,
+    SHELF,
+    TIES,
+    SESSION_OBJECT,
+];
 
 /// The entry of `port/differences.md` that says why these two answers differ. Each rule looks at what
 /// was sent and at what both servers answered, and is for nothing else.
@@ -712,6 +722,9 @@ fn on_purpose(
     if of_damaged_shelf(scenario, sent, left, right) {
         return Some(SHELF.into());
     }
+    if of_session_object(sent, left, right) {
+        return Some(SESSION_OBJECT.into());
+    }
     if sent.target.contains("/gamification") && node == rust {
         let shown = untied(&of(left, "body"));
         if shown.is_some() && shown == untied(&of(right, "body")) {
@@ -728,6 +741,25 @@ fn on_purpose(
     let (mut left, mut right) = (left.clone(), right.clone());
     let exact = declared.settle(&mut left, &mut right).is_empty() && left == right;
     exact.then(|| declared.entry.clone())
+}
+
+/// Whether a reflection names its session by an object that fits none of the caller's: Node looks for it
+/// and says so, and Rust says that it cannot store that.
+fn of_session_object(sent: &Request, left: &Facts, right: &Facts) -> bool {
+    let is = |facts: &Facts, status: &str, error: &str| {
+        facts.get("status").is_some_and(|is| is == status)
+            && facts.get("body").is_some_and(|body| body.contains(error))
+    };
+    let body: Option<Value> = sent
+        .body
+        .as_deref()
+        .and_then(|body| serde_json::from_slice(body).ok());
+    let session = body.as_ref().and_then(|body| body.get("pdSessionId"));
+    session
+        .and_then(Value::as_object)
+        .is_some_and(|object| !object.is_empty())
+        && is(left, "404", "PD session not found")
+        && is(right, "500", "Failed to create reflection")
 }
 
 /// Whether Node failed at the damaged machine in a list, and Rust left that one out. The fixtures have it in
@@ -994,6 +1026,37 @@ mod tests {
         assert!(!explained("GET", one, apart, list));
         assert!(!explained("GET", twice, ["200", "500"], list));
         assert!(!explained("GET", twice, apart, "{}"));
+    }
+
+    #[test]
+    fn a_session_given_as_an_object_is_explained_and_nothing_else() {
+        let explained = |body: &str, statuses: [&str; 2]| {
+            let sent = Request {
+                method: "POST".into(),
+                target: "/api/teacher/pd-reflections".into(),
+                headers: Vec::new(),
+                body: Some(body.as_bytes().to_vec()),
+            };
+            let facts = |status: &str, error: &str| {
+                Facts::from([
+                    ("status".into(), status.into()),
+                    ("body".into(), format!(r#"{{"error":"{error}"}}"#)),
+                ])
+            };
+            let left = facts(statuses[0], "PD session not found");
+            let right = facts(statuses[1], "Failed to create reflection");
+            of_session_object(&sent, &left, &right)
+        };
+        let apart = ["404", "500"];
+        // Case 6569 of seed 137.
+        assert!(explained(r#"{"pdSessionId":{"equals":"nope"}}"#, apart));
+        assert!(!explained(r#"{"pdSessionId":{}}"#, apart));
+        assert!(!explained(r#"{"pdSessionId":"nope"}"#, apart));
+        assert!(!explained(r#"{"pdSessionId":["nope"]}"#, apart));
+        assert!(!explained(
+            r#"{"pdSessionId":{"equals":"nope"}}"#,
+            ["500", "404"]
+        ));
     }
 
     #[test]
