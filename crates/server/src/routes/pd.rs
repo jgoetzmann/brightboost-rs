@@ -111,7 +111,8 @@ struct Reflection {
     updatedAt: Date,
 }
 
-/// The columns of a session a body can set; `None` for what it does not say.
+/// The columns of a session a body can set; `None` for what it does not say. The two lists are
+/// stored as a JSON `null` then, as Prisma does.
 struct Fields<'a> {
     date: Option<Date>,
     minutes: Option<i32>,
@@ -356,7 +357,8 @@ async fn create_session(req: Req) -> Answer {
         r#"INSERT INTO "PDSession"
              (id, "teacherId", date, "durationMinutes", topic, facilitator, notes, "actionItems",
               "relatedModuleSlugs", "createdAt", "updatedAt")
-           SELECT $5, $1, $6, $7, $8, $9, $10, $11::text::jsonb, $12::text::jsonb, $13, $13
+           SELECT $5, $1, $6, $7, $8, $9, $10, COALESCE($11::text::jsonb, 'null'),
+                  COALESCE($12::text::jsonb, 'null'), $13, $13
            WHERE $4 OR EXISTS (
              SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3)
            RETURNING id, "teacherId", date AS "date: Date", "durationMinutes", topic, facilitator,
@@ -414,8 +416,9 @@ async fn change_session(req: Req) -> Answer {
                topic = COALESCE($8, topic),
                facilitator = CASE WHEN $14 THEN NULL ELSE COALESCE($9, facilitator) END,
                notes = CASE WHEN $15 THEN NULL ELSE COALESCE($10, notes) END,
-               "actionItems" = COALESCE($11::text::jsonb, "actionItems"),
-               "relatedModuleSlugs" = COALESCE($12::text::jsonb, "relatedModuleSlugs"),
+               "actionItems" = COALESCE($11::text::jsonb, "actionItems", 'null'),
+               "relatedModuleSlugs" =
+                 COALESCE($12::text::jsonb, "relatedModuleSlugs", 'null'),
                "updatedAt" = $13
            WHERE id = $5 AND "teacherId" = $1 AND ($4 OR EXISTS (
              SELECT 1 FROM "User" WHERE id = $1 AND role = $2 AND "sessionVersion" = $3))

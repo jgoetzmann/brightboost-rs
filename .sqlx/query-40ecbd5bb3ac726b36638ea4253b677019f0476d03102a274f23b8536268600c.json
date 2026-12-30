@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO \"PDSession\"\n             (id, \"teacherId\", date, \"durationMinutes\", topic, facilitator, notes, \"actionItems\",\n              \"relatedModuleSlugs\", \"createdAt\", \"updatedAt\")\n           SELECT $5, $1, $6, $7, $8, $9, $10, $11::text::jsonb, $12::text::jsonb, $13, $13\n           WHERE $4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3)\n           RETURNING id, \"teacherId\", date AS \"date: Date\", \"durationMinutes\", topic, facilitator,\n                     notes, \"actionItems\"::text AS \"actionItems: Json\",\n                     \"relatedModuleSlugs\"::text AS \"relatedModuleSlugs: Json\", \"isTemplate\",\n                     \"createdAt\" AS \"createdAt: Date\", \"updatedAt\" AS \"updatedAt: Date\"",
+  "query": "UPDATE \"PDSession\"\n           SET date = COALESCE($6, date), \"durationMinutes\" = COALESCE($7, \"durationMinutes\"),\n               topic = COALESCE($8, topic),\n               facilitator = CASE WHEN $14 THEN NULL ELSE COALESCE($9, facilitator) END,\n               notes = CASE WHEN $15 THEN NULL ELSE COALESCE($10, notes) END,\n               \"actionItems\" = COALESCE($11::text::jsonb, \"actionItems\", 'null'),\n               \"relatedModuleSlugs\" =\n                 COALESCE($12::text::jsonb, \"relatedModuleSlugs\", 'null'),\n               \"updatedAt\" = $13\n           WHERE id = $5 AND \"teacherId\" = $1 AND ($4 OR EXISTS (\n             SELECT 1 FROM \"User\" WHERE id = $1 AND role = $2 AND \"sessionVersion\" = $3))\n           RETURNING id, \"teacherId\", date AS \"date: Date\", \"durationMinutes\", topic, facilitator,\n                     notes, \"actionItems\"::text AS \"actionItems: Json\",\n                     \"relatedModuleSlugs\"::text AS \"relatedModuleSlugs: Json\", \"isTemplate\",\n                     \"createdAt\" AS \"createdAt: Date\", \"updatedAt\" AS \"updatedAt: Date\"",
   "describe": {
     "columns": [
       {
@@ -140,7 +140,9 @@
         "Text",
         "Text",
         "Text",
-        "Timestamp"
+        "Timestamp",
+        "Bool",
+        "Bool"
       ]
     },
     "nullable": [
@@ -158,5 +160,5 @@
       false
     ]
   },
-  "hash": "6b895259456ad8bcb2c71ddf8433cf7a12a0e2b642abce585d24665ea852c991"
+  "hash": "40ecbd5bb3ac726b36638ea4253b677019f0476d03102a274f23b8536268600c"
 }

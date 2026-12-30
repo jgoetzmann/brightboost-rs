@@ -10,6 +10,7 @@ use sqlx::{AssertSqlSafe, Connection as _, PgConnection};
 use crate::{
     Result,
     canon::{normalise_pg_times, parse_ms, sha256},
+    rows::with_json_nulls,
 };
 
 /// Tables whose rows others name, each after those it names itself, and the columns that say which row it
@@ -68,13 +69,15 @@ pub async fn snapshot(url: &str, run: &Run<'_>, order: Order) -> Result<Vec<Stri
         .into_iter()
         .filter(|t| !LEDGERS.contains(&t.as_str()))
     {
-        let query = format!(r#"SELECT row_to_json(t)::text FROM "{table}" t ORDER BY t.ctid"#);
-        let found: Vec<String> = sqlx::query_scalar(AssertSqlSafe(query))
+        let query =
+            format!(r#"SELECT row_to_json(t)::text, t::text FROM "{table}" t ORDER BY t.ctid"#);
+        let found: Vec<(String, String)> = sqlx::query_as(AssertSqlSafe(query))
             .fetch_all(&mut db)
             .await?;
         let parsed = found
             .iter()
-            .map(|row| Ok(serde_json::from_str(&normalise_pg_times(row))?));
+            .map(|(row, exact)| with_json_nulls(row, exact))
+            .map(|row| Ok(serde_json::from_str(&normalise_pg_times(&row?))?));
         rows.insert(table, parsed.collect::<Result<_>>()?);
     }
     db.close().await?;
