@@ -14,7 +14,6 @@ use super::limit::{Limiter, Limits};
 use super::reply::{Answer, Reply, Stop, Typed};
 use crate::app::App;
 use crate::auth::{self, Role, User};
-use crate::db::Db;
 use crate::js::{Js, Obj, decode_uri_component};
 
 /// Path parameters, decoded.
@@ -124,14 +123,6 @@ impl Req {
         let (live, done) = tokio::join!(auth::session_is_live(&self.app.db, user), work);
         self.session.judge(live)?;
         Ok(done)
-    }
-
-    /// The pool, for statements that write. A handler marked [`Route::reads`]
-    /// that has not asked about the session yet asks here, so that nothing is
-    /// ever written for one that has ended.
-    pub async fn writer(&self) -> Result<&Db, Stop> {
-        self.beside_session(std::future::ready(())).await?;
-        Ok(&self.app.db)
     }
 
     /// For the busiest reads: one statement that also tells whether the session
@@ -315,8 +306,8 @@ impl Route {
         self.guard(Guard::Check(check))
     }
     /// The handler's first statement only reads, so it may run beside the session
-    /// check ([`Req::read`]) instead of after it. Whatever it writes later, it
-    /// writes through [`Req::writer`].
+    /// check ([`Req::read`]) instead of after it. It writes only once that has told
+    /// it that the session is live.
     #[must_use]
     pub fn reads(mut self) -> Self {
         self.only_reads = true;

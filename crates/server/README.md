@@ -52,7 +52,7 @@ if the handler never asked, the pipeline asks before the answer goes out.
 | Reads the caller's own `User` row anyway    | `req.read_with_session(…, \|found\| …)`, one statement for both              |
 | Tests in its `WHERE` that the session lives | `req.proven(…)`: a row that comes back is the proof                          |
 | Brings one row in any case, with `live`     | `req.proven_by(…, \|found\| found.live)`, for a list as one array per column |
-| Writes, and cannot test that                | `req.writer().await?` first                                                  |
+| Writes, and cannot test that                | No `.reads()` on the route: then the session is asked about first            |
 
 `proven` saves a statement when a row comes back, and costs a second trip when none does. So it is for writes, and for
 reads that find something for everybody who may ask; a list that is often empty uses `req.proven_by(…)`. Forget the
