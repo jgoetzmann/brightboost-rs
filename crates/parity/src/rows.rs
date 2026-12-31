@@ -1,6 +1,6 @@
 //! What a request changed in the database, over every table.
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     sync::Arc,
 };
 
@@ -35,14 +35,18 @@ struct Table {
     key: String,
 }
 
+/// Rows that others name go and come back, and no trigger may see it.
+const UNSEEN: &str = "SET LOCAL session_replication_role = replica";
+const LOOK_BACK: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT 1";
+
 /// The rows of every table at one moment.
 pub struct Mark(BTreeMap<String, Arc<Rows>>);
 
 pub struct Tracker {
     connection: PgConnection,
-    /// Looks at the database as it was at first, so that no version of a row is ever thrown away.
-    /// Whether the room of one is used again hangs on who else is reading at that moment, and with
-    /// it the order of rows that no query asks for.
+    /// Looks at the database as it was at first, or when it was last put back, so that no version of a
+    /// row is thrown away in between. Whether the room of one is used again hangs on who else is
+    /// reading at that moment, and with it the order of rows that no query asks for.
     past: PgConnection,
     state: Template,
     /// Scenarios that break the database on purpose rename tables away.
@@ -221,9 +225,7 @@ pub fn with_json_nulls(row: &str, exact: &str) -> Result<String> {
 impl Tracker {
     pub async fn open(url: &str, template: &Template) -> Result<Self> {
         let mut past = PgConnection::connect(url).await?;
-        sqlx::raw_sql("BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT 1")
-            .execute(&mut past)
-            .await?;
+        sqlx::raw_sql(LOOK_BACK).execute(&mut past).await?;
         Ok(Self {
             connection: PgConnection::connect(url).await?,
             past,
@@ -302,33 +304,79 @@ impl Tracker {
         Mark(self.state.contents.clone())
     }
 
-    /// Stores every table that changed since as it was, its rows in the same order.
-    pub async fn back(&mut self, mark: &Mark) -> Result<()> {
+    /// The tables that anybody wrote to since, even if every row is as it was.
+    pub async fn touched(&mut self, mark: &Mark) -> Result<BTreeSet<String>> {
         self.rebase().await?;
-        for (table, was) in &mark.0 {
-            let same = |now| Arc::ptr_eq(was, now);
-            if self.missing.contains(table) || self.state.contents.get(table).is_some_and(same) {
-                continue;
+        let same = |(table, was): &(&String, &Arc<Rows>)| {
+            let now = self.state.contents.get(*table);
+            now.is_some_and(|now| Arc::ptr_eq(was, now))
+        };
+        let touched = mark.0.iter().filter(|table| !same(table));
+        Ok(touched.map(|(table, _)| table.clone()).collect())
+    }
+
+    /// Stores these tables as they were. Each starts as an empty file, because what was there before
+    /// decides where Postgres finds room for a row, and how large it takes the table to be: without
+    /// `ORDER BY`, the order of the rows. Two databases that hold the same rows agree on it only if
+    /// the same tables are put back in both, whichever of them was [`touched`](Self::touched).
+    pub async fn back(&mut self, mark: &Mark, tables: &BTreeSet<String>) -> Result<()> {
+        let there: Vec<_> = mark
+            .0
+            .iter()
+            .filter(|(table, _)| tables.contains(*table) && !self.missing.contains(*table))
+            .collect();
+        if there.is_empty() {
+            return Ok(());
+        }
+        let mut all = self.connection.begin().await?;
+        sqlx::raw_sql(UNSEEN).execute(&mut *all).await?;
+        for (table, _) in &there {
+            let empty = format!(r#"DELETE FROM "{table}""#);
+            sqlx::raw_sql(sql(empty)).execute(&mut *all).await?;
+        }
+        all.commit().await?;
+        // What somebody can still see stays in the file.
+        sqlx::raw_sql("COMMIT").execute(&mut self.past).await?;
+        for (table, _) in &there {
+            // Not `FULL`: that keeps what a transaction of another database could see.
+            let new_file = [
+                format!(r#"VACUUM (INDEX_CLEANUP ON, TRUNCATE ON) "{table}""#),
+                format!(r#"REINDEX TABLE "{table}""#),
+            ];
+            for part in new_file {
+                sqlx::raw_sql(sql(part))
+                    .execute(&mut self.connection)
+                    .await?;
             }
+            let size = format!(r#"SELECT pg_relation_size('"{table}"') = 0"#);
+            if !self.truth(&size).await? {
+                return Err(format!("somebody still reads old rows of {table}").into());
+            }
+        }
+        let mut all = self.connection.begin().await?;
+        sqlx::raw_sql(UNSEEN).execute(&mut *all).await?;
+        for (table, was) in &there {
             let mut rows: Vec<_> = was.values().collect();
             rows.sort_by_key(|(place, ..)| *place);
             let rows: Vec<_> = rows.into_iter().map(|(.., exact)| exact.clone()).collect();
-            let empty = format!(r#"DELETE FROM "{table}""#);
             let refill = format!(
                 r#"INSERT INTO "{table}" SELECT (exact::"{table}").* FROM unnest($1) WITH ORDINALITY AS r (exact, place) ORDER BY place"#
             );
-            let mut all = self.connection.begin().await?;
-            // Rows that others name go and come back, and no trigger may see it.
-            for part in ["SET LOCAL session_replication_role = replica".into(), empty] {
-                sqlx::raw_sql(sql(part)).execute(&mut *all).await?;
-            }
             sqlx::query(sql(refill))
                 .bind(rows)
                 .execute(&mut *all)
                 .await?;
-            all.commit().await?;
+        }
+        all.commit().await?;
+        for (table, was) in there {
+            // How many rows there are, for the planner. The statistics stay those of the start.
+            let count = format!(r#"VACUUM "{table}""#);
+            sqlx::raw_sql(sql(count))
+                .execute(&mut self.connection)
+                .await?;
             self.state.contents.insert(table.clone(), was.clone());
         }
+        sqlx::raw_sql(LOOK_BACK).execute(&mut self.past).await?;
         let now = hashes(&mut self.connection, &self.state.tables, &self.missing).await?;
         self.state.hashes.extend(now);
         Ok(())
