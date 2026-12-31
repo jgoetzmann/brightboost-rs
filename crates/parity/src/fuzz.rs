@@ -259,13 +259,15 @@ impl Moment {
             side.saved.clone_from(&self.saved[i]);
             side.ip.clone_from(&self.ip[i]);
         }
-        let back = async |side: &mut Side, mark| match &mut side.tracker {
-            Some(tracker) => tracker.back(mark).await,
-            None => Ok(()),
+        let (Some(left), Some(right)) = (&mut pair.left.tracker, &mut pair.right.tracker) else {
+            return Ok(());
         };
+        let (mut touched, more) =
+            try_join!(left.touched(&self.rows[0]), right.touched(&self.rows[1]))?;
+        touched.extend(more);
         try_join!(
-            back(&mut pair.left, &self.rows[0]),
-            back(&mut pair.right, &self.rows[1])
+            left.back(&self.rows[0], &touched),
+            right.back(&self.rows[1], &touched)
         )?;
         Ok(())
     }
