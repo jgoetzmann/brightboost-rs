@@ -119,9 +119,7 @@ impl Config {
             .collect();
         Ok(Self {
             mode,
-            port: var("PORT")
-                .and_then(|p| p.parse().ok())
-                .unwrap_or(DEFAULT_PORT),
+            port: port(var("PORT").as_deref())?,
             grace_ms: grace_ms(var("SHUTDOWN_GRACE_MS").as_deref()),
             direct_url: var("DIRECT_URL").unwrap_or_else(|| database_url.clone()),
             database_url,
@@ -132,7 +130,7 @@ impl Config {
             donations: Donations::from_env(),
             mail: mail::Settings {
                 host: var("SMTP_HOST"),
-                port: var("SMTP_PORT").and_then(|p| p.parse().ok()),
+                port: var("SMTP_PORT").and_then(|p| whole(&p)).filter(|p| *p > 0),
                 user: var("SMTP_USER"),
                 password: var("SMTP_PASS"),
                 from: var("MAIL_FROM"),
@@ -166,20 +164,56 @@ fn list(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// A setting that is a whole number, read as Node does: `Number(text)`.
+fn whole<T: TryFrom<u32>>(text: &str) -> Option<T> {
+    let number = js::to_number(Some(&text.into()))?;
+    if number.fract() != 0.0 || !(0.0..=f64::from(u32::MAX)).contains(&number) {
+        return None;
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "whole and in range"
+    )]
+    let number = number as u32;
+    number.try_into().ok()
+}
+
+/// Node does not start with a port that is none. On another one nobody would find the server.
+fn port(raw: Option<&str>) -> Result<u16, String> {
+    raw.map_or(Ok(DEFAULT_PORT), |raw| {
+        whole(raw).ok_or_else(|| format!("PORT is not a port: {raw:?}"))
+    })
+}
+
 fn grace_ms(raw: Option<&str>) -> u64 {
-    raw.and_then(|r| r.trim().parse().ok())
+    raw.and_then(whole)
         .filter(|ms| (MIN_GRACE_MS..=MAX_GRACE_MS).contains(ms))
         .unwrap_or(DEFAULT_GRACE_MS)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::grace_ms;
+    use super::{grace_ms, port, whole};
+
+    /// What `Number` makes of each, and what Node then does with it.
+    #[test]
+    fn numbers_are_read_as_node_does() {
+        for same in ["8080", " 8080 ", "8080.0", "8.08e3", "0x1f90"] {
+            assert_eq!(port(Some(same)), Ok(8080), "{same:?}");
+        }
+        assert_eq!(port(None), Ok(3000));
+        for bad in ["x", "70000", "-1", "8080.5", "NaN", "Infinity", "1e30"] {
+            assert!(port(Some(bad)).is_err(), "{bad:?}");
+            assert_eq!(whole::<u16>(bad), None, "{bad:?}");
+        }
+    }
 
     #[test]
     fn grace_is_bounded() {
         assert_eq!(grace_ms(Some("100")), 100);
         assert_eq!(grace_ms(Some("120000")), 120_000);
+        assert_eq!(grace_ms(Some("1e3")), 1000);
         for bad in [
             None,
             Some(""),
