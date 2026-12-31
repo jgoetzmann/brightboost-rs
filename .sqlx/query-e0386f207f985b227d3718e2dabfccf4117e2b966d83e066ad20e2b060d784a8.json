@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH paid AS (\n             INSERT INTO \"PathwayXpEvent\" (id, \"userId\", amount, source, \"sourceRefId\", metadata,\n                                           \"createdAt\")\n             SELECT $3 || lpad(to_hex(e.n), 4, '0'), s.learner, s.amount, s.source, s.about, s.metadata,\n                    $5\n             FROM json_array_elements($1::text::json) WITH ORDINALITY AS e(row, n),\n                  json_to_record(e.row) AS s(learner text, amount int, source text, about text,\n                                             metadata jsonb)\n             ORDER BY e.n),\n           given AS (\n             INSERT INTO \"PathwayBadge\" (id, \"userId\", slug, metadata, \"earnedAt\")\n             SELECT $4 || lpad(to_hex(e.n), 4, '0'), s.learner, s.slug, 'null'::jsonb, $5\n             FROM json_array_elements($2::text::json) WITH ORDINALITY AS e(row, n),\n                  json_to_record(e.row) AS s(learner text, slug text)\n             ORDER BY e.n)\n           UPDATE \"PathwayGamification\" g\n           SET \"totalXp\" = t.total::int, \"currentLevel\" = t.level, \"updatedAt\" = $5\n           FROM unnest($6::text[], $7::bigint[], $8::int[]) AS t(learner, total, level)\n           WHERE g.\"userId\" = t.learner",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamp",
+        "TextArray",
+        "Int8Array",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e0386f207f985b227d3718e2dabfccf4117e2b966d83e066ad20e2b060d784a8"
+}

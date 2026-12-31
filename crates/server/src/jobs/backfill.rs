@@ -453,8 +453,8 @@ async fn write(
                                              metadata jsonb)
              ORDER BY e.n),
            given AS (
-             INSERT INTO "PathwayBadge" (id, "userId", slug, "earnedAt")
-             SELECT $4 || lpad(to_hex(e.n), 4, '0'), s.learner, s.slug, $5
+             INSERT INTO "PathwayBadge" (id, "userId", slug, metadata, "earnedAt")
+             SELECT $4 || lpad(to_hex(e.n), 4, '0'), s.learner, s.slug, 'null'::jsonb, $5
              FROM json_array_elements($2::text::json) WITH ORDINALITY AS e(row, n),
                   json_to_record(e.row) AS s(learner text, slug text)
              ORDER BY e.n)
