@@ -81,16 +81,10 @@ async fn up_to_date(tx: &mut PgConnection) -> Result<Vec<String>, String> {
     let mut said = Vec::new();
     let found = adopt(tx, &mut said).await?;
     let before = applied(tx).await?;
-    MIGRATIONS.run(&mut *tx).await.map_err(|e| {
-        let mut why = e.to_string();
-        // sqlx names the migration and leaves the reason to its source.
-        let mut source = std::error::Error::source(&e);
-        while let Some(e) = source {
-            let _ = write!(why, ": {e}");
-            source = e.source();
-        }
-        format!("a migration failed, and nothing was changed: {why}")
-    })?;
+    MIGRATIONS
+        .run(&mut *tx)
+        .await
+        .map_err(|e| format!("a migration failed, and nothing was changed: {e}"))?;
     for migration in MIGRATIONS.iter().filter(|m| !before.contains(&m.version)) {
         if found.prisma {
             tell_prisma(tx, migration).await?;

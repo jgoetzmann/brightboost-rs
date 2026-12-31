@@ -450,7 +450,7 @@ async fn a_migration_that_fails_changes_nothing_and_says_why() {
             "nothing was changed",
             r#""ReedlightFinding" already exists"#,
         ] {
-            assert!(refused.contains(part), "{part}: {refused}");
+            assert_eq!(refused.matches(part).count(), 1, "{part}: {refused}");
         }
         assert!(!has_ledger(&database).await);
         let kept = "SELECT count(*) FROM _prisma_migrations";
