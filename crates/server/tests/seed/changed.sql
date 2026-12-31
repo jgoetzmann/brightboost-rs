@@ -115,6 +115,9 @@ WHERE u.email = 'marcus@test.com';
 UPDATE "PathwayOnboarding" SET "avatarChosen" = false, "avatarSlug" = 'changed', "skillsTourViewed" = false,
   "skillsTourSkipped" = true, "missionStatement" = 'Changed', "dailyGoalLevel" = 'light',
   "toolboxIntroSeen" = true, "startedAt" = '2026-01-01', "completedAt" = NULL;
+-- One finished it long ago, the other has not.
+UPDATE "PathwayOnboarding" SET "completedAt" = '2026-01-01'
+WHERE "userId" IN (SELECT id FROM "User" WHERE email = 'marcus@test.com');
 UPDATE "PathwayBadge" SET metadata = '{"changed": true}', "earnedAt" = '2026-01-01';
 UPDATE "PathwayDailyGoal" SET goals = '[]', "allComplete" = true, "bonusAwarded" = true,
   "createdAt" = '2026-01-01', "updatedAt" = '2026-01-01';
