@@ -124,7 +124,7 @@ describe("useGradeBand", () => {
     vi.mocked(api.getStudentCourses).mockResolvedValue([{ gradeBand: "g3_5" }]);
     act(() => invalidateGradeBandCache());
     await waitFor(() => expect(first.result.current.band).toBe("g3_5"));
-    expect(second.result.current.band).toBe("g3_5");
+    await waitFor(() => expect(second.result.current.band).toBe("g3_5"));
     expect(oldSignal?.aborted).toBe(true);
     expect(api.getStudentCourses).toHaveBeenCalledTimes(2);
     await act(async () => {

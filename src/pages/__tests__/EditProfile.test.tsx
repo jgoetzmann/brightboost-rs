@@ -27,12 +27,10 @@ describe("EditProfile role-based rendering and submission", () => {
     const postSpy = vi.fn().mockResolvedValue({ ok: true });
     renderWithApiMock({ avatar: "url", role: "teacher" }, postSpy);
 
-    await waitFor(() =>
-      expect(screen.getByAltText("profile picture")).toBeInTheDocument(),
-    );
-
+    // The picture is there from the start; the school comes with the profile.
+    expect(await screen.findByPlaceholderText("School")).toBeInTheDocument();
+    expect(screen.getByAltText("profile picture")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Name")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("School")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Subject")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Bio")).toBeInTheDocument();
 
@@ -69,16 +67,12 @@ describe("EditProfile role-based rendering and submission", () => {
     const postSpy = vi.fn().mockResolvedValue({ ok: true });
     renderWithApiMock({ avatar: "url", role: "student" }, postSpy);
 
-    await waitFor(() =>
-      expect(screen.getByAltText("profile picture")).toBeInTheDocument(),
-    );
-
+    expect(await screen.findByPlaceholderText("Grade")).toBeInTheDocument();
+    expect(screen.getByAltText("profile picture")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Name")).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("School")).toBeNull();
     expect(screen.queryByPlaceholderText("Subject")).toBeNull();
     expect(screen.queryByPlaceholderText("Bio")).toBeNull();
-
-    expect(screen.getByPlaceholderText("Grade")).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Name"), {
       target: { value: "Bob" },
