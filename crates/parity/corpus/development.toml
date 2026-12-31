@@ -34,6 +34,19 @@ env = { ALLOW_DEV_ROLE_HEADER = "1" }
 step = [{ get = "/api/profile", headers = [["x-role", "admin"], ["x-user-id", "px-admin"]], expect = 401 }]
 
 [[scenario]]
+name = "the role header with another value"
+env = { NODE_ENV = "development", ALLOW_DEV_ROLE_HEADER = "0" }
+step = [{ get = "/api/profile", headers = [["x-role", "admin"], ["x-user-id", "px-admin"]], expect = 401 }]
+
+[[scenario]]
+name = "neither production nor development"
+env = { NODE_ENV = "staging" }
+step = [
+  { get = "/api/profile", headers = [["Authorization", "Bearer mock-token-for-mvp"]], expect = 403 },
+  { get = "/api/profile", as = "student", expect = 200 },
+]
+
+[[scenario]]
 name = "the staff check without its table"
 env = { NODE_ENV = "development", ALLOW_DEV_ROLE_HEADER = "1" }
 step = [

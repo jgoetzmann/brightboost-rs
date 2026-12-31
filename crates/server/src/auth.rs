@@ -363,6 +363,7 @@ mod tests {
     fn claims_are_checked_as_node_checks_them() {
         let ok = |claims: &str| verify(&token(claims), &session_key("s"), NOW);
         assert_eq!(ok(r#"{"id":"a","role":"admin"}"#).unwrap().version, 0);
+        assert!(ok(r#"{"id":"a","role":"admin","nbf":1800000000}"#).is_some());
         assert!(
             ok(r#"{"id":"a","role":"admin","auth":"magic"}"#)
                 .unwrap()

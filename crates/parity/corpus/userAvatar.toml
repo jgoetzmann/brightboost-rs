@@ -51,6 +51,12 @@ step = [
   ] },
   { post = "/api/user/avatar/upload", content_type = "multipart/form-data", body = "--x--\r\n", expect = 400 },
   { post = "/api/user/avatar/upload", json = { avatar = "x" }, expect = 400 },
+  # The lines above a file: as many bytes as fit and one more, as many lines, and the name that counts of two.
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data; boundary=x", expect = 200, body = "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\nX: {{times:16282:a}}\r\n\r\nP\r\n--x--\r\n" },
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data; boundary=x", expect = 400, body = "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\nX: {{times:16283:a}}\r\n\r\nP\r\n--x--\r\n" },
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data; boundary=x", expect = 200, body = "--x\r\n{{times:1997:a:\r\n}}Content-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n" },
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data; boundary=x", expect = 400, body = "--x\r\n{{times:1998:a:\r\n}}Content-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n" },
+  { post = "/api/user/avatar/upload", content_type = "multipart/form-data; boundary=x", expect = 400, body = "--x\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"; filename*=utf-8''..\r\nContent-Type: image/png\r\n\r\nP\r\n--x--\r\n" },
   { post = "/api/user/avatar/upload", expect = 400 },
   { post = "/api/user/avatar/upload", as = { teacher = 200, class_pin = 200, admin = 200 }, content_type = "multipart/form-data; boundary=\"a b\"", body = "--a b\r\nContent-Disposition: form-data; name=\"avatar\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nP\r\n--a b--\r\n" },
   { post = "/api/user/avatar/upload", as = "guest", content_type = "multipart/form-data; boundary=x", body = "--x--\r\n", expect = 401 },

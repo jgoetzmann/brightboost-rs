@@ -1071,7 +1071,9 @@ pub fn join_quoted(values: &[impl AsRef<str>], separator: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Js, lossy, parse, stringify_string, utf16_len};
+    use super::{
+        Js, lossy, parse, slice_utf16, stringify_string, to_number, to_string, trim, utf16_len,
+    };
 
     #[test]
     fn parse_float_reads_what_a_text_starts_with() {
@@ -1113,5 +1115,19 @@ mod tests {
         // A backslash and five letters are no zero.
         let text = Js::from("\u{10ffff}\\u0000");
         assert_eq!(stringify_string(&text), "\"\u{10ffff}\\\\u0000\"");
+    }
+
+    #[test]
+    fn values_become_numbers_and_texts_as_in_node() {
+        // Rust reads these three as numbers.
+        for text in ["inf", "nan", "infinity"] {
+            let number = to_number(Some(&text.into())).expect("a number");
+            assert!(number.is_nan(), "{text}");
+        }
+        let list = parse(r#"[null,"a",[null,1],{}]"#).expect("JSON");
+        assert_eq!(to_string(&list).as_deref(), Some(",a,,1,[object Object]"));
+        // Two characters that Node counts as four.
+        assert_eq!(slice_utf16("\u{1f98a}\u{1f98a}", 3), "\u{1f98a}\u{fffd}");
+        assert_eq!(trim("\u{feff}\u{85}a\u{85}\u{a0}"), "\u{85}a\u{85}");
     }
 }

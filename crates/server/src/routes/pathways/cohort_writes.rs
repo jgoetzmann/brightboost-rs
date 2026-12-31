@@ -456,6 +456,9 @@ mod tests {
         assert_eq!(a.len(), JOIN_CODE_LENGTH);
         let digit = |c: char| c.is_ascii_digit() || c.is_ascii_uppercase();
         assert!(a.chars().all(digit), "{a}");
+        // Every one of them is used.
+        let many: String = (0..200).map(|_| join_code()).collect::<Result<_, _>>()?;
+        assert!(many.contains('0') && many.contains('Z'), "{many}");
         Ok(())
     }
 

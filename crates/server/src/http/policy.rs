@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn an_inline_script_is_named_by_what_it_says() {
-        let page = r#"<script id="a">alert(1)</script><script src="/x.js"></script>
+        let page = r#"<script id="a">alert(1)</script><script src="/x.js">old()</script>
             <script type="application/ld+json">{"a":1}</script><script>
             </script>"#;
         // printf 'alert(1)' | openssl dgst -sha256 -binary | base64

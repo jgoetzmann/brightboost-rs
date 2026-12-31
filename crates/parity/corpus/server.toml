@@ -53,5 +53,7 @@ name = "the session check needs the user table"
 step = [
   { sql = 'ALTER TABLE "User" RENAME TO "User_off"' },
   { get = ["/api/profile", "/api/modules", "/"], as = "student", expect = 503 },
+  # These two ask for the session within a statement of their own.
+  { get = ["/api/progress", "/api/get-progress"], as = "student", expect = 503 },
   { get = "/", expect = 200 },
 ]

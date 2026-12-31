@@ -21,6 +21,20 @@ step = [
 ]
 
 [[scenario]]
+name = "machines that no save would have left"
+as = "home"
+step = [
+  { sql = """UPDATE "Creation" SET content = jsonb_set(content, '{revision}', '0') WHERE id = '11111111-1111-4111-8111-111111111111'""" },
+  { get = "/api/great-work/machines/11111111-1111-4111-8111-111111111111?courseId=px-full", expect = 500 },
+  { sql = """UPDATE "Creation" SET content = jsonb_set(jsonb_set(content, '{revision}', '1'), '{lastRun,verifiedAt}', '"yesterday"') WHERE id = '11111111-1111-4111-8111-111111111111'""" },
+  { get = "/api/great-work/machines/11111111-1111-4111-8111-111111111111?courseId=px-full", expect = 500 },
+  { sql = """UPDATE "Creation" SET content = jsonb_set(content, '{lastRun,verifiedAt}', '"2026-01-01T00:00:00.000Z"') WHERE id = '11111111-1111-4111-8111-111111111111'""" },
+  { get = "/api/great-work/machines/11111111-1111-4111-8111-111111111111?courseId=px-full", expect = 200 },
+  { sql = """UPDATE "Creation" SET content = jsonb_set(content, '{program}', '{}') WHERE id = '11111111-1111-4111-8111-111111111111'""" },
+  { get = "/api/great-work/machines/11111111-1111-4111-8111-111111111111?courseId=px-full", expect = 500 },
+]
+
+[[scenario]]
 name = "one's machine in a class one has left"
 as = "home"
 step = [

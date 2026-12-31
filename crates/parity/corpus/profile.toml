@@ -5,6 +5,14 @@ step = [
 ]
 
 [[scenario]]
+name = "a classroom session of a learner who has an address"
+step = [
+  { sql = """UPDATE "User" SET email = id || '@parity.example' WHERE id IN ('px-pin', 'star-nova')""" },
+  { sql = """UPDATE "User" SET "sessionVersion" = 0 WHERE id IN ('px-pin', 'star-nova')""" },
+  { get = ["/api/profile", "/api/progress"], as = { class_pin = 200, class_code = 200 } },
+]
+
+[[scenario]]
 name = "someone's profile"
 step = [
   { get = "/api/users/student-123", as = { student = 200, teacher = 200, seed_teacher = 200, admin = 200, other_teacher = 403, home = 403, class_code = 403, class_pin = 403, facilitator = 403 } },

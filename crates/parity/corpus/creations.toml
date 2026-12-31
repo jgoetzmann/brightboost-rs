@@ -20,6 +20,13 @@ step = [
 ]
 
 [[scenario]]
+name = "a duet with the pose of its cover"
+step = [
+  { sql = """UPDATE "Creation" SET content = jsonb_set(content, '{coverPose}', '"wave"') WHERE id = 'px-c-duet'""" },
+  { get = "/api/creations/px-c-duet", as = "student", expect = 200 },
+]
+
+[[scenario]]
 name = "an author without a name"
 step = [
   { sql = '''UPDATE "User" SET name = CASE id WHEN 'px-s01' THEN '' ELSE '  Two  Words ' END WHERE id IN ('px-s01', 'px-s02')''' },

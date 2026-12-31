@@ -44,22 +44,32 @@ async fn start(database: &Database, grace_ms: &str) -> Running {
 }
 
 async fn start_on(url: &str, grace_ms: &str) -> Running {
+    let mut program = program(url);
+    program.env("SHUTDOWN_GRACE_MS", grace_ms);
+    up(program).await
+}
+
+/// The program with the settings that it cannot do without.
+fn program(url: &str) -> Command {
+    let mut program = Command::new(env!("CARGO_BIN_EXE_brightboost-server"));
+    program
+        .env_clear()
+        .env("DATABASE_URL", url)
+        .env("SESSION_SECRET", SECRET)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    program
+}
+
+async fn up(mut program: Command) -> Running {
     let free = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .await
         .expect("a port");
     let port = free.local_addr().expect("an address").port();
     drop(free);
-    let child = Command::new(env!("CARGO_BIN_EXE_brightboost-server"))
-        .env_clear()
-        .env("DATABASE_URL", url)
-        .env("SESSION_SECRET", SECRET)
-        .env("PORT", port.to_string())
-        .env("SHUTDOWN_GRACE_MS", grace_ms)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .spawn()
-        .expect("the server");
+    let child = program.env("PORT", port.to_string()).spawn();
+    let child = child.expect("the server");
     let up = async {
         while TcpStream::connect((Ipv4Addr::LOCALHOST, port))
             .await
@@ -224,6 +234,96 @@ async fn a_client_that_says_no_more_is_answered_and_let_go() {
 
         server.signal("TERM");
         assert_eq!(server.code().await, Some(0));
+    })
+    .await;
+}
+
+/// A save whose body is still on its way when the server is told to stop holds no lock and no
+/// connection to the database.
+#[tokio::test]
+async fn a_stop_waits_for_the_rest_of_a_request() {
+    on_a_database(async |database| {
+        ready(&database).await;
+        let server = start(&database, LONG_GRACE_MS).await;
+        let request = finish("drained").replace("Host:", "Expect: 100-continue\r\nHost:");
+        let (head, body) = request.split_at(request.find('{').expect("a body"));
+        let mut client = server.connect().await.expect("connected");
+        client.write_all(head.as_bytes()).await.expect("sent");
+        let mut go_on = [0; b"HTTP/1.1 100 Continue\r\n\r\n".len()];
+        client.read_exact(&mut go_on).await.expect("an answer");
+        assert_eq!(&go_on, b"HTTP/1.1 100 Continue\r\n\r\n");
+
+        server.signal("INT");
+        let closed = async {
+            while server.connect().await.is_ok() {
+                sleep(POLL).await;
+            }
+        };
+        timeout(LATE, closed).await.expect("nobody new is let in");
+        client.write_all(body.as_bytes()).await.expect("sent");
+        let answer = rest(client).await;
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+        assert_eq!(server.code().await, Some(0));
+        assert_eq!(paid(&database, "drained").await, (1, 50));
+    })
+    .await;
+}
+
+/// Nobody listens there. A server starts without its database, and says so when it is asked.
+const NO_DATABASE: &str = "postgresql://nobody@127.0.0.1:1/nothing";
+
+#[tokio::test]
+async fn production_does_not_start_with_the_secret_that_everybody_knows() {
+    for secret in ["", "default_dev_secret"] {
+        let mut program = program(NO_DATABASE);
+        program
+            .env("NODE_ENV", "production")
+            .env("PORT", "0")
+            .env("SESSION_SECRET", secret);
+        let ended = timeout(LATE, program.status()).await.expect("it stops");
+        assert_eq!(ended.expect("a status").code(), Some(1), "{secret:?}");
+    }
+}
+
+#[tokio::test]
+async fn the_client_is_served_in_production_and_only_if_that_is_asked_for() {
+    let folder = std::env::temp_dir().join(format!("serve-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("dist")).expect("a folder");
+    for page in ["index.html", "app-shell.html", "404.html"] {
+        std::fs::write(folder.join("dist").join(page), "<p>the client</p>").expect("a page");
+    }
+    for (mode, asked, is_client) in [
+        ("production", "true", true),
+        ("production", "1", false),
+        ("development", "true", false),
+    ] {
+        let mut program = program(NO_DATABASE);
+        program
+            .env("NODE_ENV", mode)
+            .env("SERVE_FRONTEND", asked)
+            .current_dir(&folder);
+        let server = up(program).await;
+        let mut client = server.connect().await.expect("connected");
+        let request = b"GET / HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n";
+        client.write_all(request).await.expect("sent");
+        let answer = rest(client).await;
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+        assert_eq!(answer.contains("the client"), is_client, "{mode} {asked}");
+    }
+    std::fs::remove_dir_all(folder).expect("removed");
+}
+
+/// A pooler cannot take the locks of a release.
+#[tokio::test]
+async fn a_release_goes_past_the_pooler() {
+    on_a_database(async |database| {
+        ready(&database).await;
+        let mut program = program(NO_DATABASE);
+        program
+            .args(["release", "--check"])
+            .env("DIRECT_URL", database.url());
+        let ended = timeout(LATE, program.status()).await.expect("it stops");
+        assert_eq!(ended.expect("a status").code(), Some(0));
     })
     .await;
 }
