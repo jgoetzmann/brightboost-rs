@@ -11,6 +11,13 @@ step = [
 ]
 
 [[scenario]]
+name = "a category comes before a title"
+step = [
+  { sql = """UPDATE "Resource" SET category = 'zz' WHERE id = 'px-r-6'""" },
+  { get = "/api/teacher/resources", as = "teacher", expect = 200 },
+]
+
+[[scenario]]
 name = "one"
 as = "teacher"
 step = [

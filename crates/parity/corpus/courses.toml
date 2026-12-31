@@ -35,6 +35,13 @@ step = [
 ]
 
 [[scenario]]
+name = "an icon and a PIN of no characters"
+step = [
+  { sql = """UPDATE "User" SET "loginIcon" = '' WHERE id = 'px-s01'; UPDATE "User" SET "loginPin" = '' WHERE id = 'px-s02'""" },
+  { get = ["/api/teacher/courses/px-full/login-cards", "/api/classes/by-code/PXFULL"], as = "teacher", expect = 200 },
+]
+
+[[scenario]]
 name = "without the tables"
 step = [
   { sql = 'ALTER TABLE "Enrollment" RENAME TO "Enrollment_off"' },
@@ -193,6 +200,7 @@ step = [
   ] }, expect = 200 },
   # What cannot be stored matters only for a child of this class.
   { post = "/api/teacher/courses/px-full/setup-icons", json = { students = [{ studentId = "px-pin", icon = "<raw:\"\\u0000\">" }, { studentId = "px-s01", icon = "e" }] }, expect = 200 },
+  { post = "/api/teacher/courses/px-full/setup-icons", json = { students = [{ studentId = "px-pin", icon = "x", pin = "9999" }] }, expect = 200 },
   { post = "/api/teacher/courses/px-full/setup-icons", json = { students = [{ studentId = "px-s01", icon = "f" }, { studentId = "px-s02", icon = "<raw:\"\\u0000\">" }] }, expect = 500 },
   { get = ["/api/teacher/courses/px-full/login-cards", "/api/classes/by-code/PXFULL"], expect = 200 },
   { get = "/api/student/courses", as = { student = 200, s01 = 403, s02 = 403 } },

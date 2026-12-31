@@ -33,6 +33,8 @@ Answers as the Express app did, byte for byte where a client can tell. The parit
 - **A handler's type is its answer.** `Answer<Name>` or `Answer<impl Typed>` for the JSON of a 2xx, `Answer` for none;
   a refusal is `Reply::refusal`. From these a test writes the client's types, `src/types/api.ts`
   (`BB_WRITE_GOLDEN=1 cargo test -p brightboost-server --lib types`). A struct derives `ts_rs::TS` for tests only.
+- **What another request stores meanwhile is not written over.** Decide after the lock, or check when writing.
+  `tests/races.rs` holds it; Node takes no such care, so the corpus cannot.
 - **Statements stay within `port/routes.toml`.** Independent reads run together with `tokio::try_join!`.
 - **Student data never goes to a log.** Log what failed, not for whom.
 - **Nothing one person's answer holds is kept.** `Shared` and `Opening` are for what everybody gets; the statement is

@@ -65,6 +65,14 @@ step = [
 ]
 
 [[scenario]]
+name = "an invitation ends that of another teacher, and an icon of no characters is none"
+step = [
+  { sql = """UPDATE "HomeAccessInvite" SET "studentId" = 'px-s01', "invitedById" = 'px-other' WHERE id = 'px-i-open'; UPDATE "User" SET "loginIcon" = '' WHERE id = 'px-s01'""" },
+  { post = "/api/teacher/courses/px-full/students/px-s01/home-access/invite", as = "teacher", json = { adultEmail = "adult@parity.example", currentPassword = "Password1" }, expect = 202, save_mail = { proof = "token=([0-9a-f]+)" } },
+  { post = "/api/auth/home-access/accept", as = "guest", json = { token = "{{proof}}", email = "home1@parity.example", password = "Homework1" }, expect = 200 },
+]
+
+[[scenario]]
 name = "an invitation when mail fails"
 as = "teacher"
 step = [
@@ -94,6 +102,7 @@ step = [
   { post = "/api/auth/home-access/accept", from = 2, json = { token = "nope", email = "new1@parity.example", password = "Homework1" }, expect = 404 },
   { post = "/api/auth/home-access/accept", from = 3, json = { token = "px-i-open", email = "new1@parity.example", password = "Homework1" }, expect = 400, but = [
     { token = "" }, { token = "{{long200}}x" }, { token = "<absent>" }, { email = "" }, { email = "new1" }, { email = "{{times:242:e}}@parity.example" }, { email = "<null>" }, { email = "<absent>" }, { password = "" }, { password = "Homew1" }, { password = "homework1" }, { password = "HOMEWORK1" }, { password = "Homework" }, { password = "{{times:101:x}}" }, { password = "<absent>" }, { password = 1 }, { token = 1, email = "x", password = "" },
+    { password = "Homewo1" },
   ] },
   { post = "/api/auth/home-access/accept", from = 4, bodies = ["", "[]", "null", "{"], expect = 400 },
   # A token from an old session is not looked at.
@@ -101,6 +110,15 @@ step = [
   { sql = 'ALTER TABLE "HomeAccessInvite" RENAME TO "HomeAccessInvite_off"' },
   { post = "/api/auth/home-access/invite", from = 4, json = { token = "px-i-open" }, expect = 500 },
   { post = "/api/auth/home-access/accept", from = 4, json = { token = "px-i-open", email = "new1@parity.example", password = "Homework1" }, expect = 500 },
+]
+
+[[scenario]]
+name = "an invitation to a class that has another teacher now"
+as = "guest"
+step = [
+  { sql = """UPDATE "Course" SET "teacherId" = 'px-other' WHERE id = 'px-small'""" },
+  { post = "/api/auth/home-access/invite", json = { token = "px-i-open" }, expect = 410 },
+  { post = "/api/auth/home-access/accept", json = { token = "px-i-open", email = "new1@parity.example", password = "Homework1" }, expect = 410 },
 ]
 
 [[scenario]]

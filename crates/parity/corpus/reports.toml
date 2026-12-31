@@ -10,6 +10,14 @@ name = "impact"
 step = [{ get = "/api/teacher/reports/impact", as = { teacher = 200, other_teacher = 200, idle_teacher = 200, seed_teacher = 200, admin = 200 } }]
 
 [[scenario]]
+name = "a story that was finished is no game, and a module without a title"
+as = "teacher"
+step = [
+  { sql = """UPDATE "Activity" SET kind = 'INFO' WHERE id = 'tank-trek'; UPDATE "Module" SET title = '' WHERE slug = 'k2-stem-tank-trek'""" },
+  { get = ["/api/teacher/courses/px-full/weekly-evidence", "/api/teacher/reports/impact"], expect = 200 },
+]
+
+[[scenario]]
 name = "weekly evidence of finishes without a game"
 step = [
   { sql = '''DELETE FROM "ActivityFinishReceipt" WHERE "progressId" <> 'px-pr-st-3' ''' },

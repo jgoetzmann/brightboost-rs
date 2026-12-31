@@ -13,6 +13,13 @@ step = [
 ]
 
 [[scenario]]
+name = "growth when the second test has more questions"
+step = [
+  { sql = """UPDATE "BenchmarkAttempt" SET "totalQuestions" = 4 WHERE "assignmentId" = 'px-ba-post'""" },
+  { get = "/api/teacher/courses/px-full/benchmarks/growth?templateId=px-bt-1", as = "teacher", expect = 200 },
+]
+
+[[scenario]]
 name = "a student's view"
 step = [
   { get = "/api/student/courses/px-full/benchmarks", as = { student = 200, home = 200, s01 = 200, lonely = 403, class_code = 403, class_pin = 403 } },
