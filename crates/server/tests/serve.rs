@@ -263,6 +263,8 @@ async fn a_stop_waits_for_the_rest_of_a_request() {
         client.write_all(body.as_bytes()).await.expect("sent");
         let answer = rest(client).await;
         assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+        // So the client asks for the next thing on another connection, which finds the new server.
+        assert!(answer.contains("\r\nconnection: close\r\n"), "{answer}");
         assert_eq!(server.code().await, Some(0));
         assert_eq!(paid(&database, "drained").await, (1, 50));
     })
