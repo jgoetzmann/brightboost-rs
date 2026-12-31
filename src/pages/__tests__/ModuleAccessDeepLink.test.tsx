@@ -296,8 +296,11 @@ describe("a failed grade band never becomes a wrong-grade denial", () => {
 
     // Contract §1 unexpected-error: focus lands on the message region — the
     // opposite of the denial state, which must never steal focus.
-    expect(document.activeElement).toBe(
-      screen.getByRole("heading", { name: "Oops — that one is on us!" }),
+    // It lands there in an effect, which can run after the region is found.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "Oops — that one is on us!" }),
+      ).toHaveFocus(),
     );
     expect(
       screen.getByRole("button", { name: "Try again" }),

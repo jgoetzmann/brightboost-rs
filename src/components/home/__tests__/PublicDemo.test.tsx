@@ -242,7 +242,8 @@ describe("PublicDemo panel states", () => {
     expect(onReady).not.toHaveBeenCalled();
 
     await screen.findByRole("region", { name: /game area/i });
-    expect(onReady).toHaveBeenCalledTimes(1);
+    // An effect says so, which can run after the region is found.
+    await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
   });
 
   /**
@@ -258,9 +259,11 @@ describe("PublicDemo panel states", () => {
     );
 
     await screen.findByRole("region", { name: /game area/i });
-    expect(screen.getByTestId("public-demo")).toHaveAttribute(
-      "data-ready",
-      "true",
+    await waitFor(() =>
+      expect(screen.getByTestId("public-demo")).toHaveAttribute(
+        "data-ready",
+        "true",
+      ),
     );
   });
 
