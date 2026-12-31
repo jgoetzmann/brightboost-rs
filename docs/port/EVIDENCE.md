@@ -59,14 +59,19 @@ node crates/engine/bench/bench.mjs                              # the engine
 The finished server was attacked once more, to find where "it works as before" is wrong. Node is the last commit that
 has both servers, `78ffae6`.
 
-| What was tried                                                                                                                                                   | What came of it                                                                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Every page of the client as every kind of user, on both servers, in Chromium: 2,383 pairs of pages in 46 rounds, and 473 pairs again after the fixes             | 29 pairs marked, none for a fault: the order of equal milestones, the moment in a game, and three that were equal when opened again |
-| About 7,100 clicks and inputs, made on both at once: double clicks, no connection, ended sessions, midnight, a class of 45                                       | The same                                                                                                                            |
-| The Rust server on the database that Node had just used, 6,264 rows compared afterwards                                                                          | The same                                                                                                                            |
-| Random requests, 20,000 directly and 5,000 through a pooler, in [the full run of db11e50](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52864514691) | No difference that is not listed                                                                                                    |
-| Every address the client calls, against `port/routes.toml`                                                                                                       | 9 do not exist. Node never had them either, and only unused code calls them                                                         |
-| 1,024 bugs planted in the server's own code, one at a time                                                                                                       | 852 caught. 115 were not, and each has a test now. 43 change nothing or are never reached. 14 no check holds                        |
+| What was tried                                                                                                                                                        | What came of it                                                                                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Every page of the client as every kind of user, on both servers, in Chromium: 2,383 pairs of pages in 46 rounds, and 473 pairs again after the fixes                  | 29 pairs marked, none for a fault: the order of equal milestones, the moment in a game, and three that were equal when opened again                          |
+| About 7,100 clicks and inputs, made on both at once: double clicks, no connection, ended sessions, midnight, a class of 45                                            | The same                                                                                                                                                     |
+| The Rust server on the database that Node had just used, 6,264 rows compared afterwards                                                                               | The same                                                                                                                                                     |
+| Random requests, 20,000 directly and 5,000 through a pooler, in [the full run of db11e50](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52864514691)      | No difference that is not listed                                                                                                                             |
+| Every address the client calls, against `port/routes.toml`                                                                                                            | 9 do not exist. Node never had them either, and only unused code calls them                                                                                  |
+| The whole comparison on five other days, with the clock of both servers and of the database set: 1 January 2027, a Sunday, 29 February 2028, 31 July, 20 January 2038 | No difference in the 11,315 requests of any day                                                                                                              |
+| The whole comparison with the database's time zone behind and ahead of UTC, and with the servers'                                                                     | The database's changes nothing. The servers' changes what `port/differences.md` lists                                                                        |
+| The seed and the backfill of 2,000 learners, 20 times killed and 20 times cut from the database, at moments spread over the run                                       | Nothing half done, and a second run ends as an undisturbed one does                                                                                          |
+| A release with a migration for a table that somebody is writing to                                                                                                    | Gives up after 10 s, and changes nothing                                                                                                                     |
+| 1,024 bugs planted in the server's own code, one at a time                                                                                                            | 852 caught. 115 were not, and each has a test now. 43 change nothing or are never reached. 14 no check holds                                                 |
+| 260 more, in the jobs, the seed, the start of a release, `verify` and the reset of the browser tests                                                                  | 172 caught. 82 were not, and each has a test now. 4 change nothing, 1 was in code that did nothing and is gone, and 1 needs two options that nobody combines |
 
 The faults it found were all ours, and are fixed:
 
@@ -77,15 +82,18 @@ The faults it found were all ours, and are fixed:
   ([#59](https://github.com/jgoetzmann/brightboost-rs/pull/59)).
 - A `PORT` with a space around it, or one that is no port, made the server listen on 3000
   ([#71](https://github.com/jgoetzmann/brightboost-rs/pull/71)).
+- The backfill gave a badge no metadata where Node writes a JSON `null`
+  ([#75](https://github.com/jgoetzmann/brightboost-rs/pull/75)).
+- `cargo bright seed --reset=false` emptied the tables ([#76](https://github.com/jgoetzmann/brightboost-rs/pull/76)).
 - Two checks of a pull request had one name, so neither could be required alone
   ([#60](https://github.com/jgoetzmann/brightboost-rs/pull/60)).
 
 The 14 are times and waits, default ports, the listener on IPv6, a probe that all share, a draw of chance and a race
-with a mail server. The new tests came with [#68](https://github.com/jgoetzmann/brightboost-rs/pull/68) and
-[#70](https://github.com/jgoetzmann/brightboost-rs/pull/70).
+with a mail server. The new tests came with [#68](https://github.com/jgoetzmann/brightboost-rs/pull/68),
+[#70](https://github.com/jgoetzmann/brightboost-rs/pull/70) and
+[#77](https://github.com/jgoetzmann/brightboost-rs/pull/77).
 
-Not tried: the games played by hand to their end, other browsers than Chromium, real devices, a server whose clock is
-not UTC, and bugs planted in `jobs/`, the seed and the backfill.
+Not tried: the games played by hand to their end, other browsers than Chromium, real devices, and `verify` against a server elsewhere over HTTPS.
 
 ## The spike's question
 
