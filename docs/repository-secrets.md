@@ -64,7 +64,3 @@ names a checkout of the Node server whose seed or backfill writes it.
 `cargo bright verify`, `EMAIL:PASSWORD`. They are secret when the server is a real one: never write them down here.
 `BB_BASH` and `GIT_BASH` say where bash is on Windows. `BB_TEST_SERIAL`,
 `CI_STEP_PRESENCE_MANIFEST` and `CI_STEP_PRESENCE_WORKFLOW` steer the repository's own tests.
-
-## Read by code nothing deploys
-
-The AWS handlers in `src/lambda` read `DATABASE_SECRET_ARN`, `DB_PASSWORD` and `JWT_SECRET`.
