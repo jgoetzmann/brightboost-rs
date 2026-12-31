@@ -203,6 +203,7 @@ name = "a registration that is refused"
 step = [
   { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Nora", email = "nora@parity.example", password = "secret", birthYear = 2009 }, expect = 400, but = [
     { cohortCode = "" }, { cohortCode = "  " }, { cohortCode = "{{times:65:x}}" }, { cohortCode = "{{times:59: }}PXMAIN" }, { cohortCode = "<absent>" }, { cohortCode = 1 }, { displayName = "" }, { displayName = " " }, { displayName = "{{times:101:n}}" }, { displayName = "<null>" }, { displayName = "<absent>" },
+    { displayName = "{{times:100:n}} " },
     { email = "" }, { email = "nora" }, { email = "{{times:242:e}}@parity.example" }, { email = 1 }, { password = "secre" }, { password = "{{times:101:x}}" }, { password = "<absent>" }, { password = 123456 },
     { birthYear = 1989 }, { birthYear = 2016 }, { birthYear = 2009.5 }, { birthYear = "2009" }, { birthYear = "<null>" }, { birthYear = "<absent>" }, { birthYear = "<raw:1e400>" },
   ] },
@@ -242,6 +243,13 @@ step = [
   ] },
   { post = "/api/auth/pathways-code-login", bodies = ["", "{}", "[]", "null", "{"], expect = 400 },
   { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "<raw:\"\\u0000\">", password = "Password1" }, expect = 500 },
+]
+
+[[scenario]]
+name = "a learner who has completed a cohort signs in with its code"
+step = [
+  { sql = """UPDATE "PathwayEnrollment" SET status = 'completed' WHERE "userId" = 'px-learner'""" },
+  { post = "/api/auth/pathways-code-login", json = { cohortCode = "PXMAIN", userId = "px-learner", password = "Password1" }, expect = 200 },
 ]
 
 [[scenario]]

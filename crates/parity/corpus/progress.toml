@@ -123,6 +123,14 @@ step = [
 ]
 
 [[scenario]]
+name = "finishing: an activity whose game has no name"
+as = "student"
+step = [
+  { sql = """UPDATE "Activity" SET content = '{"gameKey":""}' WHERE id = 'px-play-a'""" },
+  { post = "/api/progress/complete-activity", expect = 400, json = { moduleSlug = "px-play", activityId = "px-play-a", result = { gameKey = "px_a" } } },
+]
+
+[[scenario]]
 name = "finishing: a first play, its retry and replays"
 step = [
   { get = "/api/progress", as = "student", expect = 200 },
@@ -160,6 +168,15 @@ step = [
   # Nothing left in the tank, and a level that has no ability.
   { sql = """UPDATE "Avatar" SET energy = 0, hp = 0 WHERE "studentId" = 'px-ai-ready'; DELETE FROM "UnlockedAbility"; DELETE FROM "Ability"""" },
   { post = "/api/progress/complete-activity", as = "ai_ready", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-d" }, but = [{}, { activityId = "px-play-rounds" }] },
+]
+
+[[scenario]]
+name = "finishing: an ability of the next level waits, and what was reported before stays"
+step = [
+  { sql = """UPDATE "Ability" SET "reqLevel" = 2 + (SELECT count(*) + 1 FROM "Progress" WHERE "studentId" = 'px-ai-ready' AND status = 'COMPLETED') / 2 WHERE archetype = 'AI';
+             UPDATE "Progress" SET "gameSpecific" = '{"kept":1}' WHERE id = 'px-pr-st-2'""" },
+  { post = "/api/progress/complete-activity", as = "ai_ready", expect = 200, json = { moduleSlug = "px-play", activityId = "px-play-a" } },
+  { post = "/api/progress/complete-activity", as = "student", expect = 200, json = { moduleSlug = "k2-stem-maze-maps", activityId = "maze-maps" } },
 ]
 
 [[scenario]]
@@ -251,6 +268,10 @@ step = [
   { sql = """UPDATE "Creation" SET content = jsonb_set(content, '{lastRun,produced}', '[{"canonical":"water","count":1,"firstTick":2}]') WHERE id = '22222222-2222-4222-8222-222222222222'""" },
   { post = "/api/progress/complete-activity", expect = 409, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", result = { greatWorkSave = { id = "22222222-2222-4222-8222-222222222222", revision = 7 } } } },
   { sql = """UPDATE "Creation" SET content = jsonb_set(content, '{lastRun,solved}', 'true') WHERE id = '22222222-2222-4222-8222-222222222222'""" },
+  # It says it is solved and made nothing.
+  { sql = """UPDATE "Creation" SET content = jsonb_set(content, '{lastRun,produced,0,count}', '0') WHERE id = '22222222-2222-4222-8222-222222222222'""" },
+  { post = "/api/progress/complete-activity", expect = 409, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", result = { greatWorkSave = { id = "22222222-2222-4222-8222-222222222222", revision = 7 } } } },
+  { sql = """UPDATE "Creation" SET content = jsonb_set(content, '{lastRun,produced,0,count}', '1') WHERE id = '22222222-2222-4222-8222-222222222222'""" },
   { post = "/api/progress/complete-activity", expect = 200, json = { moduleSlug = "k2-stem-great-work", activityId = "great-work", result = { greatWorkSave = { id = "22222222-2222-4222-8222-222222222222", revision = 7 } } } },
   # The author left the class the machine belongs to.
   { sql = """DELETE FROM "Enrollment" WHERE id = 'px-e-full-px-home'""" },

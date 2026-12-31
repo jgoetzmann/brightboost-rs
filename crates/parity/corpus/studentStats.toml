@@ -26,6 +26,37 @@ step = [
   { get = "/api/student/stats", as = "s02", expect = 200 },
 ]
 
+[[scenario]]
+name = "a streak of four days, of two, and two days this week"
+step = [
+  { sql = """INSERT INTO "Progress" (id, "studentId", "moduleSlug", "activityId", status, "timeSpentS", "updatedAt")
+             SELECT 'px-pr-day-' || n, 'px-lonely', 'px-none', 'px-none-' || n, 'COMPLETED', 0, timezone('UTC', now()) - n * interval '1 day' FROM generate_series(0, 3) n""" },
+  { get = "/api/student/stats", as = "lonely", expect = 200 },
+  { sql = """DELETE FROM "Progress" WHERE id IN ('px-pr-day-2', 'px-pr-day-3')""" },
+  { get = "/api/student/stats", as = "lonely", expect = 200 },
+  # Dated ahead, or on a Monday there would not be two.
+  { sql = """UPDATE "Progress" SET "updatedAt" = timezone('UTC', now()) + (right(id, 1)::int + 1) * interval '1 day' WHERE "studentId" = 'px-lonely'""" },
+  { get = "/api/student/stats", as = "lonely", expect = 200 },
+]
+
+[[scenario]]
+name = "one point below each stage"
+step = [
+  # Forty: everything done, long ago.
+  { sql = """UPDATE "Progress" SET "updatedAt" = "updatedAt" - interval '60 days' WHERE "studentId" = 'px-s01'""" },
+  { get = "/api/student/stats", as = "s01", expect = 200 },
+  # Twenty-six: ten fast ones, five of them stories, ten answers and the first finish.
+  { sql = """INSERT INTO "Progress" (id, "studentId", "moduleSlug", "activityId", status, "timeSpentS", "updatedAt")
+             SELECT 'px-pr-stage-' || n, 'px-lonely', 'px-none', COALESCE(story, 'px-none-' || n), 'COMPLETED', 30, '2026-01-01'
+             FROM generate_series(1, 10) n LEFT JOIN (SELECT id AS story, row_number() OVER (ORDER BY id) AS n FROM "Activity" WHERE kind = 'INFO') s USING (n) WHERE n > 5 OR story IS NOT NULL;
+             UPDATE "Progress" SET "activityId" = 'px-none-' || id WHERE "studentId" = 'px-lonely' AND right(id, 2)::text IN ('-6', '-7', '-8', '-9', '10');
+             INSERT INTO "PulseResponse" (id, "respondentId", "courseId", kind, score) SELECT 'px-p-stage-' || n, 'px-lonely', 'px-full', 'K' || n, 3 FROM generate_series(1, 10) n""" },
+  { get = "/api/student/stats", as = "lonely", expect = 200 },
+  # Ten: nine fast ones and the first finish.
+  { sql = """DELETE FROM "PulseResponse" WHERE "respondentId" = 'px-lonely'; DELETE FROM "Progress" WHERE id = 'px-pr-stage-10'; UPDATE "Progress" SET "activityId" = 'px-none-' || id WHERE "studentId" = 'px-lonely'""" },
+  { get = "/api/student/stats", as = "lonely", expect = 200 },
+]
+
 # On a Sunday nobody has three days this week, unless a finish is dated ahead.
 [[scenario]]
 name = "finishes dated ahead"

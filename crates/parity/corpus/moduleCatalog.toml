@@ -14,6 +14,13 @@ step = [
 ]
 
 [[scenario]]
+name = "a module locked after the class had it"
+step = [
+  { put = "/api/teacher/courses/px-full/module-assignments/px-ma-1", as = "teacher", json = { isLocked = true }, expect = 200 },
+  { get = "/api/student/assigned-modules", as = "student", expect = 200 },
+]
+
+[[scenario]]
 name = "without the tables"
 step = [
   { sql = 'ALTER TABLE "ModuleVariant" RENAME TO "ModuleVariant_off"' },

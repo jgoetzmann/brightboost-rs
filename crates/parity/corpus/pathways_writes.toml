@@ -229,6 +229,16 @@ step = [
   { get = "/api/pathways/student/home", as = { learner = 200, new_learner = 200, class_pin = 200 } },
 ]
 
+[[scenario]]
+name = "enroll: one who was invited and has completed stays so"
+as = "learner"
+step = [
+  { sql = """UPDATE "PathwayEnrollment" SET source = 'facilitator_invite', status = 'completed', "invitedById" = 'px-facilitator', "revokedAt" = '2026-01-01', "trackBoundaries" = NULL WHERE id = 'px-en-px-learner-px-co-main'""" },
+  { put = "/api/pathways/facilitator/cohorts/px-co-main", as = "facilitator", json = { trackIds = ["cyber-launch", "new"] }, expect = 200 },
+  { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", expect = 200, save = { version = "/version" } },
+  { post = "/api/pathways/enroll", json = { joinCode = "PXMAIN", version = "{{version}}" }, expect = 200 },
+]
+
 # A cohort without tracks has nothing to share, and can still be joined.
 [[scenario]]
 name = "enroll: closes the learner's invitation"
@@ -240,6 +250,9 @@ step = [
   { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "learner", expect = 200, save = { version = "/version" } },
   { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXMAIN", version = "{{version}}" }, repeat = 2, expect = 200 },
   { sql = '''UPDATE "PathwayInvite" SET status = 'pending' WHERE id = 'px-in-5'''' },
+  { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXMAIN" }, expect = 200 },
+  # The address of the account in capitals.
+  { sql = '''UPDATE "PathwayInvite" SET status = 'pending' WHERE id = 'px-in-5'; UPDATE "User" SET email = 'LEARNER@Parity.example' WHERE id = 'px-learner'; UPDATE "User" SET "sessionVersion" = 0 WHERE id = 'px-learner'''' },
   { post = "/api/pathways/enroll", as = "learner", json = { joinCode = "PXMAIN" }, expect = 200 },
   # The parent's invitation stays open when the child joins.
   { get = "/api/pathways/enroll/preview?joinCode=PXMAIN", as = "managed", expect = 200, save = { version = "/version" } },

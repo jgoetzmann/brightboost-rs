@@ -5,6 +5,13 @@ step = [
 ]
 
 [[scenario]]
+name = "specialty status of one who has not chosen yet"
+step = [
+  { sql = """UPDATE "Avatar" SET stage = 'GENERAL' WHERE "studentId" = 'px-bio-upper'""" },
+  { get = "/api/avatar/specialty-status", as = "bio_upper", expect = 200 },
+]
+
+[[scenario]]
 name = "specialty status without the table"
 step = [
   { sql = 'ALTER TABLE "Avatar" RENAME TO "Avatar_off"' },

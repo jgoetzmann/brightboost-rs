@@ -15,6 +15,16 @@ step = [
 ]
 
 [[scenario]]
+name = "the retired game by its id alone and by its module alone"
+step = [
+  { sql = """UPDATE "Activity" SET "lessonId" = 'px-l-odd-a', "order" = 9 WHERE id = 'data-dash-sort-discover';
+             INSERT INTO "Activity" (id, "lessonId", title, kind, "order") VALUES ('px-dash-story', 'px-l-dash', 'Story', 'INFO', 2);
+             UPDATE "Assignment" SET "activityId" = 'px-dash-story' WHERE id = 'px-as-6'""" },
+  { get = "/api/student/assignments", as = "student", expect = 200 },
+  { post = "/api/teacher/courses/px-empty/assignments", as = "teacher", json = { title = "T", activityId = "data-dash-sort-discover", dueDate = "2027-01-01" }, expect = 404 },
+]
+
+[[scenario]]
 name = "giving an assignment"
 as = "teacher"
 step = [

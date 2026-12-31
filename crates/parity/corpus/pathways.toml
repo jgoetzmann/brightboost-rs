@@ -38,6 +38,13 @@ step = [
 ]
 
 [[scenario]]
+name = "a module completed in a row that says it was touched before"
+step = [
+  { sql = """UPDATE "PathwayMilestone" SET "completedAt" = timezone('UTC', now()) - interval '1 day' WHERE "userId" = 'px-l05'""" },
+  { get = "/api/pathways/facilitator/reports/weekly", as = "facilitator", expect = 200 },
+]
+
+[[scenario]]
 name = "consent preview"
 step = [
   { get = [
@@ -56,12 +63,29 @@ name = "invitations"
 step = [{ get = "/api/pathways/student/invitations", as = { learner = 200, new_learner = 200, home = 200, managed = 200, managed_alone = 200, class_pin = 200, class_code = 200, teacher = 200 } }]
 
 [[scenario]]
+name = "an invitation declined, and since then past its date"
+step = [
+  { sql = """UPDATE "PathwayInvite" SET "expiresAt" = "createdAt" WHERE id = 'px-in-3'""" },
+  { get = "/api/pathways/cohorts/px-co-main", as = "facilitator", expect = 200 },
+]
+
+[[scenario]]
 name = "a learner's pages"
 step = [
   { get = [
     "/api/pathways/student/home", "/api/pathways/student/milestones", "/api/pathways/student/labs", "/api/pathways/gamification/me/badges", "/api/pathways/gamification/me/events",
     "/api/pathways/challenges", "/api/pathways/teams/me", "/api/pathways/glossary/me/stats",
   ], as = { learner = 200, new_learner = 200, class_pin = 200, facilitator = 200, admin = 200 } },
+]
+
+[[scenario]]
+name = "a challenge solved without an attempt, and hints in the order they were taken"
+step = [
+  { sql = """DELETE FROM "PathwayCtfAttempt" WHERE "userId" = 'px-learner';
+             INSERT INTO "PathwayCtfSolve" (id, "userId", "challengeSlug", category, difficulty, "hintsUsed", "totalAttempts") VALUES ('px-cs-7', 'px-learner', 'hex-hunt', 'misc', 'easy', 1, 1);
+             INSERT INTO "PathwayCtfAttempt" (id, "userId", "challengeSlug", "submittedFlag", "isCorrect", "hintsUsed", "timeSpentSec") VALUES
+             ('px-ca-10', 'px-learner', 'hex-hunt', 'x', true, 1, 1), ('px-ca-11', 'px-learner', 'caesars-secret', 'x', true, 2, 1)""" },
+  { get = "/api/pathways/challenges", as = "learner", expect = 200 },
 ]
 
 [[scenario]]
@@ -175,6 +199,14 @@ step = [
   { get = ["/api/pathways/enroll/preview?joinCode=%00", "/api/pathways/enroll/preview?cohortId=%00"], expect = 500 },
   { get = ["/api/pathways/enroll/preview?joinCode=nope&cohortId=px-co-main", "/api/pathways/enroll/preview?joinCode=stra%C3%9Fe", "/api/pathways/enroll/preview?cohortId=PX-CO-MAIN", "/api/pathways/enroll/preview?cohortId=%20"], expect = 404 },
   { get = "/api/pathways/enroll/preview?cohortId[]=", expect = 400 },
+]
+
+[[scenario]]
+name = "a wrong code is wrong beside a cohort one is in"
+as = "learner"
+step = [
+  { get = "/api/pathways/enroll/preview?joinCode=NOPE&cohortId=px-co-main", expect = 404 },
+  { post = "/api/pathways/enroll", json = { joinCode = "NOPE", cohortId = "px-co-main" }, expect = 404 },
 ]
 
 [[scenario]]

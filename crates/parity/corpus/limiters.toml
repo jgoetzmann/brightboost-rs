@@ -28,6 +28,15 @@ step = [
 ]
 
 [[scenario]]
+name = "a household by its first 56 bits"
+own = true
+step = [
+  { get = "/api/ready", headers = [["X-Forwarded-For", "2001:db8:0:1::1"]], expect = 200 },
+  { get = "/api/ready", headers = [["X-Forwarded-For", "2001:db8:0:ff:a::2"]], expect = 200 },
+  { get = "/api/ready", headers = [["X-Forwarded-For", "2001:db8:0:100::1"]], expect = 200 },
+]
+
+[[scenario]]
 name = "contextLimiter"
 own = true
 step = [

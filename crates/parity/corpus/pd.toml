@@ -35,6 +35,7 @@ step = [
   ] },
   { post = "/api/teacher/pd-sessions", bodies = ["", "[]", "null"], expect = 400 },
   { post = "/api/teacher/pd-sessions", json = { date = "2026-12-24", durationMinutes = 45, topic = "T" }, expect = 500, but = [
+    { date = "-000001-06-01T00:00:00Z" },
     { date = "never" }, { date = "2026-13-01" }, { date = "2026-12-24T25:00" }, { date = {} }, { date = [2026, 12, 24, 5] }, { date = "<raw:8.64e15>" }, { date = "<raw:1e300>" }, { durationMinutes = "abc" }, { durationMinutes = 2147483648 }, { durationMinutes = "Infinity" }, { durationMinutes = {} }, { durationMinutes = [1, 2] },
     { topic = 5 }, { topic = ["T"] }, { topic = { a = 1 } }, { facilitator = 5 }, { notes = ["n"] }, { facilitator = true },
   ] },

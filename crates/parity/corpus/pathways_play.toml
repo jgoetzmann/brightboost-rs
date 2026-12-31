@@ -79,6 +79,7 @@ step = [
   # A first touch that completes nothing.
   { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "untouched", section = "reading", completed = false, timeSpentMinutes = 3 } },
   { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "untouched", section = "reading", completed = true } },
+  { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "untouched", section = "reading", completed = false } },
   { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "untouched2", section = "quiz", completed = true } },
   # Another module: a second reading earns no second badge.
   { patch = "/api/pathways/student/milestones/section", as = "learner", expect = 200, json = { trackSlug = "cyber-launch", moduleSlug = "untouched2", section = "reading", completed = true } },
@@ -430,10 +431,18 @@ step = [
   # Without having looked before: nothing, something, everything at once.
   { patch = "/api/pathways/onboarding/me", as = "home", expect = 200, json = {} },
   { patch = "/api/pathways/onboarding/me", as = "class_pin", expect = 200, json = { dailyGoalLevel = "medium" } },
+  { patch = "/api/pathways/onboarding/me", as = "student", expect = 200, json = { skillsTourViewed = true, skillsTourSkipped = true, avatarSlug = "guardian" } },
   { patch = "/api/pathways/onboarding/me", as = "lonely", expect = 200, json = { completed = true, avatarChosen = true, missionStatement = "M", toolboxIntroSeen = true } },
   { sql = '''UPDATE "PathwayOnboarding" SET "completedAt" = NULL WHERE "userId" = 'px-lonely'''' },
   { patch = "/api/pathways/onboarding/me", as = "lonely", expect = 200, json = { completed = true } },
   { get = ["/api/pathways/onboarding/me", "/api/pathways/gamification/me", "/api/pathways/gamification/me/daily-goals"], as = { learner = 200, lonely = 200 } },
+]
+
+[[scenario]]
+name = "onboarding: finished long ago, without the badge"
+step = [
+  { sql = """INSERT INTO "PathwayOnboarding" ("userId", "startedAt", "completedAt") VALUES ('px-learner', '2026-01-01', '2026-01-02')""" },
+  { patch = "/api/pathways/onboarding/me", as = "learner", expect = 200, json = { completed = true } },
 ]
 
 # --- what a facilitator sees of it ------------------------------------------------------------------
@@ -451,6 +460,13 @@ step = [
   { sql = '''UPDATE "PathwayXpEvent" SET "createdAt" = (SELECT "createdAt" FROM "PathwayXpEvent" WHERE id = 'px-evl-3'), id = 'px-tie-' || (1000 - substr(id, 8)::int) WHERE id LIKE 'px-evl-%'; UPDATE "PathwayBadge" SET "earnedAt" = (SELECT "earnedAt" FROM "PathwayBadge" WHERE id = 'px-bd-5'), id = 'px-tie-' || (1000 - substr(id, 7)::int) WHERE "userId" = 'px-learner'''' },
   { get = "/api/pathways/facilitator/learners/px-learner/gamification", as = "facilitator", expect = 200 },
   { get = "/api/pathways/gamification/me", as = "learner", expect = 200 },
+]
+
+[[scenario]]
+name = "play of one learner: what came at the moment of joining counts"
+step = [
+  { sql = """UPDATE "PathwayXpEvent" SET "createdAt" = (SELECT "acceptedAt" FROM "PathwayEnrollment" WHERE id = 'px-en-px-l12-px-co-main') WHERE id = 'px-ev-11'""" },
+  { get = "/api/pathways/facilitator/learners/px-l12/gamification", as = "facilitator", expect = 200 },
 ]
 
 # --- at once --------------------------------------------------------------------------------------
@@ -476,6 +492,16 @@ step = [
   { together = [
     { post = "/api/pathways/glossary/view", as = "learner", json = { termSlug = "twice" }, repeat = 2 },
   ], hold = '''INSERT INTO "PathwayGlossaryView" (id, "userId", "termSlug") VALUES ('px-held', 'px-learner', 'twice')''', statuses = { 200 = 2 } },
+]
+
+[[scenario]]
+name = "at once: the 24th and the 25th term"
+step = [
+  { sql = """DELETE FROM "PathwayGlossaryView" WHERE "userId" = 'px-learner'; INSERT INTO "PathwayGlossaryView" (id, "userId", "termSlug") SELECT format('px-g-%s', n), 'px-learner', format('t%s', n) FROM generate_series(1, 23) n""" },
+  { together = [
+    { post = "/api/pathways/glossary/view", as = "learner", json = { termSlug = "a" } }, { post = "/api/pathways/glossary/view", as = "learner", json = { termSlug = "b" } },
+  ], chance = true, hold = '''LOCK TABLE "PathwayGlossaryView" IN SHARE MODE''', statuses = { 200 = 2 } },
+  { holds = """SELECT count(*) = 1 FROM "PathwayBadge" WHERE "userId" = 'px-learner' AND slug = 'word_collector'""" },
 ]
 
 [[scenario]]

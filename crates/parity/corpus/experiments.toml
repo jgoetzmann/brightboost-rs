@@ -7,6 +7,14 @@ step = [
 ]
 
 [[scenario]]
+name = "events are listed as they first came"
+step = [
+  { sql = """INSERT INTO "ExperimentEvent" (id, "experimentId", "userId", variant, "eventName", "eventValue") VALUES
+             ('px-xe-10', 'px-x-1', 'px-s03', 'control', 'open', 1), ('px-xe-11', 'px-x-1', 'px-s03', 'control', 'finish', 1)""" },
+  { get = "/api/experiments/px-x-1/results", as = "admin", expect = 200 },
+]
+
+[[scenario]]
 name = "an admin who is one no longer"
 as = "admin"
 step = [
