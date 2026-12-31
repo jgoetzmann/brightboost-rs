@@ -1,9 +1,9 @@
 > **Canonical for:** what the Rust port was measured to do, and where 40× is and is not reachable.
-> Last verified against code: 2026-12-30, upstream `f3d473c`.
+> Last verified against code: 2026-12-31, upstream `f3d473c`.
 
 # Evidence
 
-> **Everything on this page but the next section is history.** The spike measured it, with 8 of the 164 endpoints,
+> **Everything on this page but the next two sections is history.** The spike measured it, with 8 of the 164 endpoints,
 > before the server was built. It is why the port was done, and says nothing about the server of today.
 
 ## The whole server
@@ -35,8 +35,8 @@ All others pass the gate of 15×. No median of any read was slower than Node's a
 numbers of each read are in the description of [#49](https://github.com/jgoetzmann/brightboost-rs/pull/49). Of the 77
 reads, 73 were measured: the other four limit how often one account may ask.
 
-How much is gained depends on the machine. These are all the runs of the finished server with every read. The first is
-the one above:
+How much is gained depends on the machine. These are the runs of the finished server with every read. The first is the
+one above, the last two are of the audit below:
 
 | Where                                                                                                   | Node, median read | Rust, median read | Median gain | Lowest, without the four | Reward       |
 | ------------------------------------------------------------------------------------------------------- | ----------------- | ----------------- | ----------- | ------------------------ | ------------ |
@@ -44,6 +44,8 @@ the one above:
 | [GitHub](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52672133095), processor not recorded | 3,233 µs          | 124 µs            | 26.2×       | 15.9×                    | 29.4×        |
 | Intel Xeon 2.30 GHz, one round                                                                          | 2,609 µs          | 55 µs             | 45.4×       | 22.0×                    | not measured |
 | The same, again                                                                                         | 2,524 µs          | 53 µs             | 46.6×       | 20.9×                    | not measured |
+| [GitHub](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52846366762), AMD EPYC 9V74          | 2,447 µs          | 92 µs             | 27.0×       | 15.7×                    | 31.7×        |
+| [GitHub](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52864514691), Intel Xeon 6975P-C     | 2,473 µs          | 59 µs             | 39.1×       | 17.4×                    | 42.7×        |
 
 ```bash
 cargo bright bench --every --rounds 3 --gate 15                 # CPU, p50 and p99 of each read
@@ -51,6 +53,39 @@ cargo bright bench --every --delay-ms 5 --gate 0                # medians with t
 cargo bright finishes --count 4000 --node-count 1000 --gate 25  # finishing an activity
 node crates/engine/bench/bench.mjs                              # the engine
 ```
+
+## The audit
+
+The finished server was attacked once more, to find where "it works as before" is wrong. Node is the last commit that
+has both servers, `78ffae6`.
+
+| What was tried                                                                                                                                                   | What came of it                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Every page of the client as every kind of user, on both servers, in Chromium: 2,383 pairs of pages in 46 rounds, and 473 pairs again after the fixes             | 29 pairs marked, none for a fault: the order of equal milestones, the moment in a game, and three that were equal when opened again |
+| About 7,100 clicks and inputs, made on both at once: double clicks, no connection, ended sessions, midnight, a class of 45                                       | The same                                                                                                                            |
+| The Rust server on the database that Node had just used, 6,264 rows compared afterwards                                                                          | The same                                                                                                                            |
+| Random requests, 20,000 directly and 5,000 through a pooler, in [the full run of db11e50](https://github.com/jgoetzmann/brightboost-rs/actions/runs/52864514691) | No difference that is not listed                                                                                                    |
+| Every address the client calls, against `port/routes.toml`                                                                                                       | 9 do not exist. Node never had them either, and only unused code calls them                                                         |
+| 1,024 bugs planted in the server's own code, one at a time                                                                                                       | 852 caught. 115 were not, and each has a test now. 43 change nothing or are never reached. 14 no check holds                        |
+
+The faults it found were all ours, and are fixed:
+
+- The one image served the client with a policy that blocked the Unity games, and gave 137 of 265 addresses another
+  answer than nginx had ([#61](https://github.com/jgoetzmann/brightboost-rs/pull/61)).
+- A JSON `null` was stored as SQL `NULL` ([#62](https://github.com/jgoetzmann/brightboost-rs/pull/62)).
+- A reflection on an empty object answered 500 instead of 404
+  ([#59](https://github.com/jgoetzmann/brightboost-rs/pull/59)).
+- A `PORT` with a space around it, or one that is no port, made the server listen on 3000
+  ([#71](https://github.com/jgoetzmann/brightboost-rs/pull/71)).
+- Two checks of a pull request had one name, so neither could be required alone
+  ([#60](https://github.com/jgoetzmann/brightboost-rs/pull/60)).
+
+The 14 are times and waits, default ports, the listener on IPv6, a probe that all share, a draw of chance and a race
+with a mail server. The new tests came with [#68](https://github.com/jgoetzmann/brightboost-rs/pull/68) and
+[#70](https://github.com/jgoetzmann/brightboost-rs/pull/70).
+
+Not tried: the games played by hand to their end, other browsers than Chromium, real devices, a server whose clock is
+not UTC, and bugs planted in `jobs/`, the seed and the backfill.
 
 ## The spike's question
 
