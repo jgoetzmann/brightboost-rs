@@ -25,8 +25,9 @@ the port the Node backend was 1.5 of 7.3 MB, half of that its tests.
 (`ts-rs`), and the Parity workflow holds them against what the server sent. A changed answer fails the client's
 typecheck.
 
-**Not ported: `src/lambda`,** 13 older AWS handlers. Upstream's deployment page calls them no longer the production
-path, and nothing in this repository builds or deploys them. Whether they can go is upstream's to say.
+**Not ported, but removed: `src/lambda`,** 13 older AWS handlers. Upstream's deployment page calls them no longer the
+production path, nothing in this repository built or deployed them, and six of them query a table `users`
+that the schema does not have.
 
 **Same database, same API, same tokens.** No step needs a schema change or a new client, and a student logged
 in on Node stays logged in on Rust. That is what makes each step reversible.
