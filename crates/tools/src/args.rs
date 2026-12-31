@@ -47,9 +47,14 @@ impl Args {
                     format!("unknown option --{name}; known: --{}", known.join(", --")).into(),
                 );
             }
+            let stands_alone = FLAGS.contains(&name);
             let value = match inline {
+                // `--reset=false` must not empty a database.
+                Some(_) if stands_alone => {
+                    return Err(format!("--{name} takes no value: leave it out to say no").into());
+                }
                 Some(v) => v,
-                None if FLAGS.contains(&name) => String::new(),
+                None if stands_alone => String::new(),
                 None => raw
                     .next()
                     .ok_or_else(|| format!("--{name} needs a value"))?,
@@ -91,5 +96,20 @@ mod tests {
         assert!(args.has("list"));
         assert!(parse(&["--lfet", "node"]).is_err());
         assert!(parse(&["--left"]).is_err());
+    }
+
+    #[test]
+    fn an_option_that_stands_alone_takes_no_value() {
+        for flag in FLAGS {
+            assert!(
+                Args::parse([format!("--{flag}")], &[flag])
+                    .unwrap()
+                    .has(flag)
+            );
+            for value in ["false", "true", ""] {
+                let said = Args::parse([format!("--{flag}={value}")], &[flag]).unwrap_err();
+                assert!(said.to_string().contains("takes no value"), "{said}");
+            }
+        }
     }
 }
