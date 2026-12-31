@@ -525,6 +525,26 @@ mod tests {
     }
 
     #[test]
+    fn the_capstone_badge_is_for_its_homework() {
+        for (module, done, has) in [
+            (CAPSTONE, HOMEWORK, true),
+            (CAPSTONE, READING, false),
+            ("another", HOMEWORK, false),
+        ] {
+            let mut history = History {
+                milestones: vec![Milestone {
+                    is_completed: true,
+                    ..milestone(module, &[done])
+                }],
+                ..History::default()
+            };
+            let earned = pay("a", &mut history);
+            let badge = slugs(&earned).contains(&"capstone_creator");
+            assert_eq!(badge, has, "{module} {done}");
+        }
+    }
+
+    #[test]
     fn badges_come_at_their_counts() {
         for (counts, want) in [
             (vec![(4, "web")], vec!["first_flag"]),

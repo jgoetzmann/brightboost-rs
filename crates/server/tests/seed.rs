@@ -250,6 +250,96 @@ async fn a_wipe_empties_what_it_may_and_says_what_stops_it() {
     .await;
 }
 
+/// Rows of somebody else with the titles and the address that the seed looks for.
+#[tokio::test]
+async fn what_only_looks_like_the_seeds_own_stays() {
+    on_a_database(async |database| {
+        migrated(&database).await;
+        database
+            .run(
+                r#"INSERT INTO "User" (id, name, role, "updatedAt") VALUES ('own', 'Own', 'teacher', now());
+                   INSERT INTO "Module" (id, slug, title, description, level) VALUES ('own', 'own', 'x', 'x', 'x');
+                   INSERT INTO "Unit" (id, "moduleId", title, "order", "teacherId")
+                     VALUES ('own', 'own', 'Unit 1: Step Power', 1, 'own');
+                   INSERT INTO "Lesson" (id, "unitId", title, "order") VALUES ('own', 'own', 'Own', 1);
+                   INSERT INTO "Activity" (id, "lessonId", title, kind, "order", content)
+                     VALUES ('own', 'own', 'Build a Bot', 'INTERACT', 1, 'mine');"#,
+            )
+            .await;
+        seeded(&database, Some("false")).await.expect("seeded");
+        database
+            .run(
+                r#"UPDATE "User" SET email = 'moved@test.com', password = 'old' WHERE id = 'student-123';
+                   UPDATE "User" SET email = 'student@test.com', password = 'own' WHERE id = 'own';
+                   UPDATE "Activity" SET content = NULL WHERE id = 'gotcha-gears';"#,
+            )
+            .await;
+        seeded(&database, Some("false")).await.expect("seeded");
+        for (query, want) in [
+            (r#"SELECT count(*) FROM "Activity" WHERE id = 'own' AND content = 'mine'"#, 1),
+            (r#"SELECT count(*) FROM "Lesson" WHERE "unitId" = 'own'"#, 1),
+            (r#"SELECT count(*) FROM "User" WHERE id = 'own' AND password = 'own'"#, 1),
+            (r#"SELECT count(*) FROM "User" WHERE id = 'student-123' AND password = 'old'"#, 0),
+            // A teacher writes rounds into this one. An empty one gets the first ones back.
+            (r#"SELECT count(*) FROM "Activity" WHERE id = 'gotcha-gears' AND content IS NULL"#, 0),
+        ] {
+            assert_eq!(database.count(query).await, want, "{query}");
+        }
+
+        // Found by the address alone, so whoever has the id now stops the seed, as it stopped Node's.
+        let moved = r#"UPDATE "User" SET email = 'elsewhere@test.com' WHERE id = 'explorer-set2'"#;
+        database.run(moved).await;
+        let refusal = seeded(&database, Some("false")).await.expect_err("refused");
+        assert!(refusal.reason.contains("User_pkey"), "{refusal:?}");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_seed_that_fails_after_its_wipe_gives_everything_back() {
+    on_a_database(async |database| {
+        migrated(&database).await;
+        let from = now_ms();
+        database
+            .run(
+                r#"INSERT INTO "User" (id, name, role, "updatedAt") VALUES ('mine', 'Mine', 'student', now());
+                   ALTER TABLE "Module" ADD CONSTRAINT refused CHECK (slug <> 'k2-stem-tank-trek')"#,
+            )
+            .await;
+        let before = rows(&database, from, Order::Sorted).await;
+        let refusal = seeded(&database, None).await.expect_err("refused");
+        assert!(refusal.reason.contains(r#"constraint "refused""#), "{refusal:?}");
+        let after = rows(&database, from, Order::Sorted).await;
+        assert_eq!(differences(&before, &after), Vec::<String>::new());
+    })
+    .await;
+}
+
+/// A deploy that starts two servers seeds twice.
+#[tokio::test]
+async fn two_seeds_at_once_take_turns() {
+    on_a_database(async |database| {
+        migrated(&database).await;
+        let from = now_ms();
+        let no = Some("false");
+        let (one, other) = tokio::join!(seeded(&database, no), seeded(&database, no));
+        one.expect("seeded");
+        other.expect("seeded as well");
+        let made_twice = r#"SELECT count(*) FROM (
+            SELECT name FROM "Ability" GROUP BY name, archetype HAVING count(*) > 1
+            UNION ALL SELECT title FROM "Unit" GROUP BY title, "moduleId" HAVING count(*) > 1) twice"#;
+        assert_eq!(database.count(made_twice).await, 0);
+        let end = r#"UPDATE "User" SET "sessionVersion" = 0"#;
+        database.run(end).await;
+        let both = rows(&database, from, Order::Sorted).await;
+        seeded(&database, no).await.expect("seeded");
+        database.run(end).await;
+        let more = rows(&database, from, Order::Sorted).await;
+        assert_eq!(differences(&both, &more), Vec::<String>::new());
+    })
+    .await;
+}
+
 /// The program itself: what a deploy and a developer run. Refusals come before any connection.
 #[tokio::test]
 async fn the_program_says_with_its_exit_code_how_it_went() {
@@ -274,12 +364,19 @@ async fn the_program_says_with_its_exit_code_how_it_went() {
     let nobody = ("DATABASE_URL", "postgresql://u@127.0.0.1:1/x_test");
     assert_eq!(run(&[nobody, ("NODE_ENV", "production")]).0, Some(1));
     assert_eq!(run(&[nobody]).0, Some(2));
+    // Asked for on purpose, it goes as far as the database, which is not there.
+    let asked = ("SEED_ALLOW_PRODUCTION", "true");
+    assert_eq!(run(&[nobody, ("NODE_ENV", "production"), asked]).0, Some(2));
     on_a_database(async move |database| {
         migrated(&database).await;
+        let kept = r#"INSERT INTO "User" (id, name, role, "updatedAt") VALUES ('mine', 'Mine', 'student', now())"#;
+        database.run(kept).await;
         let url = database.url();
         let (code, said) = run(&[("DATABASE_URL", &url), ("SEED_RESET", "false")]);
         assert_eq!(code, Some(0), "{said}");
         assert!(database.count(r#"SELECT count(*) FROM "Module""#).await > 0);
+        let kept = r#"SELECT count(*) FROM "User" WHERE id = 'mine'"#;
+        assert_eq!(database.count(kept).await, 1, "SEED_RESET=false");
     })
     .await;
 }

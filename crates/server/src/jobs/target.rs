@@ -218,6 +218,7 @@ mod tests {
         assert!(wipes(LOCAL_TEST, &[]));
         assert!(!wipes(LOCAL_TEST, &[("SEED_RESET", "false")]));
         assert!(!wipes(LOCAL_TEST, &[production]));
+        assert!(!wipes(LOCAL_TEST, &[production, allowed]));
         assert!(!wipes(LOCAL, &[]));
         assert!(!wipes(REMOTE, &[allowed]));
         assert!(!wipes("postgresql://u@db.example.com/x_test", &[allowed]));

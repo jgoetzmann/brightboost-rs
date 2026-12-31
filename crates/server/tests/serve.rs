@@ -381,3 +381,86 @@ async fn a_class_shares_two_connections_and_everybody_is_paid_once() {
     })
     .await;
 }
+
+/// The exit code of a job, which needs no setting but the database.
+async fn job(database: &Database, args: &[&str]) -> Option<i32> {
+    let mut program = program(&database.url());
+    let ended = program.env_remove("SESSION_SECRET").args(args).status();
+    let ended = timeout(LATE, ended).await.expect("it ends");
+    ended.expect("a status").code()
+}
+
+#[tokio::test]
+async fn a_ledger_is_only_repaired_when_that_is_asked() {
+    on_a_database(async |database| {
+        ready(&database).await;
+        let short = r#"INSERT INTO "Progress" (id, "studentId", "activityId", "moduleSlug", status, "updatedAt")
+                       VALUES ('late', 'drained', 'tank-trek', 'k2-stem-tank-trek', 'COMPLETED', now());
+                       UPDATE "Avatar" SET xp = 1 WHERE id = 'drained'"#;
+        database.run(short).await;
+        assert_eq!(job(&database, &["ledger", "check"]).await, Some(1));
+        assert_eq!(paid(&database, "drained").await, (1, 1));
+        assert_eq!(job(&database, &["ledger", "check", "--repair"]).await, Some(0));
+        assert_eq!(paid(&database, "drained").await, (1, 50));
+        assert_eq!(job(&database, &["ledger", "check"]).await, Some(0));
+    })
+    .await;
+}
+
+/// Points that `backfill` paid. The demo learners have work from before there were any.
+const BACKFILLED: &str = r#"SELECT count(*) FROM "PathwayXpEvent" WHERE metadata ? 'backfilled'"#;
+
+#[tokio::test]
+async fn the_jobs_of_a_deploy_run_by_their_own_settings() {
+    on_a_database(async |database| {
+        let deploy = async |setting: &str| {
+            let mut program = program(&database.url());
+            program.arg("release").env(setting, "true");
+            let running = up(program).await;
+            running.signal("TERM");
+            assert_eq!(running.code().await, Some(0));
+        };
+        let modules = r#"SELECT count(*) FROM "Module""#;
+        deploy("RUN_SEED").await;
+        assert!(database.count(modules).await > 0);
+        assert_eq!(database.count(BACKFILLED).await, 0);
+        let titled = r#"SELECT count(*) FROM "Module" WHERE title = 'Ours'"#;
+        database.run(r#"UPDATE "Module" SET title = 'Ours'"#).await;
+        deploy("RUN_GAMIFICATION_BACKFILL").await;
+        assert!(database.count(BACKFILLED).await > 0);
+        let kept = database.count(titled).await;
+        assert_eq!(kept, database.count(modules).await, "no second seed");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_backfill_by_hand_pays_and_serves_nobody() {
+    on_a_database(async |database| {
+        ready(&database).await;
+        assert_eq!(job(&database, &["backfill"]).await, Some(0));
+        assert!(database.count(BACKFILLED).await > 0);
+    })
+    .await;
+}
+
+/// The host keeps the server from before when the new one ends.
+#[tokio::test]
+async fn a_refused_release_serves_nobody() {
+    on_a_database(async |database| {
+        ready(&database).await;
+        let ended = async |args: &[&str]| {
+            let mut program = program(&database.url());
+            let ended = program.args(args).env("PORT", "0").status();
+            let ended = timeout(LATE, ended).await.expect("it ends");
+            ended.expect("a status").code()
+        };
+        assert_eq!(ended(&["release", "--check"]).await, Some(0));
+        database
+            .run(r#"ALTER TABLE "User" DROP COLUMN "avatarUrl""#)
+            .await;
+        assert_eq!(ended(&["release", "--check"]).await, Some(1));
+        assert_eq!(ended(&["release"]).await, Some(1));
+    })
+    .await;
+}

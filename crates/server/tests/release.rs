@@ -130,6 +130,13 @@ async fn what_prisma_had_not_run_yet_is_run() {
     on_a_database(async |database| {
         let all = migrations().len();
         as_prisma(&database, all - 5).await;
+        // One of them was tried, and rolled back.
+        let tried = format!(
+            "INSERT INTO _prisma_migrations (id, checksum, migration_name, rolled_back_at)
+             VALUES ('given-up', 'x', '{}', now())",
+            migrations()[all - 1].0
+        );
+        database.run(&tried).await;
         let said = apply(&database).await.expect("a release");
         assert_eq!((ran(&said), adopted(&said)), (5, all - 5), "{said:?}");
         // Node comes back and has nothing left to run.
@@ -175,6 +182,20 @@ async fn tables_without_a_ledger_are_adopted() {
     .await;
 }
 
+/// Tables that are there prove nothing once there is a list: this one changes rows only, and nobody would
+/// miss it.
+#[tokio::test]
+async fn a_new_migration_runs_where_prisma_never_was() {
+    on_a_database(async |database| {
+        apply(&database).await.expect("a release");
+        let forget = "DELETE FROM _sqlx_migrations WHERE description = 'grade35 core game catalog'";
+        database.run(forget).await;
+        let said = apply(&database).await.expect("a release");
+        assert_eq!((ran(&said), adopted(&said)), (1, 0), "{said:?}");
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn a_migration_prisma_never_finished_stops_the_deploy() {
     on_a_database(async |database| {
@@ -199,7 +220,7 @@ async fn a_migration_prisma_never_finished_stops_the_deploy() {
 /// Every kind of drift is refused by name, changes nothing, and is gone after its own fix.
 #[tokio::test]
 async fn a_drifted_database_is_refused_and_told_how_to_recover() {
-    const DRIFTS: [(&str, &str); 17] = [
+    const DRIFTS: [(&str, &str); 20] = [
         (r#"ALTER TABLE "User" DROP COLUMN "avatarUrl""#, "column User.avatarUrl is missing"),
         (r#"ALTER TABLE "User" ALTER COLUMN "xp" TYPE bigint"#, "column User.xp is `bigint"),
         (r#"ALTER TABLE "User" ALTER COLUMN "xp" DROP NOT NULL"#, "column User.xp is"),
@@ -243,6 +264,20 @@ async fn a_drifted_database_is_refused_and_told_how_to_recover() {
             r#"CREATE TRIGGER stray BEFORE INSERT ON "User" FOR EACH ROW EXECUTE FUNCTION bump_user_session_version()"#,
             "trigger User.stray is unknown",
         ),
+        // What a build that failed leaves. No query reads by it.
+        (
+            r#"UPDATE pg_index SET indisvalid = false WHERE indexrelid = '"User_email_key"'::regclass"#,
+            "index User.User_email_key is `CREATE UNIQUE INDEX",
+        ),
+        (
+            r#"ALTER TABLE "DonationReceipt" DROP CONSTRAINT "DonationReceipt_paidCents_check",
+               ADD CONSTRAINT "DonationReceipt_paidCents_check" CHECK ("paidCents" > 0) NOT VALID"#,
+            "constraint DonationReceipt.DonationReceipt_paidCents_check is `CHECK",
+        ),
+        (
+            r#"ALTER TABLE "User" ADD CONSTRAINT "one_name" EXCLUDE (name WITH =)"#,
+            "constraint User.one_name is unknown",
+        ),
     ];
     on_a_database(async |database| {
         for (_, text) in migrations() {
@@ -279,6 +314,30 @@ async fn a_lost_table_and_a_lost_enum_value_are_named() {
         let refused = apply(&database).await.expect_err("a refusal");
         assert!(refused.contains("table ReedlightFinding is missing"), "{refused}");
         assert!(refused.contains("ADD VALUE 'AI'"), "{refused}");
+    })
+    .await;
+}
+
+/// A host adds its own. They cannot refuse what we write.
+#[tokio::test]
+async fn somebody_elses_tables_and_functions_are_only_mentioned() {
+    on_a_database(async |database| {
+        database
+            .run(
+                r#"CREATE TABLE "Theirs" (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+                   CREATE FUNCTION theirs() RETURNS int LANGUAGE sql AS 'SELECT 1';
+                   CREATE FUNCTION extended() RETURNS int LANGUAGE sql AS 'SELECT 1';
+                   ALTER EXTENSION plpgsql ADD FUNCTION extended()"#,
+            )
+            .await;
+        apply(&database).await.expect("a release");
+        let said = apply(&database).await.expect("a second release");
+        let theirs = [
+            "table Theirs is not this release's",
+            "function theirs() is not this release's",
+            PROVED,
+        ];
+        assert_eq!(said, theirs);
     })
     .await;
 }
@@ -372,4 +431,71 @@ fn a_released_migration_never_changes() {
     let mut added = files;
     added.push(("99990101000000_new".to_owned(), String::new()));
     assert_eq!(changed(&list, &added).len(), 1, "a file without a line");
+}
+
+/// The one before it has run by then, and is taken back.
+#[tokio::test]
+async fn a_migration_that_fails_changes_nothing_and_says_why() {
+    on_a_database(async |database| {
+        let all = migrations();
+        let names = |(name, _): &(String, String)| name.ends_with("_add_reedlight_expedition");
+        let place = all.iter().position(names).expect("the migration");
+        as_prisma(&database, place - 1).await;
+        database
+            .run(r#"CREATE TABLE "ReedlightFinding" (id TEXT)"#)
+            .await;
+        let refused = apply(&database).await.expect_err("a refusal");
+        for part in [
+            &all[place].0[..14],
+            "nothing was changed",
+            r#""ReedlightFinding" already exists"#,
+        ] {
+            assert!(refused.contains(part), "{part}: {refused}");
+        }
+        assert!(!has_ledger(&database).await);
+        let kept = "SELECT count(*) FROM _prisma_migrations";
+        assert_eq!(database.count(kept).await, place as i64 - 1);
+        database.run(r#"DROP TABLE "ReedlightFinding""#).await;
+        let said = apply(&database).await.expect("a release");
+        assert_eq!(ran(&said), all.len() - place + 1, "{said:?}");
+    })
+    .await;
+}
+
+/// Some hosts give a role a search path of its own.
+#[tokio::test]
+async fn the_tables_go_to_public_whatever_the_search_path_is() {
+    on_a_database(async |database| {
+        let path = format!(
+            "CREATE SCHEMA elsewhere; ALTER DATABASE {} SET search_path TO elsewhere, public",
+            database.name
+        );
+        database.run(&path).await;
+        apply(&database).await.expect("a release");
+        let tables = "SELECT count(*) FROM pg_tables WHERE schemaname = 'elsewhere'";
+        assert_eq!(database.count(tables).await, 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn what_differs_from_prisma_is_told() {
+    on_a_database(async |database| {
+        as_prisma(&database, migrations().len()).await;
+        database
+            .run(
+                "UPDATE _prisma_migrations SET checksum = 'other' WHERE migration_name = '0_init';
+                 INSERT INTO _prisma_migrations (id, checksum, finished_at, migration_name)
+                 VALUES ('later', 'x', now(), '99990101000000_later')",
+            )
+            .await;
+        let said = apply(&database).await.expect("a release");
+        for line in [
+            "Prisma ran another version of 0_init",
+            "1 migrations are of a newer release",
+        ] {
+            assert!(said.iter().any(|l| l == line), "{line}: {said:?}");
+        }
+    })
+    .await;
 }

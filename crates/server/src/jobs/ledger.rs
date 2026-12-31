@@ -498,6 +498,8 @@ mod tests {
             (4, 1, 900, Some((3, 900)), true),
             (5, 5, 650, None, true),
             (0, 5, 0, None, true),
+            // No XP at all is what the server itself puts right, whatever the level is.
+            (3, 5, 0, Some((5, 250)), true),
         ] {
             let found = avatar_of(&learner(done, level, xp));
             assert_eq!(
@@ -515,6 +517,9 @@ mod tests {
         assert_eq!(avatar_of(&some), (None, false));
         some.in_part = 1;
         assert_eq!(avatar_of(&some), (Some((3, 350)), false));
+        some.in_part = 4;
+        some.avatar.as_mut().expect("an avatar").xp = 0;
+        assert_eq!(avatar_of(&some), (Some((3, 400)), false));
     }
 
     #[test]

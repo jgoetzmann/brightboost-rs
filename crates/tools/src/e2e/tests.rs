@@ -253,13 +253,35 @@ async fn somebody_elses_class_with_our_code_survives() {
 }
 
 #[tokio::test]
+async fn a_reset_that_cannot_seed_again_gives_everything_back() {
+    on_a_database(async |database| {
+        migrated(&database).await;
+        let from = now_ms();
+        seeded(&database, false).await.expect("seeded");
+        let taken = r#"INSERT INTO "User" (id, name, email, role, "updatedAt")
+                         VALUES ('t', 'T', 'real@school.example', 'teacher', now());
+                       UPDATE "PathwayCohort" SET "facilitatorId" = 't' WHERE "joinCode" = 'E2EPW1'"#;
+        database.run(taken).await;
+        let before = rows(&database, from, Order::Sorted).await;
+        let refusal = seeded(&database, true).await.expect_err("the code is taken");
+        assert_eq!(refusal.code, REFUSED, "{}", refusal.reason);
+        assert_eq!(rows(&database, from, Order::Sorted).await, before);
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn only_what_our_students_finished_is_forgotten() {
     on_a_database(async |database| {
         migrated(&database).await;
         seeded(&database, false).await.expect("seeded");
         database
             .run(
-                r#"INSERT INTO "User" (id, name, role, "updatedAt") VALUES ('other', 'Other', 'student', now());
+                r#"INSERT INTO "User" (id, name, role, "updatedAt") VALUES
+                     ('other', 'Other', 'student', now()), ('coach', 'Coach', 'teacher', now());
+                   INSERT INTO "Course" (id, name, "joinCode", "teacherId", "updatedAt")
+                     VALUES ('theirs', 'Theirs', 'THEIRS', 'coach', now());
+                   INSERT INTO "Enrollment" (id, "studentId", "courseId") VALUES ('other', 'other', 'theirs');
                    INSERT INTO "Progress" (id, "studentId", "activityId", "moduleSlug", status, "updatedAt")
                    SELECT id, id, 'x', 'x', 'COMPLETED', now() FROM "User"
                    WHERE name = 'E2E Student One' OR id = 'other'"#,
@@ -273,6 +295,14 @@ async fn only_what_our_students_finished_is_forgotten() {
         assert_eq!(database.count(left).await, 1);
         let kept = r#"SELECT count(*) FROM "Activity""#;
         assert_eq!(database.count(kept).await, 1);
+        // The code alone does not make a class ours.
+        let taken = r#"UPDATE "Course" SET "teacherId" = 'coach' WHERE "joinCode" = 'E2E001';
+                       INSERT INTO "Progress" (id, "studentId", "activityId", "moduleSlug", status, "updatedAt")
+                         SELECT id, id, 'x', 'x', 'COMPLETED', now() FROM "User" WHERE name = 'E2E Student One'"#;
+        database.run(taken).await;
+        let done = forget(&settings(&database.url()), |line| said.push(line.to_owned())).await;
+        done.expect("nothing to forget");
+        assert_eq!(said.last().map(String::as_str), Some("progressDeleted=0"));
         let refused = forget(&settings("postgresql://u@db.example.com/x_test"), |_| ()).await;
         assert_eq!(refused.expect_err("refused").code, REFUSED);
     })
