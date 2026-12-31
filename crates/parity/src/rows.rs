@@ -2,6 +2,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
     sync::Arc,
+    time::{Duration, Instant},
 };
 
 use serde::{
@@ -38,6 +39,11 @@ struct Table {
 /// Rows that others name go and come back, and no trigger may see it.
 const UNSEEN: &str = "SET LOCAL session_replication_role = replica";
 const LOOK_BACK: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT 1";
+
+/// Postgres looks at a database on its own now and then, and each connection does when it begins. Both
+/// are over in milliseconds.
+const READERS_LIMIT: Duration = Duration::from_secs(5);
+const POLL: Duration = Duration::from_millis(5);
 
 /// The rows of every table at one moment.
 pub struct Mark(BTreeMap<String, Arc<Rows>>);
@@ -339,19 +345,25 @@ impl Tracker {
         sqlx::raw_sql("COMMIT").execute(&mut self.past).await?;
         for (table, _) in &there {
             // Not `FULL`: that keeps what a transaction of another database could see.
-            let new_file = [
-                format!(r#"VACUUM (INDEX_CLEANUP ON, TRUNCATE ON) "{table}""#),
-                format!(r#"REINDEX TABLE "{table}""#),
-            ];
-            for part in new_file {
-                sqlx::raw_sql(sql(part))
+            let clear = format!(r#"VACUUM (INDEX_CLEANUP ON, TRUNCATE ON) "{table}""#);
+            let is_clear = format!(r#"SELECT pg_relation_size('"{table}"') = 0"#);
+            let begun = Instant::now();
+            loop {
+                sqlx::raw_sql(sql(clear.clone()))
                     .execute(&mut self.connection)
                     .await?;
+                if self.truth(&is_clear).await? {
+                    break;
+                }
+                if begun.elapsed() > READERS_LIMIT {
+                    return Err(format!("somebody still reads old rows of {table}").into());
+                }
+                tokio::time::sleep(POLL).await;
             }
-            let size = format!(r#"SELECT pg_relation_size('"{table}"') = 0"#);
-            if !self.truth(&size).await? {
-                return Err(format!("somebody still reads old rows of {table}").into());
-            }
+            let new_indexes = format!(r#"REINDEX TABLE "{table}""#);
+            sqlx::raw_sql(sql(new_indexes))
+                .execute(&mut self.connection)
+                .await?;
         }
         let mut all = self.connection.begin().await?;
         sqlx::raw_sql(UNSEEN).execute(&mut *all).await?;
