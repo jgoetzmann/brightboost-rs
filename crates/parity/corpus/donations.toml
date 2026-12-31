@@ -76,6 +76,12 @@ as = "raw:Bearer parity-donation-sync-token-0123456789"
 step = [{ post = "/api/donations/receipts", json = { campaignId = "spring" }, expect = 503 }]
 
 [[scenario]]
+name = "gifts with a start that only looks like a time"
+env = { DONATION_SYNC_START = "2026-01-01 00:00:00Z" }
+as = "raw:Bearer parity-donation-sync-token-0123456789"
+step = [{ post = "/api/donations/receipts", json = { campaignId = "spring" }, expect = 503 }]
+
+[[scenario]]
 name = "gifts with a token that is too short"
 env = { DONATION_SYNC_TOKEN = "ttttttttttttttttttttttttttttttt" }
 step = [{ post = "/api/donations/receipts", json = {}, as = { "raw:Bearer ttttttttttttttttttttttttttttttt" = 401, "raw:Bearer " = 401 }, expect = 401 }]

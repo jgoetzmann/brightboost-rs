@@ -186,6 +186,11 @@ async fn a_migration_prisma_never_finished_stops_the_deploy() {
         assert!(refused.contains("never finished"), "{refused}");
         let undone = "UPDATE _prisma_migrations SET finished_at = now()";
         database.run(undone).await;
+        // An attempt that was rolled back keeps its row beside that of the one that worked.
+        let first = "INSERT INTO _prisma_migrations (id, checksum, migration_name, rolled_back_at)
+                     SELECT 'first', checksum, migration_name, now() FROM _prisma_migrations
+                     WHERE migration_name = '0_init'";
+        database.run(first).await;
         apply(&database).await.expect("a release");
     })
     .await;

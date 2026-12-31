@@ -347,12 +347,18 @@ mod tests {
 
     #[test]
     fn classroom_replies_lose_addresses_at_any_depth() {
-        let body = br#"{"email":"a@b.co","list":[{"parentEmail":"p","name":"email"}]}"#;
-        let reply = withhold_credentials(Reply::json_bytes(200, body.to_vec()));
-        let Content::Sent(_, got) = reply.content else {
-            panic!("no body")
-        };
-        let want = br#"{"email":null,"list":[{"parentEmail":null,"name":"email"}]}"#;
-        assert_eq!(got, want);
+        for (body, want) in [
+            (
+                r#"{"email":"a@b.co","list":[{"parentEmail":"p","name":"email"}]}"#,
+                r#"{"email":null,"list":[{"parentEmail":null,"name":"email"}]}"#,
+            ),
+            (r#"[{"parentEmail":"p"}]"#, r#"[{"parentEmail":null}]"#),
+        ] {
+            let reply = withhold_credentials(Reply::json_bytes(200, body.into()));
+            let Content::Sent(_, got) = reply.content else {
+                panic!("no body")
+            };
+            assert_eq!(got, want.as_bytes());
+        }
     }
 }

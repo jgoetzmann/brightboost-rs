@@ -492,9 +492,11 @@ fn legacy_number(value: i64, scanner: &mut Scanner, parsed: &mut Parsed) -> Opti
 #[cfg(test)]
 mod tests {
     use super::date_ms;
+    use crate::js::Js;
 
     #[test]
     fn dates_are_read_as_v8_reads_them() {
+        assert_eq!(date_ms(&Js::Null), Some(0));
         let table = include_str!("../data/v8-dates.tsv");
         for line in table.lines().filter(|line| !line.starts_with('#')) {
             let (want, text) = line.split_once('\t').expect("two columns");

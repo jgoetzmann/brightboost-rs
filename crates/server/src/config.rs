@@ -179,6 +179,7 @@ mod tests {
     #[test]
     fn grace_is_bounded() {
         assert_eq!(grace_ms(Some("100")), 100);
+        assert_eq!(grace_ms(Some("120000")), 120_000);
         for bad in [
             None,
             Some(""),

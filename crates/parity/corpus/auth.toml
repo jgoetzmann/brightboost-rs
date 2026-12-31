@@ -196,6 +196,7 @@ step = [
   ] },
   { post = "/api/auth/register-pathways", json = { cohortCode = "PXMAIN", displayName = "Ánh", email = "anh@parity.example", password = "secret", birthYear = 2009 }, expect = 409, but = [{}, { cohortCode = "PXOTHR" }, { email = "learner@parity.example" }] },
   { post = "/api/auth/register-pathways", json = { cohortCode = "NOPE", displayName = "Ánh", password = "secret", birthYear = 2009 }, expect = 404, but = [{}, { cohortCode = "PXFULL" }, { cohortCode = "ß" }, { email = "learner@parity.example" }] },
+  { holds = '''SELECT count(*) > 1 AND bool_and(email ~ '^student_[a-z0-9]{6}@brightboost.local$') FROM "User" WHERE email LIKE 'student!_%' ESCAPE '!' ''' },
 ]
 
 [[scenario]]

@@ -793,3 +793,18 @@ async fn set_icons(req: Req) -> Answer<impl Typed> {
         count: children.len(),
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_join_code_can_be_read_off_a_board() -> Result<(), Stop> {
+        for _ in 0..200 {
+            let code = join_code()?;
+            assert_eq!(code.len(), 6);
+            assert!(!code.contains(['I', 'O', '0', '1']), "{code}");
+        }
+        Ok(())
+    }
+}

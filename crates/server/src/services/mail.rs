@@ -180,7 +180,10 @@ const INVITE: &str = r#"          {child}'s teacher invited you to set up a home
 
 #[cfg(test)]
 mod tests {
-    use super::{INVITE, RESET, page};
+    use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
+    use tokio::net::TcpListener;
+
+    use super::{INVITE, Mailer, RESET, Settings, page};
 
     /// The file of the Node server, from one `html: \`` to its `\`.trim()`.
     fn nodes_pages() -> Vec<String> {
@@ -204,5 +207,53 @@ mod tests {
         assert_eq!(page(RESET), reset.replace("${resetUrl}", "{link}"));
         let invite = invite.replace("${acceptUrl}", "{link}");
         assert_eq!(page(INVITE), invite.replace("${safeName}", "{child}"));
+    }
+
+    /// Takes one mail as a server would that asks for a login. Returns all that was said to it.
+    async fn taken(listener: TcpListener) -> String {
+        let (client, _) = listener.accept().await.expect("a client");
+        let mut client = BufReader::new(client);
+        let (mut said, mut is_text) = (String::new(), false);
+        let mut answer = "220 test\r\n";
+        loop {
+            client.write_all(answer.as_bytes()).await.expect("sent");
+            let from = said.len();
+            assert_ne!(client.read_line(&mut said).await.expect("a line"), 0);
+            let line = &said[from..];
+            answer = match line.trim_end().split(' ').next().unwrap_or_default() {
+                "." => {
+                    client.write_all(b"250 ok\r\n").await.expect("sent");
+                    return said;
+                }
+                _ if is_text => "",
+                "EHLO" => "250-test\r\n250 AUTH PLAIN\r\n",
+                "AUTH" => "235 ok\r\n",
+                "DATA" => {
+                    is_text = true;
+                    "354 go on\r\n"
+                }
+                _ => "250 ok\r\n",
+            };
+        }
+    }
+
+    #[tokio::test]
+    async fn a_mail_goes_out_with_the_login_and_an_id_of_its_senders_domain() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+        let settings = Settings {
+            host: Some("127.0.0.1".to_owned()),
+            port: listener.local_addr().ok().map(|address| address.port()),
+            user: Some("school".to_owned()),
+            password: Some("pass".to_owned()),
+            from: Some("School <school@example.org>".to_owned()),
+        };
+        let mailer = Mailer::new(&settings, true).expect("an address");
+        let send = mailer.home_access_invite("adult@example.org", "https://example.org/", "Ada");
+        let (sent, said) = tokio::join!(send, taken(listener));
+        assert!(sent, "{said}");
+        // printf '\0school\0pass' | base64
+        assert!(said.contains("AUTH PLAIN AHNjaG9vbABwYXNz\r\n"), "{said}");
+        let id = said.lines().find(|line| line.starts_with("Message-ID: "));
+        assert!(id.is_some_and(|id| id.ends_with("@example.org>")), "{said}");
     }
 }

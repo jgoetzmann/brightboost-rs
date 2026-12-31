@@ -41,4 +41,5 @@ url.workspace = true
 
 [dev-dependencies]
 brightboost-parity.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 ts-rs.workspace = true

@@ -169,6 +169,15 @@ step = [
   { get = ["/api/pathways/enroll/preview?joinCode=PXMAIN", "/api/pathways/enroll/preview?joinCode=PXENDE", "/api/pathways/student/home"], as = "learner", expect = 200 },
 ]
 
+[[scenario]]
+name = "a section done twice is dated by its latest"
+step = [
+  { sql = '''
+    INSERT INTO "PathwayXpEvent" (id, "userId", amount, source, "sourceRefId", metadata, "createdAt")
+      SELECT 'px-ev-later', "userId", amount, source, "sourceRefId", metadata, "createdAt" + interval '11 days' FROM "PathwayXpEvent" WHERE id = 'px-ev-08'''' },
+  { get = "/api/pathways/facilitator/learners/px-l02", as = "facilitator", expect = 200 },
+]
+
 # A list of boundaries answers to its indexes.
 [[scenario]]
 name = "a list of boundaries on a track named 0"

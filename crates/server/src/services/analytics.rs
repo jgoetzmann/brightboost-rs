@@ -187,3 +187,109 @@ impl Sender {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, BufReader};
+    use tokio::net::TcpListener;
+
+    use super::*;
+    use crate::js;
+
+    /// More than one pause between two tries, and less than events wait for company.
+    const LATE: Duration = Duration::from_secs(6);
+
+    async fn started() -> (TcpListener, Analytics) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+        let host = format!("http://{}/", listener.local_addr().expect("an address"));
+        let outbound = Outbound::new().expect("a client");
+        let analytics = Analytics::new(Some("key".to_owned()), &host, outbound);
+        (listener, analytics)
+    }
+
+    fn track(analytics: &Analytics, users: std::ops::Range<usize>) {
+        for user in users {
+            let properties = Obj::from_iter([("moduleSlug", "m")]);
+            analytics.track(&user.to_string(), "played", properties);
+        }
+    }
+
+    /// The next request: its first line and its body.
+    async fn heard(listener: &TcpListener, status: &str) -> (String, Js) {
+        let read = async {
+            let (client, _) = listener.accept().await.expect("a client");
+            let mut client = BufReader::new(client);
+            let (mut head, mut from) = (String::new(), 0);
+            while client.read_line(&mut head).await.expect("a line") > 2 {
+                from = head.len();
+            }
+            assert_eq!(&head[from..], "\r\n");
+            let length = head
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length: "));
+            let mut body = vec![0; length.and_then(|n| n.parse().ok()).expect("a length")];
+            client.read_exact(&mut body).await.expect("a body");
+            let answer =
+                format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            client.write_all(answer.as_bytes()).await.expect("answered");
+            let body = js::parse(&String::from_utf8_lossy(&body)).expect("JSON");
+            (head.lines().next().unwrap_or_default().to_owned(), body)
+        };
+        tokio::time::timeout(LATE, read).await.expect("a batch")
+    }
+
+    fn users(body: &Js) -> Vec<&str> {
+        let events = body.get("batch").and_then(Js::as_arr).expect("events");
+        let users = events.iter().map(|event| event.get("distinct_id"));
+        users.filter_map(|user| user?.as_str()).collect()
+    }
+
+    #[tokio::test]
+    async fn twenty_events_are_a_batch_and_a_thousand_may_wait() {
+        let (listener, analytics) = started().await;
+        track(&analytics, 0..SEND_AT);
+        let (line, body) = heard(&listener, "200 OK").await;
+        assert_eq!(line, "POST /batch/ HTTP/1.1");
+        assert_eq!(body.get("api_key").and_then(Js::as_str), Some("key"));
+        assert_eq!(users(&body).len(), 20);
+        let first = &body.get("batch").and_then(Js::as_arr).expect("events")[0];
+        let library = first.get("library").and_then(Js::as_str);
+        assert_eq!(library, Some("posthog-node"));
+        // PostHog must not work out where a child is.
+        let properties = first.get("properties").map(js::stringify_string);
+        let want = r#"{"moduleSlug":"m","$lib":"posthog-node","$lib_version":"5.21.2","$geoip_disable":true}"#;
+        assert_eq!(properties.as_deref(), Some(want));
+
+        // The oldest one makes room.
+        track(&analytics, 0..MOST_WAITING + 1);
+        for batch in 0..10 {
+            let (_, body) = heard(&listener, "200 OK").await;
+            let first = (batch * 100 + 1).to_string();
+            assert_eq!((users(&body).len(), users(&body)[0]), (100, first.as_str()));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_refused_batch_is_sent_again() {
+        let (listener, analytics) = started().await;
+        track(&analytics, 0..2);
+        let server = async {
+            let (_, first) = heard(&listener, "500 No").await;
+            let (_, second) = heard(&listener, "200 OK").await;
+            assert_eq!(users(&first), users(&second));
+        };
+        tokio::join!(analytics.flush(), server);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn events_that_nobody_took_wait_in_their_order() {
+        let (listener, analytics) = started().await;
+        drop(listener);
+        track(&analytics, 0..3);
+        analytics.flush().await;
+        let sender = analytics.0.as_ref().expect("a sender");
+        let waiting = sender.waiting();
+        let users: Vec<_> = waiting.iter().map(|e| e.distinct_id.as_str()).collect();
+        assert_eq!(users, ["0", "1", "2"]);
+    }
+}
