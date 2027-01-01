@@ -139,7 +139,7 @@ async fn stats(req: Req) -> Answer<Stats> {
     for size in &sizes {
         match &size.slug {
             None => pulses = usize::try_from(size.count).unwrap_or(0),
-            Some(slug) if done_in.get(slug.as_str()) >= Some(&size.count) => modules += 1,
+            Some(slug) if done_in.get(slug.as_str()) > Some(&size.count) => modules += 1,
             Some(_) => {}
         }
     }
